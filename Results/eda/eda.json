@@ -1,0 +1,106 @@
+{
+ "amateur": {
+  "images": 7801,
+  "splits": {
+   "train": 6059,
+   "val": 566,
+   "test": 1176
+  },
+  "missing_files": 0,
+  "height_px": [
+   70,
+   398,
+   512
+  ],
+  "width_px": [
+   65,
+   282,
+   512
+  ],
+  "images_with_all_17_joints": 1.0
+ },
+ "sd15": {
+  "images": 1720,
+  "splits": {
+   "train": 1376,
+   "val": 187,
+   "test": 157
+  },
+  "missing_files": 0,
+  "height_px": [
+   768,
+   768,
+   768
+  ],
+  "width_px": [
+   512,
+   512,
+   512
+  ],
+  "images_with_all_17_joints": 1.0,
+  "build": {
+   "adult": 761,
+   "cartoon": 519,
+   "chibi": 440
+  },
+  "view": {
+   "front": 1017,
+   "front_walk": 353,
+   "side_walk": 350
+  },
+  "style": {
+   "3d toon render": 234,
+   "chibi illustration": 196,
+   "comic book ink and colour": 225,
+   "flat vector cartoon": 227,
+   "painterly fantasy game art": 238,
+   "pixel art game sprite": 157,
+   "children's crayon drawing": 245,
+   "anime cel shading": 198
+  }
+ },
+ "dreamshaper": {
+  "images": 1638,
+  "splits": {
+   "train": 1317,
+   "val": 174,
+   "test": 147
+  },
+  "missing_files": 0,
+  "height_px": [
+   768,
+   768,
+   768
+  ],
+  "width_px": [
+   512,
+   512,
+   512
+  ],
+  "images_with_all_17_joints": 1.0,
+  "build": {
+   "cartoon": 492,
+   "adult": 703,
+   "chibi": 443
+  },
+  "view": {
+   "side_walk": 330,
+   "front": 978,
+   "front_walk": 330
+  },
+  "style": {
+   "children's crayon drawing": 225,
+   "chibi illustration": 173,
+   "anime cel shading": 177,
+   "painterly fantasy game art": 236,
+   "flat vector cartoon": 218,
+   "3d toon render": 235,
+   "comic book ink and colour": 181,
+   "pixel art game sprite": 193
+  }
+ },
+ "duplicates": {
+  "identical_image_groups": 0,
+  "groups_spanning_two_splits": 0
+ }
+}

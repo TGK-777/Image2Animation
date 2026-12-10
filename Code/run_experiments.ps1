@@ -3,7 +3,8 @@
 # Needs <Work>\data\amateur (Code\data\amateur.py) and <Work>\data\synthetic\{sd15,dreamshaper} (Code\synth\generate.py).
 param(
     [string]$Python = ".work\venv\Scripts\python.exe",
-    [string]$Work = ".work"
+    [string]$Work = ".work",
+    [switch]$DataOnly
 )
 $ErrorActionPreference = "Continue"
 Set-Location (Split-Path $PSScriptRoot)
@@ -27,6 +28,7 @@ foreach ($s in "sd15", "dreamshaper") {
     Copy-Item "$Work\data\synthetic\$s\filter_report.json" "Results\eda\filter_$s.json"
 }
 Invoke-Step "eda" @("Code\data\eda.py", "--set", "amateur=$amateur", "sd15=$a", "dreamshaper=$b", "--out", "Results\eda")
+if ($DataOnly) { return }
 
 # The same number of training steps for every run (10 epochs of the real set at batch 32).
 $common = @("--batch", "32", "--steps", "1890")

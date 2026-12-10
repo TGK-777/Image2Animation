@@ -49,6 +49,23 @@ never from test. Images the model's safety checker withheld are not used.
 
 Mixamo is not used: Adobe's terms forbid using it for machine learning.
 
+Sizes after filtering ([data report](Results/eda/eda.json); no missing files, no duplicate images):
+
+| Set | Train | Validation | Test | Withheld by the safety checker | Pose agreement with the skeleton |
+|---|---|---|---|---|---|
+| Amateur Drawings | 6,059 | 566 | 1,176 | n/a | n/a |
+| Synthetic A | 1,376 | 187 | 157 | 240 of 2,000 | 91% |
+| Synthetic B | 1,317 | 174 | 147 | 356 of 2,000 | 97% |
+
+Pose agreement is the share of joints an independent detector (RTMPose) finds within 20% of the diagonal.
+The hardest style for Synthetic A was pixel art (17% of those images were dropped).
+
+![Distributions](Results/eda/distributions.png)
+*Figure 4. Images per set, and body builds and styles in Synthetic A.*
+
+![Synthetic B examples](Results/eda/examples_dreamshaper.jpg)
+*Figure 5. Random Synthetic B images.*
+
 ## Models
 
 | Model | Type | Trained on |

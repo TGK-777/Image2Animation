@@ -1,0 +1,33 @@
+{
+ "generated": 2000,
+ "blocked_by_safety_checker": 356,
+ "mean_agreement": 0.9675,
+ "share_below_threshold": 0.0036,
+ "split_sizes": {
+  "train": 1317,
+  "val": 174,
+  "test": 147
+ },
+ "rejection_rate_by": {
+  "build": {
+   "adult": 0.001,
+   "cartoon": 0.004,
+   "chibi": 0.007
+  },
+  "view": {
+   "front": 0.002,
+   "front_walk": 0.012,
+   "side_walk": 0.0
+  },
+  "style": {
+   "3d toon render": 0.0,
+   "anime cel shading": 0.006,
+   "chibi illustration": 0.006,
+   "children's crayon drawing": 0.0,
+   "comic book ink and colour": 0.0,
+   "flat vector cartoon": 0.005,
+   "painterly fantasy game art": 0.0,
+   "pixel art game sprite": 0.015
+  }
+ }
+}
