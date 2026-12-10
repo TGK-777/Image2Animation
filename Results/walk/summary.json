@@ -1,0 +1,46 @@
+[
+ {
+  "character": "char01_cartoon_adventurer",
+  "mean_joint_confidence": 0.863,
+  "low_confidence_joints": 0,
+  "vertices": 1587,
+  "triangles": 2822,
+  "bone_length_cv": 0.0493,
+  "loop_closure": 1.741,
+  "jitter": 0.00224,
+  "seconds": 14.0
+ },
+ {
+  "character": "char02_pixel_knight",
+  "mean_joint_confidence": 0.836,
+  "low_confidence_joints": 0,
+  "vertices": 2263,
+  "triangles": 4282,
+  "bone_length_cv": 0.0492,
+  "loop_closure": 1.741,
+  "jitter": 0.00217,
+  "seconds": 17.3
+ },
+ {
+  "character": "char03_anime_swordsman",
+  "mean_joint_confidence": 0.806,
+  "low_confidence_joints": 0,
+  "vertices": 1863,
+  "triangles": 3258,
+  "bone_length_cv": 0.0451,
+  "loop_closure": 1.741,
+  "jitter": 0.00213,
+  "seconds": 15.1
+ },
+ {
+  "character": "char04_chibi_wizard",
+  "mean_joint_confidence": 0.82,
+  "low_confidence_joints": 0,
+  "vertices": 2395,
+  "triangles": 4407,
+  "bone_length_cv": 0.078,
+  "loop_closure": 1.741,
+  "jitter": 0.00319,
+  "seconds": 18.6
+ }
+]

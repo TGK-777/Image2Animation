@@ -1,0 +1,39 @@
+{
+ "sizes": {
+  "amateur": 1176
+ },
+ "results": {
+  "amateur": {
+   "rtmpose-m zero-shot": {
+    "pck@0.05": 0.20793317326930771,
+    "pck@0.1": 0.3648459383753501,
+    "pck@0.2": 0.5653261304521808,
+    "by_joint": {
+     "face": 0.467687074829932,
+     "shoulders_hips": 0.33290816326530615,
+     "elbows_wrists": 0.3522534013605442,
+     "knees_ankles": 0.2808248299319728
+    },
+    "by_group": {
+     "drawing": 0.3648459383753501
+    },
+    "images_better_if_left_right_swapped": 0.025510204081632654
+   },
+   "vitpose-b zero-shot": {
+    "pck@0.05": 0.30167066826730693,
+    "pck@0.1": 0.47013805522208885,
+    "pck@0.2": 0.6442076830732293,
+    "by_joint": {
+     "face": 0.655952380952381,
+     "shoulders_hips": 0.3990221088435374,
+     "elbows_wrists": 0.42665816326530615,
+     "knees_ankles": 0.35246598639455784
+    },
+    "by_group": {
+     "drawing": 0.47013805522208885
+    },
+    "images_better_if_left_right_swapped": 0.03826530612244898
+   }
+  }
+ }
+}
