@@ -28,7 +28,8 @@ This project does that step automatically, for humanoid characters and a walk.
 ![Pipeline](Visuals/pipeline.png)
 *Figure 3. Top: training data is generated and a Transformer pose model is fine-tuned on it. Bottom: using it.*
 
-1. **Joints.** RTMW whole-body by default; `--vitpose <checkpoint>` uses a fine-tuned ViTPose instead.
+1. **Joints.** RTMW whole-body by default; `--vitpose <checkpoint>` uses a fine-tuned ViTPose instead. The
+   animations in this repository use our model trained on real and generated data.
 2. **Mesh.** Delaunay triangles over the silhouette.
 3. **Weights.** Biharmonic weights, one set per bone; head, hands and feet move rigidly.
 4. **Motion.** A front-view walk cycle of 24 frames. A side view is not possible from one front drawing by
@@ -78,17 +79,43 @@ Metric: PCK, the share of joints within 5%, 10% or 20% of the figure's diagonal 
 
 ## Results
 
-Zero-shot baselines on 1,176 real drawings that no model was trained on
-([table](Results/pose_eval_baseline/table.md), [worst cases](Results/pose_eval_baseline/errors_amateur.png)):
+1,176 real drawings that no model was trained or tuned on. PCK is the share of joints within 5%, 10% or 20% of
+the figure's diagonal. All tables, per-joint and per-set: [Results/pose_eval/table.md](Results/pose_eval/table.md).
 
 | Model | PCK@0.05 | PCK@0.1 | PCK@0.2 |
 |---|---|---|---|
-| RTMPose-m (CNN) | 0.208 | 0.365 | 0.565 |
-| ViTPose-B (Transformer) | 0.302 | 0.470 | 0.644 |
+| RTMPose-m (CNN), untrained | 0.208 | 0.365 | 0.565 |
+| ViTPose-B (Transformer), untrained | 0.302 | 0.470 | 0.644 |
+| ViTPose-B + synthetic A | 0.300 | 0.553 | 0.808 |
+| ViTPose-B + synthetic B | 0.334 | 0.570 | 0.807 |
+| ViTPose-B + synthetic A+B | 0.320 | 0.563 | 0.809 |
+| ViTPose-B + real drawings | 0.883 | 0.942 | 0.973 |
+| ViTPose-B + real + synthetic | 0.880 | 0.942 | 0.973 |
 
-The fine-tuned models are not scored on this test set yet.
+**What generated data is worth**
 
-<!-- RESULTS -->
+- Generated labels alone (synthetic B) add 10.0 points over the untrained Transformer at PCK@0.1 (95% range
+  8.6 to 11.5) and 16.3 at PCK@0.2. That is 21% and 50% of what real labels add: joints land roughly right,
+  not precisely (at PCK@0.05 the gain is only 3.2 points).
+- DreamShaper beat Stable Diffusion 1.5 by 1.7 points at PCK@0.1 (0.8 to 2.6), with no difference at PCK@0.2.
+  Training on both did not help.
+- Adding generated data to the real drawings changed nothing on drawings, and added 10 to 16 points on
+  generated game-style art.
+- One training run per model: the ranges cover the choice of test images, not training randomness.
+- Generated test images take their labels from the skeleton used to draw them, so their near-perfect scores
+  say less than the scores on real drawings. There are no human labels on game art yet.
+
+![Scores per model and test set](Results/pose_eval/pck_chart.png)
+*Figure 6. Scores on the real drawings and on the two held-out generated sets.*
+
+![Random real drawings](Results/pose_eval/typical_amateur_slide.jpg)
+*Figure 7. Six random test drawings (green = label, red = prediction).*
+
+![Worst cases](Results/pose_eval/errors_amateur_slide.jpg)
+*Figure 8. The six drawings the untrained Transformer does worst on. Models trained on generated data force
+human proportions on figures that do not have them.*
+
+Interim slides: [Slides/Interim/Interim.pptx](Slides/Interim/Interim.pptx).
 
 ## Reproduce
 
@@ -100,10 +127,10 @@ python -m venv .work\venv
 .work\venv\Scripts\python.exe -m pip install --no-deps rtmlib==0.0.16
 ```
 
-Animate the test characters:
+Animate the test characters (needs no training):
 
 ```powershell
-.work\venv\Scripts\python.exe Code\pipeline\animate.py Data\smoke_inputs Results\walk
+.work\venv\Scripts\python.exe Code\pipeline\animate.py Data\smoke_inputs .work\out\walk
 ```
 
 Real drawings (the labels are 288 MB; the first 2 GB of the 48 GB image archive are enough):
@@ -125,6 +152,13 @@ Split, data report, training, evaluation and slides:
 
 ```powershell
 .\Code\run_experiments.ps1
+```
+
+Trained weights are not in git (about 360 MB each); the script above rebuilds them under `.work/runs`. With
+them, the committed animations are:
+
+```powershell
+.work\venv\Scripts\python.exe Code\pipeline\animate.py Data\smoke_inputs Results\walk --vitpose .work\runs\vit_real_synth\best
 ```
 
 Tests:

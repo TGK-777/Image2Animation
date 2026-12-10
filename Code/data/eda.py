@@ -66,7 +66,7 @@ def main():
             img = cv2.resize(img, None, fx=k, fy=k)
             tiles.append(cv2.copyMakeBorder(img, 0, 256 - img.shape[0], 0, 256 - img.shape[1],
                                             cv2.BORDER_CONSTANT, value=(255, 255, 255)))
-        examples[name] = np.hstack(tiles)
+        examples[name] = np.vstack([np.hstack(tiles[:4]), np.hstack(tiles[4:])])
 
     dup = [v for v in hashes.values() if len(v) > 1]
     report["duplicates"] = {"identical_image_groups": len(dup),

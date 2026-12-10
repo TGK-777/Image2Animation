@@ -1,0 +1,796 @@
+{
+ "sizes": {
+  "amateur": 1176,
+  "synthetic_A": 157,
+  "synthetic_B": 147
+ },
+ "results": {
+  "amateur": {
+   "rtmpose-m zero-shot": {
+    "pck@0.05": 0.20793317326930771,
+    "pck@0.1": 0.3648459383753501,
+    "pck@0.2": 0.5653261304521808,
+    "by_joint": {
+     "face": 0.467687074829932,
+     "shoulders_hips": 0.33290816326530615,
+     "elbows_wrists": 0.3522534013605442,
+     "knees_ankles": 0.2808248299319728
+    },
+    "by_group": {
+     "drawing": 0.3648459383753501
+    },
+    "share_images_mostly_wrong": 0.7117346938775511,
+    "images_better_if_left_right_swapped": 0.025510204081632654,
+    "ci95@0.1": [
+     0.3490346138455382,
+     0.38095238095238093
+    ]
+   },
+   "vitpose-b zero-shot": {
+    "pck@0.05": 0.30167066826730693,
+    "pck@0.1": 0.47013805522208885,
+    "pck@0.2": 0.6442076830732293,
+    "by_joint": {
+     "face": 0.655952380952381,
+     "shoulders_hips": 0.3990221088435374,
+     "elbows_wrists": 0.42665816326530615,
+     "knees_ankles": 0.35246598639455784
+    },
+    "by_group": {
+     "drawing": 0.47013805522208885
+    },
+    "share_images_mostly_wrong": 0.5884353741496599,
+    "images_better_if_left_right_swapped": 0.03826530612244898,
+    "ci95@0.1": [
+     0.4527786114445778,
+     0.4873449379751901
+    ]
+   },
+   "synthetic A": {
+    "pck@0.05": 0.30047018807523007,
+    "pck@0.1": 0.5529711884753902,
+    "pck@0.2": 0.8077230892356942,
+    "by_joint": {
+     "face": 0.64421768707483,
+     "shoulders_hips": 0.5357142857142857,
+     "elbows_wrists": 0.40625,
+     "knees_ankles": 0.6028911564625851
+    },
+    "by_group": {
+     "drawing": 0.5529711884753902
+    },
+    "share_images_mostly_wrong": 0.4175170068027211,
+    "images_better_if_left_right_swapped": 0.008503401360544218,
+    "ci95@0.1": [
+     0.5391156462585034,
+     0.5670768307322929
+    ]
+   },
+   "synthetic B": {
+    "pck@0.05": 0.33383353341336536,
+    "pck@0.1": 0.5704281712685074,
+    "pck@0.2": 0.8073229291716687,
+    "by_joint": {
+     "face": 0.7350340136054422,
+     "shoulders_hips": 0.5331632653061225,
+     "elbows_wrists": 0.49340986394557823,
+     "knees_ankles": 0.4789540816326531
+    },
+    "by_group": {
+     "drawing": 0.5704281712685074
+    },
+    "share_images_mostly_wrong": 0.397108843537415,
+    "images_better_if_left_right_swapped": 0.01020408163265306,
+    "ci95@0.1": [
+     0.5552220888355343,
+     0.5857855642256903
+    ]
+   },
+   "synthetic A+B": {
+    "pck@0.05": 0.3201280512204882,
+    "pck@0.1": 0.5631752701080432,
+    "pck@0.2": 0.8091736694677871,
+    "by_joint": {
+     "face": 0.670578231292517,
+     "shoulders_hips": 0.5199829931972789,
+     "elbows_wrists": 0.4411139455782313,
+     "knees_ankles": 0.5941751700680272
+    },
+    "by_group": {
+     "drawing": 0.5631752701080432
+    },
+    "share_images_mostly_wrong": 0.40476190476190477,
+    "images_better_if_left_right_swapped": 0.011054421768707483,
+    "ci95@0.1": [
+     0.5487695078031213,
+     0.5780824829931972
+    ]
+   },
+   "real drawings": {
+    "pck@0.05": 0.8826530612244898,
+    "pck@0.1": 0.9418767507002801,
+    "pck@0.2": 0.9728391356542617,
+    "by_joint": {
+     "face": 0.9517006802721089,
+     "shoulders_hips": 0.9428146258503401,
+     "elbows_wrists": 0.9211309523809523,
+     "knees_ankles": 0.9494047619047619
+    },
+    "by_group": {
+     "drawing": 0.9418767507002801
+    },
+    "share_images_mostly_wrong": 0.017857142857142856,
+    "images_better_if_left_right_swapped": 0.0008503401360544217,
+    "ci95@0.1": [
+     0.9344237695078031,
+     0.9489295718287315
+    ]
+   },
+   "real + synthetic": {
+    "pck@0.05": 0.8798519407763106,
+    "pck@0.1": 0.9415766306522609,
+    "pck@0.2": 0.9730892356942777,
+    "by_joint": {
+     "face": 0.9501700680272109,
+     "shoulders_hips": 0.9436649659863946,
+     "elbows_wrists": 0.9194302721088435,
+     "knees_ankles": 0.9508928571428571
+    },
+    "by_group": {
+     "drawing": 0.9415766306522609
+    },
+    "share_images_mostly_wrong": 0.0195578231292517,
+    "images_better_if_left_right_swapped": 0.0008503401360544217,
+    "ci95@0.1": [
+     0.9341736694677871,
+     0.9484306222488995
+    ]
+   }
+  },
+  "synthetic_A": {
+   "rtmpose-m zero-shot": {
+    "pck@0.05": 0.6369426751592356,
+    "pck@0.1": 0.7856875234170101,
+    "pck@0.2": 0.8793555638816036,
+    "by_joint": {
+     "face": 0.8726114649681529,
+     "shoulders_hips": 0.8662420382165605,
+     "elbows_wrists": 0.7356687898089171,
+     "knees_ankles": 0.6464968152866242
+    },
+    "by_group": {
+     "3d toon render": 0.9473684210526315,
+     "anime cel shading": 0.8291316526610645,
+     "chibi illustration": 0.7904411764705882,
+     "children's crayon drawing": 0.7843137254901961,
+     "comic book ink and colour": 0.8439897698209718,
+     "flat vector cartoon": 0.8774509803921569,
+     "painterly fantasy game art": 0.7468030690537084,
+     "pixel art game sprite": 0.5623529411764706
+    },
+    "share_images_mostly_wrong": 0.1337579617834395,
+    "images_better_if_left_right_swapped": 0.025477707006369428,
+    "ci95@0.1": [
+     0.7422161858373922,
+     0.8269014612214313
+    ]
+   },
+   "vitpose-b zero-shot": {
+    "pck@0.05": 0.6466841513675534,
+    "pck@0.1": 0.7924316223304608,
+    "pck@0.2": 0.8842263019857625,
+    "by_joint": {
+     "face": 0.9184713375796179,
+     "shoulders_hips": 0.8487261146496815,
+     "elbows_wrists": 0.7277070063694268,
+     "knees_ankles": 0.643312101910828
+    },
+    "by_group": {
+     "3d toon render": 0.9256965944272446,
+     "anime cel shading": 0.8151260504201681,
+     "chibi illustration": 0.8970588235294118,
+     "children's crayon drawing": 0.869281045751634,
+     "comic book ink and colour": 0.8260869565217391,
+     "flat vector cartoon": 0.8431372549019608,
+     "painterly fantasy game art": 0.7621483375959079,
+     "pixel art game sprite": 0.5223529411764706
+    },
+    "share_images_mostly_wrong": 0.12738853503184713,
+    "images_better_if_left_right_swapped": 0.08280254777070063,
+    "ci95@0.1": [
+     0.7478456350693143,
+     0.8317721993255901
+    ]
+   },
+   "synthetic A": {
+    "pck@0.05": 0.9306856500562009,
+    "pck@0.1": 0.9741476208317722,
+    "pck@0.2": 0.9921318846009741,
+    "by_joint": {
+     "face": 1.0,
+     "shoulders_hips": 0.9968152866242038,
+     "elbows_wrists": 0.9331210191082803,
+     "knees_ankles": 0.9601910828025477
+    },
+    "by_group": {
+     "3d toon render": 0.9938080495356038,
+     "anime cel shading": 0.9831932773109243,
+     "chibi illustration": 0.9705882352941176,
+     "children's crayon drawing": 0.9934640522875817,
+     "comic book ink and colour": 0.969309462915601,
+     "flat vector cartoon": 0.9901960784313726,
+     "painterly fantasy game art": 0.9514066496163683,
+     "pixel art game sprite": 0.9576470588235294
+    },
+    "share_images_mostly_wrong": 0.0,
+    "images_better_if_left_right_swapped": 0.006369426751592357,
+    "ci95@0.1": [
+     0.9610340951667291,
+     0.9850224803297114
+    ]
+   },
+   "synthetic B": {
+    "pck@0.05": 0.8726114649681529,
+    "pck@0.1": 0.95391532409142,
+    "pck@0.2": 0.9861371300112401,
+    "by_joint": {
+     "face": 0.9987261146496815,
+     "shoulders_hips": 0.9808917197452229,
+     "elbows_wrists": 0.9171974522292994,
+     "knees_ankles": 0.9076433121019108
+    },
+    "by_group": {
+     "3d toon render": 0.9814241486068112,
+     "anime cel shading": 0.9803921568627451,
+     "chibi illustration": 0.9669117647058824,
+     "children's crayon drawing": 0.9901960784313726,
+     "comic book ink and colour": 0.9335038363171355,
+     "flat vector cartoon": 0.9362745098039216,
+     "painterly fantasy game art": 0.9156010230179028,
+     "pixel art game sprite": 0.9388235294117647
+    },
+    "share_images_mostly_wrong": 0.012738853503184714,
+    "images_better_if_left_right_swapped": 0.006369426751592357,
+    "ci95@0.1": [
+     0.9344323716747845,
+     0.9700355938553765
+    ]
+   },
+   "synthetic A+B": {
+    "pck@0.05": 0.9239415511427501,
+    "pck@0.1": 0.974896965155489,
+    "pck@0.2": 0.9928812289246909,
+    "by_joint": {
+     "face": 1.0,
+     "shoulders_hips": 0.9952229299363057,
+     "elbows_wrists": 0.947452229299363,
+     "knees_ankles": 0.9506369426751592
+    },
+    "by_group": {
+     "3d toon render": 0.9938080495356038,
+     "anime cel shading": 0.9747899159663865,
+     "chibi illustration": 0.9485294117647058,
+     "children's crayon drawing": 0.9967320261437909,
+     "comic book ink and colour": 0.9718670076726342,
+     "flat vector cartoon": 0.9803921568627451,
+     "painterly fantasy game art": 0.9667519181585678,
+     "pixel art game sprite": 0.9694117647058823
+    },
+    "share_images_mostly_wrong": 0.0,
+    "images_better_if_left_right_swapped": 0.012738853503184714,
+    "ci95@0.1": [
+     0.9606594230048707,
+     0.9857624578493818
+    ]
+   },
+   "real drawings": {
+    "pck@0.05": 0.5987261146496815,
+    "pck@0.1": 0.7984263769201948,
+    "pck@0.2": 0.9449231922068191,
+    "by_joint": {
+     "face": 0.9031847133757962,
+     "shoulders_hips": 0.767515923566879,
+     "elbows_wrists": 0.8105095541401274,
+     "knees_ankles": 0.6863057324840764
+    },
+    "by_group": {
+     "3d toon render": 0.826625386996904,
+     "anime cel shading": 0.8095238095238095,
+     "chibi illustration": 0.8529411764705882,
+     "children's crayon drawing": 0.8529411764705882,
+     "comic book ink and colour": 0.8132992327365729,
+     "flat vector cartoon": 0.8137254901960784,
+     "painterly fantasy game art": 0.6982097186700768,
+     "pixel art game sprite": 0.7647058823529411
+    },
+    "share_images_mostly_wrong": 0.10828025477707007,
+    "images_better_if_left_right_swapped": 0.0,
+    "ci95@0.1": [
+     0.7643218433870363,
+     0.8328962158111652
+    ]
+   },
+   "real + synthetic": {
+    "pck@0.05": 0.8902210565754964,
+    "pck@0.1": 0.9632821281378794,
+    "pck@0.2": 0.985013113525665,
+    "by_joint": {
+     "face": 0.9961783439490446,
+     "shoulders_hips": 0.9968152866242038,
+     "elbows_wrists": 0.9235668789808917,
+     "knees_ankles": 0.928343949044586
+    },
+    "by_group": {
+     "3d toon render": 0.9907120743034056,
+     "anime cel shading": 0.9495798319327731,
+     "chibi illustration": 0.9558823529411765,
+     "children's crayon drawing": 0.9869281045751634,
+     "comic book ink and colour": 0.959079283887468,
+     "flat vector cartoon": 0.9558823529411765,
+     "painterly fantasy game art": 0.9539641943734015,
+     "pixel art game sprite": 0.9576470588235294
+    },
+    "share_images_mostly_wrong": 0.0,
+    "images_better_if_left_right_swapped": 0.006369426751592357,
+    "ci95@0.1": [
+     0.9501686024728363,
+     0.9752716373173473
+    ]
+   }
+  },
+  "synthetic_B": {
+   "rtmpose-m zero-shot": {
+    "pck@0.05": 0.8431372549019608,
+    "pck@0.1": 0.9275710284113645,
+    "pck@0.2": 0.969187675070028,
+    "by_joint": {
+     "face": 0.9306122448979591,
+     "shoulders_hips": 0.9965986394557823,
+     "elbows_wrists": 0.9200680272108843,
+     "knees_ankles": 0.8622448979591837
+    },
+    "by_group": {
+     "3d toon render": 0.9584775086505191,
+     "anime cel shading": 0.9040247678018576,
+     "chibi illustration": 0.9485294117647058,
+     "children's crayon drawing": 0.9411764705882353,
+     "comic book ink and colour": 0.9473684210526315,
+     "flat vector cartoon": 0.9547511312217195,
+     "painterly fantasy game art": 0.9156010230179028,
+     "pixel art game sprite": 0.8823529411764706
+    },
+    "share_images_mostly_wrong": 0.02040816326530612,
+    "images_better_if_left_right_swapped": 0.034013605442176874,
+    "ci95@0.1": [
+     0.9039515806322529,
+     0.9487795118047219
+    ]
+   },
+   "vitpose-b zero-shot": {
+    "pck@0.05": 0.849139655862345,
+    "pck@0.1": 0.9319727891156463,
+    "pck@0.2": 0.9719887955182073,
+    "by_joint": {
+     "face": 0.9795918367346939,
+     "shoulders_hips": 0.9778911564625851,
+     "elbows_wrists": 0.9285714285714286,
+     "knees_ankles": 0.8299319727891157
+    },
+    "by_group": {
+     "3d toon render": 0.9307958477508651,
+     "anime cel shading": 0.934984520123839,
+     "chibi illustration": 0.9558823529411765,
+     "children's crayon drawing": 0.9522058823529411,
+     "comic book ink and colour": 0.9442724458204335,
+     "flat vector cartoon": 0.9864253393665159,
+     "painterly fantasy game art": 0.907928388746803,
+     "pixel art game sprite": 0.8848039215686274
+    },
+    "share_images_mostly_wrong": 0.013605442176870748,
+    "images_better_if_left_right_swapped": 0.04081632653061224,
+    "ci95@0.1": [
+     0.9103641456582633,
+     0.9511804721888756
+    ]
+   },
+   "synthetic A": {
+    "pck@0.05": 0.9655862344937975,
+    "pck@0.1": 0.9871948779511804,
+    "pck@0.2": 0.994797919167667,
+    "by_joint": {
+     "face": 1.0,
+     "shoulders_hips": 1.0,
+     "elbows_wrists": 0.9795918367346939,
+     "knees_ankles": 0.9659863945578231
+    },
+    "by_group": {
+     "3d toon render": 0.9965397923875432,
+     "anime cel shading": 0.9752321981424149,
+     "chibi illustration": 0.9926470588235294,
+     "children's crayon drawing": 0.9963235294117647,
+     "comic book ink and colour": 0.9876160990712074,
+     "flat vector cartoon": 1.0,
+     "painterly fantasy game art": 0.9744245524296675,
+     "pixel art game sprite": 0.9852941176470589
+    },
+    "share_images_mostly_wrong": 0.0,
+    "images_better_if_left_right_swapped": 0.0,
+    "ci95@0.1": [
+     0.9787915166066427,
+     0.9939975990396158
+    ]
+   },
+   "synthetic B": {
+    "pck@0.05": 0.9759903961584634,
+    "pck@0.1": 0.9919967987194878,
+    "pck@0.2": 0.9971988795518207,
+    "by_joint": {
+     "face": 1.0,
+     "shoulders_hips": 1.0,
+     "elbows_wrists": 0.9880952380952381,
+     "knees_ankles": 0.9778911564625851
+    },
+    "by_group": {
+     "3d toon render": 0.9965397923875432,
+     "anime cel shading": 0.9814241486068112,
+     "chibi illustration": 0.9963235294117647,
+     "children's crayon drawing": 0.9926470588235294,
+     "comic book ink and colour": 0.9876160990712074,
+     "flat vector cartoon": 1.0,
+     "painterly fantasy game art": 0.9846547314578005,
+     "pixel art game sprite": 1.0
+    },
+    "share_images_mostly_wrong": 0.0,
+    "images_better_if_left_right_swapped": 0.0,
+    "ci95@0.1": [
+     0.9859943977591037,
+     0.9967987194877951
+    ]
+   },
+   "synthetic A+B": {
+    "pck@0.05": 0.9755902360944377,
+    "pck@0.1": 0.9911964785914366,
+    "pck@0.2": 0.9967987194877951,
+    "by_joint": {
+     "face": 1.0,
+     "shoulders_hips": 1.0,
+     "elbows_wrists": 0.9897959183673469,
+     "knees_ankles": 0.9727891156462585
+    },
+    "by_group": {
+     "3d toon render": 0.986159169550173,
+     "anime cel shading": 0.9814241486068112,
+     "chibi illustration": 0.9963235294117647,
+     "children's crayon drawing": 0.9963235294117647,
+     "comic book ink and colour": 0.9876160990712074,
+     "flat vector cartoon": 1.0,
+     "painterly fantasy game art": 0.9846547314578005,
+     "pixel art game sprite": 1.0
+    },
+    "share_images_mostly_wrong": 0.0,
+    "images_better_if_left_right_swapped": 0.0,
+    "ci95@0.1": [
+     0.9843937575030012,
+     0.9967987194877951
+    ]
+   },
+   "real drawings": {
+    "pck@0.05": 0.7354941976790716,
+    "pck@0.1": 0.8815526210484194,
+    "pck@0.2": 0.9591836734693877,
+    "by_joint": {
+     "face": 0.9564625850340136,
+     "shoulders_hips": 0.8843537414965986,
+     "elbows_wrists": 0.8707482993197279,
+     "knees_ankles": 0.7959183673469388
+    },
+    "by_group": {
+     "3d toon render": 0.8131487889273357,
+     "anime cel shading": 0.9071207430340558,
+     "chibi illustration": 0.8933823529411765,
+     "children's crayon drawing": 0.9080882352941176,
+     "comic book ink and colour": 0.8606811145510835,
+     "flat vector cartoon": 0.918552036199095,
+     "painterly fantasy game art": 0.8618925831202046,
+     "pixel art game sprite": 0.8995098039215687
+    },
+    "share_images_mostly_wrong": 0.04081632653061224,
+    "images_better_if_left_right_swapped": 0.006802721088435374,
+    "ci95@0.1": [
+     0.8547418967587035,
+     0.9067627050820328
+    ]
+   },
+   "real + synthetic": {
+    "pck@0.05": 0.959983993597439,
+    "pck@0.1": 0.9795918367346939,
+    "pck@0.2": 0.9903961584633854,
+    "by_joint": {
+     "face": 1.0,
+     "shoulders_hips": 1.0,
+     "elbows_wrists": 0.9710884353741497,
+     "knees_ankles": 0.9421768707482994
+    },
+    "by_group": {
+     "3d toon render": 0.986159169550173,
+     "anime cel shading": 0.978328173374613,
+     "chibi illustration": 0.9816176470588235,
+     "children's crayon drawing": 0.9779411764705882,
+     "comic book ink and colour": 0.9814241486068112,
+     "flat vector cartoon": 0.995475113122172,
+     "painterly fantasy game art": 0.9641943734015346,
+     "pixel art game sprite": 0.9803921568627451
+    },
+    "share_images_mostly_wrong": 0.0,
+    "images_better_if_left_right_swapped": 0.006802721088435374,
+    "ci95@0.1": [
+     0.969187675070028,
+     0.988795518207283
+    ]
+   }
+  }
+ },
+ "differences": {
+  "amateur": {
+   "synthetic A minus vitpose-b zero-shot": {
+    "pck@0.05": [
+     -0.0012004801920768306,
+     -0.012706332533013205,
+     0.010355392156862738
+    ],
+    "pck@0.1": [
+     0.08283313325330131,
+     0.06757452981192477,
+     0.09819052621048419
+    ],
+    "pck@0.2": [
+     0.163515406162465,
+     0.14890581232492997,
+     0.17877150860344138
+    ]
+   },
+   "synthetic B minus vitpose-b zero-shot": {
+    "pck@0.05": [
+     0.03216286514605842,
+     0.02110719287715086,
+     0.043818777511004395
+    ],
+    "pck@0.1": [
+     0.10029011604641856,
+     0.08628326330532213,
+     0.11479966986794717
+    ],
+    "pck@0.2": [
+     0.1631152460984394,
+     0.14915966386554622,
+     0.17737219887955183
+    ]
+   },
+   "synthetic B minus synthetic A": {
+    "pck@0.05": [
+     0.03336334533813525,
+     0.024858693477390954,
+     0.04176795718287314
+    ],
+    "pck@0.1": [
+     0.01745698279311725,
+     0.008453381352541017,
+     0.02606417567026809
+    ],
+    "pck@0.2": [
+     -0.00040016006402561027,
+     -0.008254551820728291,
+     0.007256652661064405
+    ]
+   },
+   "synthetic A+B minus synthetic B": {
+    "pck@0.05": [
+     -0.013705482192877151,
+     -0.02105842336934774,
+     -0.006802721088435374
+    ],
+    "pck@0.1": [
+     -0.007252901160464185,
+     -0.015411164465786316,
+     0.000900360144057623
+    ],
+    "pck@0.2": [
+     0.0018507402961184473,
+     -0.005402160864345739,
+     0.00900360144057623
+    ]
+   },
+   "real + synthetic minus real drawings": {
+    "pck@0.05": [
+     -0.0028011204481792717,
+     -0.0056522609043617444,
+     0.00015006002400960383
+    ],
+    "pck@0.1": [
+     -0.00030012004801920766,
+     -0.0026022909163665466,
+     0.0019007603041216487
+    ],
+    "pck@0.2": [
+     0.0002501000400160064,
+     -0.0013005202080832333,
+     0.0018507402961184473
+    ]
+   }
+  },
+  "synthetic_A": {
+   "synthetic A minus vitpose-b zero-shot": {
+    "pck@0.05": [
+     0.28400149868864744,
+     0.24540089921318847,
+     0.3237261146496815
+    ],
+    "pck@0.1": [
+     0.18171599850131134,
+     0.1434994379917572,
+     0.224063319595354
+    ],
+    "pck@0.2": [
+     0.10790558261521169,
+     0.07829711502435369,
+     0.14162607718246534
+    ]
+   },
+   "synthetic B minus vitpose-b zero-shot": {
+    "pck@0.05": [
+     0.22592731360059948,
+     0.191822780067441,
+     0.26227051330086176
+    ],
+    "pck@0.1": [
+     0.16148370176095916,
+     0.12663919070813037,
+     0.2008336455601348
+    ],
+    "pck@0.2": [
+     0.10191082802547771,
+     0.07381041588609966,
+     0.13376732858748588
+    ]
+   },
+   "synthetic B minus synthetic A": {
+    "pck@0.05": [
+     -0.05807418508804796,
+     -0.08317721993255901,
+     -0.035593855376545525
+    ],
+    "pck@0.1": [
+     -0.020232296740352193,
+     -0.035977894342450356,
+     -0.006369426751592357
+    ],
+    "pck@0.2": [
+     -0.005994754589733983,
+     -0.015736230798051705,
+     0.0018733608092918695
+    ]
+   },
+   "synthetic A+B minus synthetic B": {
+    "pck@0.05": [
+     0.05133008617459723,
+     0.031097789434245036,
+     0.07268639940052454
+    ],
+    "pck@0.1": [
+     0.02098164106406894,
+     0.007868115399025852,
+     0.03484451105282878
+    ],
+    "pck@0.2": [
+     0.0067440989134507304,
+     0.0,
+     0.015361558636193332
+    ]
+   },
+   "real + synthetic minus real drawings": {
+    "pck@0.05": [
+     0.29149494192581493,
+     0.26077182465342824,
+     0.32521543649306855
+    ],
+    "pck@0.1": [
+     0.16485575121768453,
+     0.13713001124016486,
+     0.19445485200449605
+    ],
+    "pck@0.2": [
+     0.04008992131884601,
+     0.027351067815661295,
+     0.053952791307605844
+    ]
+   }
+  },
+  "synthetic_B": {
+   "synthetic A minus vitpose-b zero-shot": {
+    "pck@0.05": [
+     0.11644657863145258,
+     0.0940376150460184,
+     0.1400560224089636
+    ],
+    "pck@0.1": [
+     0.055222088835534214,
+     0.03961584633853541,
+     0.07163865546218483
+    ],
+    "pck@0.2": [
+     0.022809123649459785,
+     0.014005602240896359,
+     0.03281312525010004
+    ]
+   },
+   "synthetic B minus vitpose-b zero-shot": {
+    "pck@0.05": [
+     0.12685074029611845,
+     0.10244097639055623,
+     0.1524609843937575
+    ],
+    "pck@0.1": [
+     0.060024009603841535,
+     0.04241696678671469,
+     0.07923169267707082
+    ],
+    "pck@0.2": [
+     0.025210084033613446,
+     0.015606242496998799,
+     0.03601440576230492
+    ]
+   },
+   "synthetic B minus synthetic A": {
+    "pck@0.05": [
+     0.010404161664665866,
+     0.0024009603841536613,
+     0.018807523009203683
+    ],
+    "pck@0.1": [
+     0.004801920768307323,
+     0.0,
+     0.010804321728691477
+    ],
+    "pck@0.2": [
+     0.0024009603841536613,
+     -0.00040016006402561027,
+     0.006002400960384154
+    ]
+   },
+   "synthetic A+B minus synthetic B": {
+    "pck@0.05": [
+     -0.00040016006402561027,
+     -0.0056022408963585435,
+     0.004001600640256103
+    ],
+    "pck@0.1": [
+     -0.0008003201280512205,
+     -0.004801920768307323,
+     0.002010804321728637
+    ],
+    "pck@0.2": [
+     -0.00040016006402561027,
+     -0.0028011204481792717,
+     0.0012004801920768306
+    ]
+   },
+   "real + synthetic minus real drawings": {
+    "pck@0.05": [
+     0.22448979591836735,
+     0.19447779111644659,
+     0.25570228091236497
+    ],
+    "pck@0.1": [
+     0.09803921568627451,
+     0.07643057222889156,
+     0.12044817927170869
+    ],
+    "pck@0.2": [
+     0.031212484993997598,
+     0.0196078431372549,
+     0.044017607042817125
+    ]
+   }
+  }
+ }
+}
