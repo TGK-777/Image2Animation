@@ -1,6 +1,7 @@
 """One character image in, a walking animation out.
 
   python Code/pipeline/animate.py Data/smoke_inputs Results/walk
+  python Code/pipeline/animate.py hero.jpg out          (a background is cut out automatically)
   python Code/pipeline/animate.py hero.png out --keypoints hero_joints.json   (hand-corrected joints)
 
 Per character: <name>_walk.gif, <name>_sheet.png (transparent sprite sheet), <name>_rig.png, <name>_rig.json.
@@ -22,6 +23,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "eval")]
 
 import motion_metrics  # noqa: E402
 import rig as R  # noqa: E402
+from background import has_transparency, remove_background  # noqa: E402
 from motion import front_walk  # noqa: E402
 from render import deform, overlay, render  # noqa: E402
 
@@ -99,16 +101,19 @@ class VitPoseJoints:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("input", help="image file or folder of PNGs")
+    ap.add_argument("input", help="image file (PNG or JPG) or folder of images")
+    ap.add_argument("--keep-background", action="store_true", help="do not cut out the background (input is already clean)")
     ap.add_argument("out")
     ap.add_argument("--keypoints", help="JSON file with 19 [x, y] joints (single image only)")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--vitpose", help="use this ViTPose checkpoint for the joints instead of RTMW")
     a = ap.parse_args()
     src = pathlib.Path(a.input)
-    files = sorted(src.glob("*.png")) if src.is_dir() else [src]
+    files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else [src]
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    if not a.keep_background:
+        files = [f if has_transparency(f) else remove_background(f, out / "cleaned") for f in files]
     manual = None
     if a.keypoints:
         data = json.loads(pathlib.Path(a.keypoints).read_text())

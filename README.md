@@ -18,7 +18,7 @@ This project does that step automatically, for humanoid characters and a walk.
 
 | | |
 |---|---|
-| Input | One image of a humanoid character without a background (PNG with transparency) |
+| Input | One image of a humanoid character (PNG or JPG). A background is cut out automatically with U-2-Net; a PNG that is already transparent is used as it is |
 | Output | `<name>_walk.gif`, `<name>_sheet.png` (24 transparent frames), `<name>_rig.json`, `<name>_rig.png` |
 | Learning task | Find 17 body joints (COCO order) on drawn characters |
 | Research question | How far can joint labels made by a generative model take a pose model on drawings it has not seen? |
@@ -28,11 +28,12 @@ This project does that step automatically, for humanoid characters and a walk.
 ![Pipeline](Visuals/pipeline.png)
 *Figure 3. Top: training data is generated and a Transformer pose model is fine-tuned on it. Bottom: using it.*
 
-1. **Joints.** RTMW whole-body by default; `--vitpose <checkpoint>` uses a fine-tuned ViTPose instead. The
+1. **Background.** U-2-Net (through `rembg`) cuts the character out of a plain image.
+2. **Joints.** RTMW whole-body by default; `--vitpose <checkpoint>` uses a fine-tuned ViTPose instead. The
    animations in this repository use our model trained on real and generated data.
-2. **Mesh.** Delaunay triangles over the silhouette.
-3. **Weights.** Biharmonic weights, one set per bone; head, hands and feet move rigidly.
-4. **Motion.** A front-view walk cycle of 24 frames. A side view is not possible from one front drawing by
+3. **Mesh.** Delaunay triangles over the silhouette.
+4. **Weights.** Biharmonic weights, one set per bone; head, hands and feet move rigidly.
+5. **Motion.** A front-view walk cycle of 24 frames. A side view is not possible from one front drawing by
    bending it, because the drawing does not contain the side of the body.
 
 ## Data

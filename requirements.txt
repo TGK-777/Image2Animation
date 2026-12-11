@@ -1,6 +1,7 @@
 # Python 3.14, Windows, RTX 4080 (16 GB).
 #   pip install -r requirements.txt
 #   pip install --no-deps rtmlib==0.0.16     (without --no-deps it pulls in the CPU onnxruntime)
+#   pip install --no-deps rembg==2.0.91 pymatting pooch numba scikit-image jsonschema   (background removal; --no-deps for the same reason)
 --extra-index-url https://download.pytorch.org/whl/cu128
 accelerate==1.16.0
 diffusers==0.43.0
