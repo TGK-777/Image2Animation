@@ -1,13 +1,16 @@
 """Checks on a drawn stick-person, so they need no model download. Run: python Code/pipeline/test_pipeline.py"""
 import pathlib
 import sys
+import tempfile
 
 import cv2
 import numpy as np
+from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 
+import process_video  # noqa: E402
 import rig as R  # noqa: E402
 from motion import front_walk  # noqa: E402
 from render import deform, render  # noqa: E402
@@ -51,5 +54,26 @@ def test_rig_and_walk():
     print(f"ok: {len(rig.verts)} vertices, {len(rig.tris)} triangles, rest IoU {iou:.3f}")
 
 
+def test_process_video(tmp_path):
+    rgba = figure()
+    mask = R.make_mask(rgba)
+    scores = np.ones(19)
+    scores[R.L_WRI] = 0.3  # one joint the model is unsure of
+    rig = R.build_rig(mask, KP, scores)
+    poses, depth = front_walk(KP, rig.height, 4)
+    walk = [render(rgba, mask, rig, deform(rig, p, mask), d) for p, d in zip(poses, depth)]
+    cv2.imwrite(str(tmp_path / "in.png"), rgba)
+    process_video.write(tmp_path / "out.gif", tmp_path / "in.png", walk, poses, scores, rig.verts, rig.tris,
+                        background="kept as given")
+    with Image.open(tmp_path / "out.gif") as gif:
+        assert gif.n_frames >= 10, "steps are missing from the video"
+    plain = np.zeros((560, 400, 3), np.uint8)
+    red = lambda j: (process_video.draw_skeleton(plain, KP, scores, [j]) == process_video.UNSURE).all(-1).any()
+    assert red(R.L_WRI) and not red(R.R_WRI), "only the unsure joint gets a red ring"
+
+
 if __name__ == "__main__":
     test_rig_and_walk()
+    with tempfile.TemporaryDirectory() as d:
+        test_process_video(pathlib.Path(d))
+    print("ok: process video")

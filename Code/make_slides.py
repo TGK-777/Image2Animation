@@ -70,14 +70,14 @@ best_synth = max(synth_only, key=lambda k: synth_only[k]["pck@0.1"])
 pct = lambda v: f"{100 * v:.1f}%"
 
 s = slide("Character image to animated character", "Interim progress")
-text(s, "One background-free image of a humanoid character in, a walk animation out.", 0.6, 1.5, 12, 0.5, 20, MUTED)
+text(s, "One image of a humanoid character in, a walk animation out.", 0.6, 1.5, 12, 0.5, 20, MUTED)
 text(s, "Gilad Kogan, Ofir Buchshtab, George Azrov", 0.6, 2.1, 12, 0.5, 18)
 picture(s, ROOT / "Results/walk/all_four.gif", 0.6, 2.8, 12.1, 4.4)
 note(s, "We turn one picture of a character into a walk animation. These four were each made from a single image.")
 
 s = slide("The project in one page", "Project review")
 table(s, [["Use case", "Game and media creators who need a moving character without hand rigging"],
-          ["Input", "One image of a humanoid character without a background"],
+          ["Input", "One image of a humanoid character (a background is cut out with U-2-Net)"],
           ["Output", "Walk cycle (GIF), transparent sprite sheet, skeleton and mesh"],
           ["ML task", "Find 17 body joints on drawn characters (the step that decides whether the rig is right)"],
           ["Contribution", "Joint labels for free from generative images (diffusion + OpenPose ControlNet); "
@@ -94,7 +94,6 @@ table(s, [["Proposal", "Now", "Reason"],
           ["10,000 synthetic poses", "Two diffusion models, 2,000 images each",
            "Lets us compare generation strategies; can be scaled up"],
           ["Game sprites with animations", "Amateur Drawings for real labels", "Sprites carry no joint labels"],
-          ["U-2-Net background removal", "Alpha channel", "The input is already background-free"],
           ["Walking (view not stated)", "Front-view walk", "A front drawing does not contain the side of the body"]],
       0.6, 1.6, 12.1, [3, 3, 5], 15)
 note(s, "Every change has a reason: course requirements, missing labels in sprite data, or something a single "

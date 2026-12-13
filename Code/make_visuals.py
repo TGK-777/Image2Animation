@@ -59,7 +59,7 @@ def pipeline():
     top = [("Random skeleton\n+ style prompt", "#e8eef7"), ("Stable Diffusion 1.5\n/ DreamShaper\n+ OpenPose ControlNet", "#d9e8d4"),
            ("Labelled synthetic\ncharacters", "#e8eef7"), ("Pose-agreement\nfilter (RTMPose)", "#e8eef7"),
            ("Fine-tune\nViTPose-B\n(Transformer)", "#f6dfc2")]
-    bottom = [("One background-free\ncharacter image", "#e8eef7"), ("Joint detection\n(fine-tuned ViTPose)", "#f6dfc2"),
+    bottom = [("Character image\n(background cut\nout by U-2-Net)", "#e8eef7"), ("Joint detection\n(fine-tuned ViTPose)", "#f6dfc2"),
               ("Triangle mesh +\nbiharmonic weights", "#e8eef7"), ("Front-view walk\ncycle", "#e8eef7"),
               ("Animation:\nGIF + sprite sheet", "#e8eef7")]
     for i, (text, colour) in enumerate(top):

@@ -4,7 +4,8 @@
   python Code/pipeline/animate.py hero.jpg out          (a background is cut out automatically)
   python Code/pipeline/animate.py hero.png out --keypoints hero_joints.json   (hand-corrected joints)
 
-Per character: <name>_walk.gif, <name>_sheet.png (transparent sprite sheet), <name>_rig.png, <name>_rig.json.
+Per character: <name>_walk.gif, <name>_sheet.png (transparent sprite sheet), <name>_rig.png, <name>_rig.json,
+<name>_process.gif (every step, with the skeleton shown so a person can check it).
 """
 from __future__ import annotations
 
@@ -22,14 +23,18 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "eval")]
 
 import motion_metrics  # noqa: E402
+import process_video  # noqa: E402
 import rig as R  # noqa: E402
 from background import has_transparency, remove_background  # noqa: E402
 from motion import front_walk  # noqa: E402
 from render import deform, overlay, render  # noqa: E402
 
 
-def animate(path: pathlib.Path, out: pathlib.Path, pose_model, keypoints=None, frames=24, fps=16) -> dict:
+def animate(path: pathlib.Path, out: pathlib.Path, pose_model, keypoints=None, frames=24, fps=16,
+            source: pathlib.Path | None = None) -> dict:
+    """path is the picture to rig; source is the picture as it was given, if the background was cut from it."""
     t0 = time.time()
+    source = source or path
     rgba = R.load_rgba(path)
     mask = R.make_mask(rgba)
     if keypoints is None:
@@ -69,6 +74,12 @@ def animate(path: pathlib.Path, out: pathlib.Path, pose_model, keypoints=None, f
         "keypoints": kp.round(1).tolist(), "scores": np.round(scores, 3).tolist(),
         "bones": list(R.BONE_NAMES), "vertices": len(rig.verts), "triangles": len(rig.tris),
         "frames": frames, "fps": fps}, indent=1))
+    # Joints and mesh moved into the pixels of the cropped, scaled frames.
+    shift = np.array([pad - box[1].start, pad - box[0].start], float)
+    background = ("removed with U-2-Net" if source != path else
+                  "already transparent in the input" if has_transparency(source) else "kept as given")
+    process_video.write(out / f"{name}_process.gif", source, imgs, (poses + shift) * scale, scores,
+                        (rig.verts + shift) * scale, rig.tris, background=background, fps=fps)
 
     cv, _ = motion_metrics.bone_length_cv(poses)
     return {"character": name, "mean_joint_confidence": round(float(scores.mean()), 3),
@@ -112,14 +123,15 @@ def main():
     files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else [src]
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    cut = files
     if not a.keep_background:
-        files = [f if has_transparency(f) else remove_background(f, out / "cleaned") for f in files]
+        cut = [f if has_transparency(f) else remove_background(f, out / "cleaned") for f in files]
     manual = None
     if a.keypoints:
         data = json.loads(pathlib.Path(a.keypoints).read_text())
         manual = data["keypoints"] if isinstance(data, dict) else data
     model = None if manual else VitPoseJoints(a.vitpose, a.device) if a.vitpose else R.PoseModel(a.device)
-    rows = [animate(f, out, model, manual) for f in files]
+    rows = [animate(c, out, model, manual, source=f) for f, c in zip(files, cut)]
     (out / "summary.json").write_text(json.dumps(rows, indent=1))
     for r in rows:
         print(r)

@@ -19,7 +19,7 @@ This project does that step automatically, for humanoid characters and a walk.
 | | |
 |---|---|
 | Input | One image of a humanoid character (PNG or JPG). A background is cut out automatically with U-2-Net; a PNG that is already transparent is used as it is |
-| Output | `<name>_walk.gif`, `<name>_sheet.png` (24 transparent frames), `<name>_rig.json`, `<name>_rig.png` |
+| Output | `<name>_walk.gif`, `<name>_sheet.png` (24 transparent frames), `<name>_rig.json`, `<name>_rig.png`, `<name>_process.gif` (every step, for checking by eye) |
 | Learning task | Find 17 body joints (COCO order) on drawn characters |
 | Research question | How far can joint labels made by a generative model take a pose model on drawings it has not seen? |
 
@@ -35,6 +35,27 @@ This project does that step automatically, for humanoid characters and a walk.
 4. **Weights.** Biharmonic weights, one set per bone; head, hands and feet move rigidly.
 5. **Motion.** A front-view walk cycle of 24 frames. A side view is not possible from one front drawing by
    bending it, because the drawing does not contain the side of the body.
+
+### Checking the skeleton by hand
+
+The joints are the one step that can go wrong without any error message, so every run also writes
+`<name>_process.gif`: the input, the cut-out, the joints one group at a time, the mesh, and the walk with the
+skeleton on it. Blue is the character's left, orange the right, and a red ring marks a joint the model is
+unsure of (confidence below 0.5).
+
+![Every step for one character, with the skeleton](Results/walk/char01_cartoon_adventurer_process.gif)
+*Figure 4. The steps for one input. The same video for the other test characters:
+[pixel art](Results/walk/char02_pixel_knight_process.gif), [anime](Results/walk/char03_anime_swordsman_process.gif),
+[chibi](Results/walk/char04_chibi_wizard_process.gif); all four as [one MP4](Results/walk/skeleton_check.mp4).*
+
+If a joint is in the wrong place, correct its `[x, y]` in `<name>_rig.json` (pixels of the input picture) and run
+that picture again with the file:
+
+```powershell
+.work\venv\Scripts\python.exe Code\pipeline\animate.py hero.png .work\out\fixed --keypoints .work\out\walk\hero_rig.json
+```
+
+The order of the 19 points is the 17 COCO joints followed by the left and right toe tips.
 
 ## Data
 
@@ -63,10 +84,10 @@ Pose agreement is the share of joints an independent detector (RTMPose) finds wi
 The hardest style for Synthetic A was pixel art (17% of those images were dropped).
 
 ![Distributions](Results/eda/distributions.png)
-*Figure 4. Images per set, and body builds and styles in Synthetic A.*
+*Figure 5. Images per set, and body builds and styles in Synthetic A.*
 
 ![Synthetic B examples](Results/eda/examples_dreamshaper.jpg)
-*Figure 5. Random Synthetic B images.*
+*Figure 6. Random Synthetic B images.*
 
 ## Models
 
@@ -107,15 +128,16 @@ the figure's diagonal. All tables, per-joint and per-set: [Results/pose_eval/tab
   say less than the scores on real drawings. There are no human labels on game art yet.
 
 ![Scores per model and test set](Results/pose_eval/pck_chart.png)
-*Figure 6. Scores on the real drawings and on the two held-out generated sets.*
+*Figure 7. Scores on the real drawings and on the two held-out generated sets.*
 
 ![Random real drawings](Results/pose_eval/typical_amateur_slide.jpg)
-*Figure 7. Six random test drawings (green = label, red = prediction).*
+*Figure 8. Six random test drawings (green = label, red = prediction).*
 
 ![Worst cases](Results/pose_eval/errors_amateur_slide.jpg)
-*Figure 8. The six drawings the untrained Transformer does worst on. Models trained on generated data force
+*Figure 9. The six drawings the untrained Transformer does worst on. Models trained on generated data force
 human proportions on figures that do not have them.*
 
+Written report, with previous work, error analysis and plan: [Report.md](Report.md).
 Interim slides: [Slides/Interim/Interim.pptx](Slides/Interim/Interim.pptx).
 
 ## Reproduce
