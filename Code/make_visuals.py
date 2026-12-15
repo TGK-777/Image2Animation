@@ -77,8 +77,37 @@ def pipeline():
     plt.close(fig)
 
 
+def results_simple():
+    """One clean panel for the talk: PCK@0.1 on the real test drawings, with the 95% range."""
+    import json
+    real = json.loads((ROOT / "Results/pose_eval/metrics.json").read_text())["results"]["amateur"]
+    rows = [("RTMPose-m (CNN), untrained", "rtmpose-m zero-shot", "#9aa3b2"),
+            ("ViTPose-B (Transformer), untrained", "vitpose-b zero-shot", "#9aa3b2"),
+            ("ViTPose-B + generated A", "synthetic A", "#2563eb"),
+            ("ViTPose-B + generated B", "synthetic B", "#2563eb"),
+            ("ViTPose-B + generated A+B", "synthetic A+B", "#2563eb"),
+            ("ViTPose-B + real drawings", "real drawings", "#ea7a1a"),
+            ("ViTPose-B + real + generated", "real + synthetic", "#ea7a1a")]
+    fig, ax = plt.subplots(figsize=(12, 4.3))
+    for i, (label, key, colour) in enumerate(rows):
+        v, (lo, hi) = real[key]["pck@0.1"], real[key]["ci95@0.1"]
+        ax.barh(i, v, color=colour, height=0.66, xerr=[[v - lo], [hi - v]], error_kw={"ecolor": "#222222", "lw": 1.2, "capsize": 3})
+        ax.text(hi + 0.015, i, f"{100 * v:.1f}%", va="center", fontsize=13, weight="bold")
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows], fontsize=13)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1.08)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0%", "25%", "50%", "75%", "100%"], fontsize=12)
+    ax.set_xlabel("Joints within 10% of the figure's diagonal (PCK@0.1), 1,176 real test drawings", fontsize=12)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(OUT / "results_simple.png", dpi=160)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     visual_abstract()
     pipeline()
-    print("wrote", OUT / "visual_abstract.png", "and", OUT / "pipeline.png")
+    results_simple()
+    print("wrote", OUT / "visual_abstract.png", OUT / "pipeline.png", "and", OUT / "results_simple.png")
