@@ -152,13 +152,19 @@ Real drawings and 3D characters are never mixed. The same joint finder looks at 
 
 <!-- table:turn-synthetic -->
 
-Not measured yet.
+| 38 3D characters | Overlap with the true silhouette (IoU) ↑ | Difference in look (LPIPS) ↓ | Joints in the right place (PCK@0.1) ↑ |
+|---|---|---|---|
+| Front picture as it is | 0.420 (0.379–0.459) | 0.462 (0.441–0.484) | 39.7% |
+| FLUX.2 [klein], not trained | 0.537 (0.492–0.581) | 0.369 (0.344–0.394) | 72.6% |
+| True side view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 87.1% |
 
 <!-- end -->
 
 <!-- table:turn-real -->
 
-Not measured yet.
+| 40 real drawings | Joints where the skeleton asked for them ↑ | Recognised as the same character: first of all 40 ↑ | among the first three ↑ |
+|---|---|---|---|
+| FLUX.2 [klein], not trained | 57.7% | 70.0% | 80.0% |
 
 <!-- end -->
 
@@ -170,7 +176,16 @@ Not measured yet.
 |---|---|---|---|---|
 | Joints, 1,176 real drawings | PCK@0.1 | 94.2% | untrained 47.0% | `pose_eval/metrics.json` |
 | Joints, 38 3D characters | PCK@0.1 | 99.1% |  | `turn/joints_synthetic.json` |
+| Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | nearest bone, no training: 0.62 / 0.50 | `parts/parts1.json` |
 | Kind of character recognised, 304 generated pictures | right | 75.0% | guessing 4.8% | `motion/choice.json` |
+
+<!-- end -->
+
+### Time and memory
+
+<!-- table:speed -->
+
+Not measured yet.
 
 <!-- end -->
 

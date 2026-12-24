@@ -42,10 +42,43 @@ Source: `Results/motion/synthetic.json`
 
 The old walk was compared with the recording from the side and from the front, and the better of the two was counted for each character. "True frames" are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.
 
+## The side view, 3D characters
+
+| 38 3D characters | Overlap with the true silhouette (IoU) ↑ | Difference in look (LPIPS) ↓ | Joints in the right place (PCK@0.1) ↑ |
+|---|---|---|---|
+| Front picture as it is | 0.420 (0.379–0.459) | 0.462 (0.441–0.484) | 39.7% |
+| FLUX.2 [klein], not trained | 0.537 (0.492–0.581) | 0.369 (0.344–0.394) | 72.6% |
+| True side view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 87.1% |
+
+The front view with free arms:
+
+| 38 3D characters | Overlap with the true silhouette (IoU) ↑ | Difference in look (LPIPS) ↓ | Joints in the right place (PCK@0.1) ↑ |
+|---|---|---|---|
+| Front picture as it is | 0.685 (0.632–0.734) | 0.198 (0.170–0.227) | 92.3% |
+| FLUX.2 [klein], not trained | 0.714 (0.679–0.750) | 0.193 (0.170–0.217) | 96.5% |
+| True front view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 99.1% |
+
+Source: `Results/turn/synthetic_test.json`
+
+## The side view, real drawings
+
+Nobody knows the true side view of a drawing, so two other questions were asked: is the pose the one that was asked for, and is it still the same character?
+
+| 40 real drawings | Joints where the skeleton asked for them ↑ | Recognised as the same character: first of all 40 ↑ | among the first three ↑ |
+|---|---|---|---|
+| FLUX.2 [klein], not trained | 57.7% | 70.0% | 80.0% |
+
+Finding the original by guessing: 2.5%. Source: `Results/turn/real_test.json`
+
 ## The other parts of the chain
 
 | What | Measure | Ours | Compared with | File in `Results` |
 |---|---|---|---|---|
 | Joints, 1,176 real drawings | PCK@0.1 | 94.2% | untrained 47.0% | `pose_eval/metrics.json` |
 | Joints, 38 3D characters | PCK@0.1 | 99.1% |  | `turn/joints_synthetic.json` |
+| Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | nearest bone, no training: 0.62 / 0.50 | `parts/parts1.json` |
 | Kind of character recognised, 304 generated pictures | right | 75.0% | guessing 4.8% | `motion/choice.json` |
+
+## Time and memory
+
+Not measured yet.

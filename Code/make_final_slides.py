@@ -91,12 +91,13 @@ def build() -> FinalDeck:
         "Five contributions. Each line has a number from a saved result file. Reused: FLUX.2 klein, ViTPose, U-2-Net, SigLIP 2 and the motion recordings. Ours: the pairs, the two trained models, the puppet, the fitting of the motion, and the tests."))
     t_iou = [N.turn_value(m, "side", "silhouette_iou") for m in ("untrained", "ours")]
     ang = [syn.mean(w, "walk", "angle_error") for w in ("old", "new")]
+    fast = N.speed()
     rows = [["Contribution", "Evidence"],
             ["A model that draws a character from the side, given its front picture", f"Overlap with the true side view {N.num(t_iou[1], 2)}, untrained model {N.num(t_iou[0], 2)} (38 new characters)"],
             ["Front and side pairs with skeletons and body parts", "7,604 pairs of 350 characters in 11 drawing styles, all from CC0 avatars; script in the repository"],
             ["Recorded human motion on any body", f"52 motions; {N.num(ang[1])}° away from the recorded person, old system {N.num(ang[0])}° (3D characters, walking)"],
             ["A motion that suits the character", f"Kind of character recognised in {pct(choice.get('right'))} of {choice.get('pictures')} pictures, guessing {pct(choice.get('by_guessing'), 1)}"],
-            ["One command from the picture to a game-ready file", f"{real.seconds() or 0:.0f} seconds for four motions on one RTX 4080 (median of {real.n} drawings)" if real.seconds() else "–"]]
+            ["One command from the picture to a game-ready file", f"{fast['seconds_median']:.0f} seconds for six motions on one RTX 4080 (median of {fast['pictures']} drawings)" if fast else "–"]]
     d.table(s, rows, 0.6, 1.65, 12.13, [5, 7.1], 17, 0.78, first_bold=True)
 
     # ------------------------------------------------------------------ 5
@@ -153,7 +154,7 @@ def build() -> FinalDeck:
     steps, batch = tr.get("steps", 3000), tr.get("accumulate", 2) * tr.get("batch", 1)
     d.text(s, [P("a flow-matching transformer that takes pictures as input, 4 billion numbers, Apache 2.0", lead="Model:  "), P("two reference pictures, the front view and the skeleton, next to the noisy side view", lead="Input:  "),
                P("LoRA of rank 32, 38.8 million numbers; everything else stays frozen", lead="Trained:  "), P(f"{steps:,} steps of {batch} pairs, AdamW, learning rate 0.0001 falling as a cosine" + (f", {tr['hours']:.1f} hours on one RTX 4080" if "hours" in tr else ""), lead="How:  "),
-               P("the figure counts four times as much as the background", lead="Loss:  "), P("the 4-step version of the model draws, about 2 seconds per picture", lead="Use:  ")], 0.6, 1.6, 5.6, 5.1, 17)
+               P("the figure counts four times as much as the background", lead="Loss:  "), P("the 4-step version of the model draws" + (f", {fast['steps_seconds_median']['side view']:.0f} seconds with cutting it out and finding its parts" if fast else ""), lead="Use:  ")], 0.6, 1.6, 5.6, 5.1, 17)
     h = N.load("turn/heldout_loss.json")
     if h:
         d.lines(s, 6.6, 1.55, 6.13, 5.2, [("characters never trained on", list(zip(h["steps"], h["held_out"])), ORANGE), ("training characters", list(zip(h["steps"], h["training"])), BLUE)],

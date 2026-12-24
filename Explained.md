@@ -65,8 +65,8 @@ walking, plain white background, centered". All of it: `Results/prompts.json`.
 | 3D characters: overlap with the true frames (1 is perfect) | <!-- n:synthetic.old.walk.iou -->0.42<!-- end --> | <!-- n:synthetic.new.walk.iou -->–<!-- end --> |
 
 - **Did our training help?** On the 38 new 3D characters the drawn side view overlaps the true one by
-  <!-- n:turn.ours.side.iou -->not measured yet<!-- end -->, without our training by <!-- n:turn.untrained.side.iou -->not measured yet<!-- end -->. Joints in the
-  right place: <!-- n:turn.ours.side.pck -->not measured yet<!-- end --> against <!-- n:turn.untrained.side.pck -->not measured yet<!-- end -->.
+  <!-- n:turn.ours.side.iou -->not measured yet<!-- end -->, without our training by <!-- n:turn.untrained.side.iou -->0.54<!-- end -->. Joints in the
+  right place: <!-- n:turn.ours.side.pck -->not measured yet<!-- end --> against <!-- n:turn.untrained.side.pck -->73%<!-- end -->.
 - **Is it one fixed motion again?** No. For the same real drawing, walking and running differ by
   <!-- n:real.other.run -->not measured yet<!-- end --> degrees on average. In the old system the difference is 0.
 - **Does everybody get the same skeleton?** No. The legs are <!-- n:real.legs -->not measured yet<!-- end --> of the body height, each

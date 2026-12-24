@@ -174,10 +174,14 @@ class Studio:
         frames, info = P.animate(p, moves, height=height)
         return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, "mirrored": flip, **info}
 
-    def run(self, path, motions=("auto",), view=None, say=lambda *_: None) -> tuple:
-        """From a picture file to finished motions: (character, motions, the motion used for walking)."""
+    def run(self, path, motions=("auto",), view=None, say=lambda *_: None, saved=None) -> tuple:
+        """From a picture file to finished motions: (character, motions, the motion used for walking).
+
+        saved(character, path): puts views that were drawn before into the character, so that nothing is drawn again."""
         say("Cutting out the character and finding its joints")
         c = self.read(path)
+        if saved:
+            saved(c, path)
         if np.mean(c["scores"]) < UNSURE:
             c["warning"] = "The program is not sure where the figure is in this picture, the result may be wrong. See steps.png"
             say(c["warning"])

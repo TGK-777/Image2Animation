@@ -16,7 +16,7 @@ import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "Code" / d) for d in ("", "pipeline", "motion", "synth3d")]
+sys.path[:0] = [str(ROOT / "Code" / d) for d in ("", "pipeline", "motion", "synth3d", "eval")]
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
@@ -100,7 +100,7 @@ def paste(canvas: np.ndarray, box, pic: np.ndarray):
 
 def clip(studio, path: pathlib.Path, work: pathlib.Path, title: str, note: str = "", motions=("auto",), seconds: float = 2.8):
     """Yields the pictures of one before/after video. Also returns the walk (for the parade) through studio.last."""
-    c, shows, walk = studio.run(path, motions)
+    c, shows, walk = studio.run(path, motions, saved=studio.saved)
     shows = [s for s in shows if s["motion"] != "idle"]
     height = 370
     try:
@@ -164,9 +164,15 @@ def main():
     ap.add_argument("--titles", nargs="+", default=[])
     ap.add_argument("--lora")
     ap.add_argument("--parts")
+    ap.add_argument("--reuse", action="store_true", help="take the views that turn_eval.py draw has saved")
+    ap.add_argument("--device", default="cuda", help="cpu: works with --reuse")
     a = ap.parse_args()
     out = pathlib.Path(a.out)
-    studio, walks = A.Studio(a.lora, a.parts), []
+    studio, walks = A.Studio(a.lora, a.parts, device=a.device), []
+    studio.saved = None
+    if a.reuse:
+        import turn_eval
+        studio.saved = turn_eval.drawn_for
     for i, p in enumerate(map(pathlib.Path, a.pictures)):
         t = time.time()
         title = a.titles[i] if i < len(a.titles) else p.stem.replace("_", " ")

@@ -264,8 +264,8 @@ def score(a):
                 if a.set == "synthetic":
                     r[who][m] |= against_true(fr, split(SETS[a.set] / name / f"{m}_{view}.png"), sim, False)
             r[who]["two_motions"] = {f"walk/{m}": angle_error(seen["walk"], seen[m], True) for m in ("run", "jump")}
-        if "seconds" in info.get("new", {}):
-            r["new"] |= {k: info["new"][k] for k in ("seconds", "lengths", "redrawn_front")}
+        if "lengths" in info.get("new", {}):
+            r["new"] |= {k: info["new"][k] for k in ("lengths", "redrawn_front")}
         if a.set == "synthetic":  # what the finder itself gets wrong, on perfect frames
             r["true"] = {m: {f"angle_error_{v}": angle_error(look(split(SETS[a.set] / name / f"{m}_{v}.png")), recorded(motions[m], v), v == "side", False)}
                          for m, v in ((m, "front" if m in FRONT else "side") for m in MOTIONS)}
@@ -302,7 +302,7 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--names", nargs="+", help="make only these characters again")
     ap.add_argument("--part", default="1/1", help="2/3: the second of three programs that share the work")
-    ap.add_argument("--reuse", action="store_true", help="take the drawings of the last run; needs no graphics card, but the seconds are then not real")
+    ap.add_argument("--reuse", action="store_true", help="take the drawings of the last run; needs no graphics card")
     ap.add_argument("--missing", action="store_true", help="skip characters that are already done, to go on after a break")
     ap.add_argument("--lora")
     ap.add_argument("--device", default="cuda")

@@ -83,6 +83,15 @@ def drawn_before(c: dict, name: str, which: str, who: str):
             c[f"{view}_drawn"] = cv2.imread(str(f))[..., ::-1]
 
 
+def drawn_for(c: dict, path: pathlib.Path):
+    """drawn_before for a picture file of one of the four sets."""
+    path = pathlib.Path(path).resolve()
+    for which in ("team", "cast", "real", "synthetic"):
+        for name, p in pictures(which).items():
+            if p.resolve() == path:
+                return drawn_before(c, name, which, "ours")
+
+
 def draw(a):
     import animate_character as A
     names = [(which, n, p) for which in (("real", "synthetic", *SHOWN) if a.set == "all" else (a.set,)) for n, p in list(pictures(which).items())[: a.n]]

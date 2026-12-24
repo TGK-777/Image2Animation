@@ -96,9 +96,10 @@ class Motion:
         v = [c["new"]["lengths"] for c in self.chars.values() if "lengths" in c.get("new", {})]
         return [float(np.mean([x[f"{q}_knee"] + x[f"{q}_ank"] for q in "lr"])) for x in v]
 
-    def seconds(self):
-        v = [c["new"]["seconds"] for c in self.chars.values() if "seconds" in c.get("new", {})]
-        return float(np.median(v)) if v else None
+
+def speed(way="card alone"):
+    """How long the whole program takes for one picture (speed.py)."""
+    return (load("motion/speed.json") or {}).get(way)
 
 
 def with_range(v, d=1):
@@ -140,9 +141,20 @@ def movement_words(which):
     legs = M.legs()
     if legs:
         out += f"- Every character gets its own skeleton: the legs are between {100 * min(legs):.0f}% and {100 * max(legs):.0f}% of the body height.\n"
-    if M.seconds():
-        out += f"- Time from the picture to four finished motions, RTX 4080: {M.seconds():.0f} seconds (median).\n"
     return out
+
+
+def speed_words():
+    """One paragraph on time and memory."""
+    a, b = speed(), speed("beside others")
+    if not a:
+        return "Not measured yet.\n"
+    steps = ", ".join(f"{k} {v:.0f}" for k, v in sorted(a["steps_seconds_median"].items(), key=lambda x: -x[1]) if v >= 0.5)
+    out = (f"From the picture to six motions with GIF, MP4, sprite sheet and playable page: **{a['seconds_median']:.0f} seconds** (median of {a['pictures']} real drawings, "
+           f"{a['card'].replace('NVIDIA GeForce ', '')}, up to {a['card_gb_most']:.1f} GB of the card), after {a['loading_seconds']:.0f} seconds for loading the models once. Seconds per step: {steps}.")
+    if b:
+        out += f" Beside other programs, with only {b['card_gb_most']:.1f} GB of the card: {b['seconds_median']:.0f} seconds."
+    return out + "\n"
 
 
 def turn_value(method, view, key, which="synthetic"):
@@ -220,7 +232,7 @@ def pages() -> str:
     if h:
         t += "## Learning or memorising\n\nThe same pairs and the same noise at every saved step, " + f"{h['pairs']} pairs each.\n\n"
         t += table(["Training steps", *(f"{s:,}" for s in h["steps"])], [["Error on characters never trained on", *h["held_out"]], ["Error on training characters", *h["training"]]]) + "\nSource: `Results/turn/heldout_loss.json`\n\n"
-    return t + f"## The other parts of the chain\n\n{pieces()}"
+    return t + f"## The other parts of the chain\n\n{pieces()}\n## Time and memory\n\n{speed_words()}"
 
 
 def values() -> dict:
@@ -234,8 +246,6 @@ def values() -> dict:
             for m in WORDS:
                 out[f"{w}.{who}.{m}.angle"], out[f"{w}.{who}.{m}.iou"] = num(M.mean(who, m, "angle_error")), num(M.mean(who, m, "iou"), 2)
             out[f"{w}.{who}.made"], out[f"{w}.{who}.movement"] = f"{M.made(who)} of {M.n}", num(M.mean(who, "walk", "movement"), 2)
-        if M.seconds():
-            out[f"{w}.seconds"] = f"{M.seconds():.0f}"
         if M.legs():
             out[f"{w}.legs"] = f"{100 * min(M.legs()):.0f}% to {100 * max(M.legs()):.0f}%"
         for m in ("run", "jump"):
@@ -251,6 +261,9 @@ def values() -> dict:
                 out[f"turn.{who}.{view}.pck"] = pct(turn_value(who, view, "pck@0.1"))
             if turn_value(who, view, "pose_pck@0.1", "real") is not None:
                 out[f"turnreal.{who}.{view}.pck"], out[f"turnreal.{who}.{view}.same"] = pct(turn_value(who, view, "pose_pck@0.1", "real")), pct(turn_value(who, view, "own_picture_found_first", "real"))
+    for way, k in (("card alone", "speed"), ("beside others", "speed.small")):
+        if speed(way):
+            out[f"{k}.seconds"], out[f"{k}.gb"], out[f"{k}.loading"] = (f"{speed(way)['seconds_median']:.0f}", f"{speed(way)['card_gb_most']:.1f}", f"{speed(way)['loading_seconds']:.0f}")
     f = load("motion/failures.json")
     if f:
         out["failures"], out["failures_he"] = f["count"], f.get("count_he", "")
@@ -263,7 +276,7 @@ def fill(path: pathlib.Path):
         return
     s = path.read_text(encoding="utf-8")
     tables = {"motion-real": lambda: movement("real") + "\n" + movement_words("real"), "motion-synthetic": lambda: movement("synthetic") + "\n" + movement_words("synthetic"),
-              "turn-synthetic": turning_synthetic, "turn-real": turning_real, "pieces": pieces, "failures": failures}
+              "turn-synthetic": turning_synthetic, "turn-real": turning_real, "pieces": pieces, "failures": failures, "speed": speed_words}
     s = re.sub(r"(<!-- table:([\w-]+) -->\n).*?(<!-- end -->)", lambda m: m.group(1) + "\n" + tables[m.group(2)]() + "\n" + m.group(3) if m.group(2) in tables else m.group(0), s, flags=re.S)
     v = values()
     s = re.sub(r"(<!-- n:([\w.-]+) -->).*?(<!-- end -->)", lambda m: m.group(1) + v.get(m.group(2), "not measured yet") + m.group(3), s, flags=re.S)

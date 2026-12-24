@@ -47,7 +47,7 @@ def make(a):
     import before_after as B
     import motion_eval as ME
     text = TEXT | (json.loads(pathlib.Path(a.text).read_text(encoding="utf-8")) if a.text else {})
-    studio, data = A.Studio(a.lora, a.parts), []
+    studio, data = A.Studio(a.lora, a.parts, device=a.device), []
     blank = np.full((SIZE[1], SIZE[0], 3), 236, np.uint8)
     out = ROOT / ".work" / "out" / "vote"
     for which in ("real", "synthetic"):
@@ -61,6 +61,8 @@ def make(a):
                 item["old"] = link([blank], 1000)
             try:
                 c = studio.read(path)
+                if a.reuse:
+                    ME.TE.drawn_before(c, name, which, "ours")
                 s = studio.perform(c, "walk", None, round(330 / 0.9))
                 item["new"] = link(list(film.scene(s["frames"], s, SIZE, 1, B.SKY, B.FLOOR))[::2], 67)
             except Exception as e:
@@ -117,6 +119,8 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=8, help="characters from each test list")
     ap.add_argument("--text", help="a JSON file with the page's sentences in another language")
     ap.add_argument("--name", default="vote.html")
+    ap.add_argument("--reuse", action="store_true", help="take the views that turn_eval.py draw has saved")
+    ap.add_argument("--device", default="cuda", help="cpu: works with --reuse")
     ap.add_argument("--lora")
     ap.add_argument("--parts")
     a = ap.parse_args()
