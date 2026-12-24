@@ -48,7 +48,8 @@ def cut_out(rgb: np.ndarray, key: tuple, soft: float = 34.0, start: float = 16.0
     """Remove the plain background of a drawn picture. Edge pixels get their own colour back."""
     border = np.concatenate([rgb[:10].reshape(-1, 3), rgb[:, :10].reshape(-1, 3), rgb[:, -10:].reshape(-1, 3)]).astype(np.float32)
     back = np.median(border, 0)
-    if np.linalg.norm(back - np.array(key)) > 90:
+    even = (np.linalg.norm(border - back, axis=1) < 24).mean()
+    if np.linalg.norm(back - np.array(key)) > 90 and even < 0.7:  # not the wanted colour: accept it only if it is one even colour
         back = np.array(key, np.float32)
     x = rgb.astype(np.float32)
     d = np.linalg.norm(x - back, axis=2)

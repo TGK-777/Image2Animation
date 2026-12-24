@@ -98,6 +98,56 @@ def test_feet_stay_on_the_floor():
     assert np.allclose(low, 560, atol=0.5) and m["speed"] > 1
 
 
+def test_feet_stand_still_when_seen_from_the_front():
+    sk, _, _ = person()
+    m = RT.retarget(MOTIONS["wave"], sk, "front", 560, 15)
+    for s in "lr":
+        rec = MOTIONS["wave"][:, RT.J[f"{s}_ank"]]
+        still = np.linalg.norm(np.diff(rec, axis=0), axis=1) < 0.004
+        assert still.sum() > 5
+        assert np.abs(np.diff(m[f"{s}_ank"], axis=0))[still].max() < 0.01 * 200, "a foot that stands does not slide"
+        assert m[f"{s}_ank"][:, 1].max() <= 560 - 15 + 0.5, "and does not sink into the floor"
+
+
+def test_mirrored_motion():
+    m = MOTIONS["wave"]
+    x = RT.mirrored(m)
+    assert np.allclose(RT.mirrored(x), m)
+    assert np.allclose(x[:, RT.J["l_wri"], 1], m[:, RT.J["r_wri"], 1])
+
+
+def test_a_staff_in_the_hand_stays_straight():
+    sk, im, lab = person()
+    x, y = (int(v) for v in sk["r_wri"])
+    cv2.line(im, (x - 8, y - 190), (x - 8, y + 120), (120, 70, 20, 255), 10)
+    cv2.line(lab, (x - 8, y - 190), (x - 8, y + 120), P.FARM_R, 10)
+    assert PA.holds(lab, sk, "r") and not PA.holds(lab, sk, "l")
+    lab = PA.loose(lab, sk)
+    assert (lab[y - 180: y - 120, x - 12: x - 4] == P.FARM_R).all(), "it starts at the hand, so it stays with the arm"
+    layer = P.build(im, lab, sk, "front").layers["arm_r"]
+    pose = {k: v.copy() for k, v in sk.items()}
+    pose["r_wri"] = sk["r_elb"] + [-50, -70]
+    ends = [np.argmin(np.linalg.norm(layer.verts - q, axis=1)) for q in ((x - 8, y - 185), (x - 8, y + 115))]
+    now = P.bend(layer, sk, pose)
+    before, after = (np.linalg.norm(v[ends[0]] - v[ends[1]]) for v in (layer.verts, now))
+    size = np.linalg.norm(pose["r_wri"] - sk["r_elb"]) / np.linalg.norm(sk["r_wri"] - sk["r_elb"])
+    assert min(1, size) * 0.97 < after / before < max(1, size) * 1.03
+
+
+def test_cloth_and_legs():
+    """A robe between two legs that stand apart becomes one hanging piece. Bare legs stay legs."""
+    sk, im, lab = person()
+    assert (PA.cloth(lab, im[..., :3], sk, "front") == lab).all()
+    robe = np.array([[165, 340], [235, 340], [262, 480], [138, 480]])
+    im2, lab2 = im.copy(), lab.copy()
+    cv2.fillConvexPoly(im2, robe, (110, 60, 160, 255))
+    fill = np.zeros_like(lab)
+    cv2.fillConvexPoly(fill, robe, 1)
+    lab2[(fill > 0) & (lab2 == 0)] = P.THIGH_L
+    out = PA.cloth(lab2, im2[..., :3], sk, "front")
+    assert not np.isin(out[360:470], (P.THIGH_L, P.THIGH_R)).any() and np.isin(out[500:540], (P.SHIN_L, P.SHIN_R)).any()
+
+
 def test_the_old_walk_was_one_fixed_motion():
     """What the first version did: the same formula for everybody. Two different bodies, the same movement."""
     def kp(sk):

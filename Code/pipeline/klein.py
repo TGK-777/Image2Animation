@@ -5,9 +5,11 @@ character in the pose of the skeleton. Weights: Code/data/grab.py flux (Apache 2
 """
 from __future__ import annotations
 
+import concurrent.futures as cf
 import json
 import math
 import pathlib
+import warnings
 
 import numpy as np
 import torch
@@ -92,6 +94,13 @@ def pack(z: torch.Tensor) -> torch.Tensor:
 
 # ---------------------------------------------------------------- network
 
+def in_8_bits(w: torch.Tensor):
+    """(float8 weights, one scale per row)."""
+    w = w.float()
+    s = w.abs().amax(1, keepdim=True).clamp(min=1e-8) / 448.0  # 448 is the largest float8_e4m3fn number
+    return (w / s).to(torch.float8_e4m3fn), s.to(torch.bfloat16)
+
+
 class Small(nn.Module):
     """A linear layer whose weights rest in 8 bits (float8, one scale per row) and work in 16.
 
@@ -100,11 +109,9 @@ class Small(nn.Module):
 
     def __init__(self, lin: nn.Linear, stream: bool = False):
         super().__init__()
-        w = lin.weight.data.float()
         self.in_features, self.out_features = lin.in_features, lin.out_features
-        s = w.abs().amax(1, keepdim=True).clamp(min=1e-8) / 448.0  # 448 is the largest float8_e4m3fn number
-        w8 = (w / s).to(torch.float8_e4m3fn)
-        self.register_buffer("s", s.to(torch.bfloat16), persistent=False)
+        w8, s = in_8_bits(lin.weight.data)
+        self.register_buffer("s", s, persistent=False)
         if stream:  # a plain attribute, so .to(device) leaves it where it is
             self.w8 = w8.cpu().pin_memory()
         else:
@@ -117,6 +124,81 @@ class Small(nn.Module):
 
     def forward(self, x):
         return F.linear(x, self.weight, self.bias)
+
+
+class FromFile(nn.Module):
+    """Like Small with stream, but the weights stay in a file that Windows reads through its own cache: a training beside
+    other programs then reserves no main memory for them."""
+
+    def __init__(self, w8: np.ndarray, s: torch.Tensor, bias=None):
+        super().__init__()
+        self.out_features, self.in_features = w8.shape
+        self.w8 = w8
+        self.register_buffer("s", s, persistent=False)
+        self.bias = bias
+        self.here = None  # the weights on the card, when Ahead has brought them already
+
+    @property
+    def weight(self):
+        if self.here is not None:
+            return self.here.to(torch.bfloat16) * self.s
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # the file is read-only and nobody writes to it
+            t = torch.from_numpy(self.w8)
+        return t.to(self.s.device).view(torch.float8_e4m3fn).to(torch.bfloat16) * self.s
+
+    def forward(self, x):
+        return F.linear(x, self.weight, self.bias)
+
+
+class Ahead:
+    """Brings the weights of the next block to the card while the card still works on this one.
+
+    Set way = 1 before the forward pass and way = -1 before the backward pass, which goes through the blocks in reverse."""
+
+    def __init__(self, net, device="cuda"):
+        self.blocks = [*net.transformer_blocks, *net.single_transformer_blocks]
+        self.files = [[m for m in b.modules() if isinstance(m, FromFile)] for b in self.blocks]
+        self.device, self.cuda, self.way, self.coming = device, device == "cuda", 1, {}
+        self.worker = cf.ThreadPoolExecutor(1)
+        size = max(sum(m.w8.size for m in f) for f in self.files)
+        self.desk = torch.empty(size, dtype=torch.uint8, pin_memory=self.cuda)  # pages from here reach the card fastest
+        self.lane = torch.cuda.Stream() if self.cuda else None
+        for i, b in enumerate(self.blocks):
+            b.register_forward_pre_hook(lambda m, x, i=i: self._enter(i))
+            b.register_forward_hook(lambda m, x, y, i=i: self._leave(i))
+
+    def _load(self, i):
+        desk, at, out = self.desk.numpy(), 0, []
+        for m in self.files[i]:
+            n = m.w8.size
+            np.copyto(desk[at: at + n], m.w8.reshape(-1))
+            out.append((at, n, m.w8.shape))
+            at += n
+        if not self.cuda:
+            return [self.desk[a: a + n].clone().view(shape).view(torch.float8_e4m3fn) for a, n, shape in out], None
+        with torch.cuda.stream(self.lane):
+            whole = self.desk[:at].to(self.device, non_blocking=True)
+            done = self.lane.record_event()
+        done.synchronize()  # only this helper thread waits; the desk is free again afterwards
+        return [whole[a: a + n].view(shape).view(torch.float8_e4m3fn) for a, n, shape in out], whole
+
+    def _want(self, i):
+        if 0 <= i < len(self.blocks) and i not in self.coming:
+            self.coming[i] = self.worker.submit(self._load, i)
+
+    def _enter(self, i):
+        self._want(i)
+        self._want(i + self.way)
+        parts, whole = self.coming.pop(i).result()
+        if whole is not None:
+            whole.record_stream(torch.cuda.current_stream())
+        for m, w in zip(self.files[i], parts):
+            m.here = w
+
+    def _leave(self, i):
+        for m in self.files[i]:
+            m.here = None
 
 
 class Lora(nn.Module):
@@ -138,7 +220,7 @@ TARGETS = (".attn.to_q", ".attn.to_k", ".attn.to_v", ".attn.to_out.0", ".ff.line
 
 def _swap(net, make, which):
     for name, m in list(net.named_modules()):
-        if isinstance(m, (nn.Linear, Small)) and which(name):
+        if isinstance(m, (nn.Linear, Small, FromFile)) and which(name):
             parent = net.get_submodule(name.rsplit(".", 1)[0]) if "." in name else net
             setattr(parent, name.rsplit(".", 1)[-1], make(m))
 
@@ -153,6 +235,54 @@ def load_net(folder=FAST, device="cuda", small: bool = False, stream: bool = Fal
             _swap(block, lambda m: Small(m, stream), lambda n: True)
             torch.cuda.empty_cache() if device == "cuda" else None
     return net.to(device).eval()
+
+
+def weight_file(folder) -> tuple:
+    """The frozen weights of all blocks in 8 bits, in one file: written once. Returns (file, {layer: [start, shape]})."""
+    from safetensors import safe_open
+    f = ROOT / ".work" / "cache" / f"{pathlib.Path(folder).name}.f8"
+    table = f.with_suffix(".json")
+    if table.exists():
+        return f, json.loads(table.read_text())
+    f.parent.mkdir(parents=True, exist_ok=True)
+    places_, at = {}, 0
+    with open(f, "wb") as out:
+        for part in sorted((pathlib.Path(folder) / "transformer").glob("*.safetensors")):
+            with safe_open(part, "pt") as src:
+                for name in src.keys():
+                    if "transformer_blocks" not in name or not name.endswith(".weight") or len(src.get_slice(name).get_shape()) != 2:
+                        continue
+                    w8, s = in_8_bits(src.get_tensor(name))
+                    raw = w8.view(torch.uint8).numpy()
+                    places_[name[: -len(".weight")]] = [at, list(raw.shape), s.float().flatten().tolist()]
+                    out.write(raw.tobytes())
+                    at += raw.size
+    table.write_text(json.dumps(places_))
+    return f, places_
+
+
+def load_net_from_file(folder=BASE, device="cuda"):
+    """The network with its large weights left in a file. Needs about 1 GB of the card and no main memory of its own."""
+    from diffusers import Flux2Transformer2DModel
+    from safetensors import safe_open
+    f, table = weight_file(folder)
+    raw = np.memmap(f, np.uint8, "r")
+    with torch.device("meta"):
+        net = Flux2Transformer2DModel.from_config(Flux2Transformer2DModel.load_config(pathlib.Path(folder) / "transformer"))
+    for name, (at, shape, s) in table.items():
+        parent, last = net.get_submodule(name.rsplit(".", 1)[0]), name.rsplit(".", 1)[-1]
+        w8 = raw[at: at + shape[0] * shape[1]].reshape(shape)
+        setattr(parent, last, FromFile(w8, torch.tensor(s, dtype=torch.bfloat16, device=device)[:, None]))
+    for part in sorted((pathlib.Path(folder) / "transformer").glob("*.safetensors")):
+        with safe_open(part, "pt") as src:
+            for name in src.keys():
+                if name[: -len(".weight")] in table and name.endswith(".weight"):
+                    continue
+                m, last = net.get_submodule(name.rsplit(".", 1)[0]), name.rsplit(".", 1)[-1]
+                setattr(m, last, nn.Parameter(src.get_tensor(name).to(device, torch.bfloat16), requires_grad=False))
+    left = [n for n, p in [*net.named_parameters(), *net.named_buffers()] if p.is_meta]
+    assert not left, left[:5]
+    return net.eval()
 
 
 def add_lora(net, rank: int) -> list:

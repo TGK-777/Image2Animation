@@ -111,13 +111,16 @@ def noise_level(n, mu, g):
 def train(a):
     run = RUNS / a.name
     run.mkdir(parents=True, exist_ok=True)
+    if a.cap:  # a job beside others on the card: stop with an error rather than push them out
+        torch.cuda.set_per_process_memory_fraction(a.cap * 1e9 / torch.cuda.get_device_properties(0).total_memory)
     text = {k: K.text_embedding(p).to("cuda") for k, p in K.PROMPTS.items()}
     data = Data(a.split)
-    net = K.load_net(K.BASE, small=a.small, stream=a.stream)
+    net = K.load_net_from_file(K.BASE) if a.file else K.load_net(K.BASE, small=a.small, stream=a.stream)
     params = K.add_lora(net, a.rank)
     named = {n: p for n, p in net.named_parameters() if n.endswith((".down", ".up"))}
     net.enable_gradient_checkpointing()
     net.train()
+    ahead = K.Ahead(net) if a.file else None
     opt = torch.optim.AdamW(params, lr=a.lr, betas=(0.9, 0.99), weight_decay=1e-3)
     step, slow = 0, {n: p.detach().clone() for n, p in named.items()}
     last = run / "last.pt"
@@ -155,11 +158,15 @@ def train(a):
             s = noise_level(len(idx), mu, g).cuda()
             xt = (1 - s[:, None, None]) * x0 + s[:, None, None] * eps
             inp = torch.cat([xt, K.pack(src), K.pack(pose)], 1).to(torch.bfloat16)
+            if ahead:
+                ahead.way = 1
             v = net(hidden_states=inp, timestep=s.to(torch.bfloat16), guidance=None, encoder_hidden_states=torch.cat([text[k] for k in view]),
                     txt_ids=txt_ids, img_ids=img_ids, return_dict=False)[0][:, :tokens].float()
             err = ((v - (eps - x0)) ** 2).mean(-1)
             weight = 0.25 + 0.75 * on
             loss = (err * weight).sum() / weight.sum()
+            if ahead:
+                ahead.way = -1
             (loss / a.accumulate).backward()
             total, seen = total + loss.item(), seen + 1
         torch.nn.utils.clip_grad_norm_(params, 1.0)
@@ -176,16 +183,31 @@ def train(a):
             log.write(json.dumps(rec) + "\n"), log.flush()
             print(rec, flush=True)
             total, seen = 0.0, 0
-        pause = (run / "pause").exists()
+        short = free_commit() < a.leave
+        pause = short or (run / "pause").exists()
         if step % a.save == 0 or step == a.steps or pause:
             K.save_lora({n: v for n, v in slow.items()}, run / f"step{step:05d}.safetensors", {"step": step, "rank": a.rank})
             torch.save({"step": step, "lora": {n: p.detach().cpu() for n, p in named.items()}, "slow": {n: v.cpu() for n, v in slow.items()},
                         "opt": opt.state_dict()}, last.with_suffix(".tmp"))
             last.with_suffix(".tmp").replace(last)
         if pause:
-            print("asked to pause at step", step, flush=True)
-            return
+            print("memory is short, saved" if short else "asked to pause", "at step", step, flush=True)
+            sys.exit(75 if short else 0)
     print("finished at step", step, flush=True)
+
+
+def free_commit() -> float:
+    """GB that Windows can still promise to programs. When it runs out, other programs on this computer crash."""
+    import ctypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in ("ram", "ram_free", "commit", "commit_free", "virt", "virt_free", "ext")]
+    if not hasattr(ctypes, "windll"):
+        return 1e9
+    m = Status()
+    m.size = ctypes.sizeof(m)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+    return m.commit_free / 1e9
 
 
 def newest(name):
@@ -233,6 +255,9 @@ if __name__ == "__main__":
     ap.add_argument("--save", type=int, default=250)
     ap.add_argument("--small", action="store_true", help="keep the frozen weights in 8 bits (4 GB less)")
     ap.add_argument("--stream", action="store_true", help="keep the frozen weights in main memory (under 5 GB of the card, slower)")
+    ap.add_argument("--file", action="store_true", help="leave the frozen weights in a file: about 4 GB of the card and no main memory for them")
+    ap.add_argument("--leave", type=float, default=6, help="save and stop when Windows has less than this many GB left for all programs")
+    ap.add_argument("--cap", type=float, default=0, help="never take more than this many GB of the card")
     ap.add_argument("--base", action="store_true")
     ap.add_argument("--n", type=int, default=12)
     ap.add_argument("--seed", type=int, default=5)

@@ -106,8 +106,17 @@ class Studio:
         return c
 
     def puppet(self, c: dict, view: str, seed: int = 5) -> P.Puppet:
-        """view: side or front (drawn by our model in an open pose), given (the picture itself), mixed (picture, old idea)."""
+        """view: side or front (drawn by our model in an open pose), given (the picture itself), mixed (picture, old idea).
+
+        front: when both arms of the picture can be lifted off the body as they are, the picture itself is moved. Nothing is
+        redrawn then."""
         if view in c.setdefault("puppets", {}):
+            return c["puppets"][view]
+        if view == "front" and "front_free" not in c:
+            c["given_parts"] = self.label(c["front"], c["front_sk"], "front")
+            c["front_free"] = PA.arms_free(c["given_parts"], c["front_sk"])
+        if view == "front" and c["front_free"]:
+            c["puppets"][view] = P.build(c["front"], c["given_parts"], c["front_sk"], "front")
             return c["puppets"][view]
         if view in ("side", "front"):
             sk = c["side_sk"] if view == "side" else c["open_sk"]
@@ -117,23 +126,28 @@ class Studio:
         else:
             rgba, sk = c["front"], c["front_sk"]
         c[f"{view}_rgba"] = rgba
-        labels = self.label(rgba, sk)
+        labels = self.label(rgba, sk, view)
         c[f"{view}_parts"] = labels
         c["puppets"][view] = P.build(rgba, labels, sk, "front" if view == "given" else view)
         return c["puppets"][view]
 
-    def label(self, rgba, sk) -> np.ndarray:
+    def label(self, rgba, sk, view) -> np.ndarray:
         import part_model
         mask = rgba[..., 3] > 12
         full = {**sk, "nose": sk.get("nose", sk["head_c"])}
-        return part_model.predict(self.parts, film.over(rgba, (255, 255, 255)), skeleton_map.draw(full, rgba.shape[1::-1]), mask)
+        on_white = film.over(rgba, (255, 255, 255))
+        found = part_model.predict(self.parts, on_white, skeleton_map.draw(full, rgba.shape[1::-1]), mask)
+        return PA.refine(found, on_white, sk, view)
 
     def perform(self, c: dict, motion: str, view: str | None = None, height: int = SCREEN) -> dict:
         """Fit a recorded motion to this character's own proportions and draw all frames."""
         view = view or ("front" if motion in FRONT_MOTIONS else "side")
         p = self.puppet(c, view)
         L = RT.even_out(RT.lengths(p.sk))
-        moves = RT.retarget(self.motions[motion], p.sk, p.view, p.ground, p.foot_height, L)
+        recorded = self.motions[motion]
+        if motion == "wave" and PA.holds(p.parts, p.sk, "r") and not PA.holds(p.parts, p.sk, "l"):
+            recorded = RT.mirrored(recorded)  # wave with the free hand
+        moves = RT.retarget(recorded, p.sk, p.view, p.ground, p.foot_height, L)
         frames, info = P.animate(p, moves, height=height)
         return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, **info}
 
@@ -204,6 +218,7 @@ def save(c: dict, shows: list, out: pathlib.Path, seconds: float, walk: str = "w
     cv2.imwrite(str(d / "steps.png"), steps_picture(c)[..., ::-1])
     info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "looks_like": c.get("picked"),
             "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},
+            "front_view": "the picture itself" if c.get("front_free") else "drawn with free arms",
             "motions": {s["motion"]: {"what": words[s["motion"]], "view": s["view"], "frames": len(s["frames"]), "recording": library.load()[1][s["motion"]]["clip"]}
                         for s in shows}, "seconds": round(seconds, 1)}
     (d / "info.json").write_text(json.dumps(info, indent=1))

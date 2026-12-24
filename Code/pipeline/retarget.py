@@ -47,9 +47,47 @@ def swings_sideways(motion: np.ndarray, end: str, start: str) -> bool:
     return v[:, 0].std() > left.std()
 
 
-def _turned(v: np.ndarray, angle: np.ndarray) -> np.ndarray:
-    c, s = np.cos(angle), np.sin(angle)
-    return np.stack([c * v[0] - s * v[1], s * v[0] + c * v[1]], -1)
+def mirrored(motion: np.ndarray) -> np.ndarray:
+    """The same motion with left and right exchanged."""
+    names = sorted(J, key=J.get)
+    swap = [J[{"l": "r", "r": "l"}[n[0]] + n[1:]] if n[:2] in ("l_", "r_") else J[n] for n in names]
+    out = motion[:, swap].copy()
+    out[..., 2] *= -1
+    return out
+
+
+def _front_legs(motion, sk, out, L, leg, ground, foot_height, still):
+    """Legs seen from the front: the feet move over the floor as the recorded feet do and stand still when those stand.
+
+    The angles alone would let the feet slide. Here each foot has its place, the hips have theirs, and the knee lies
+    between them. A bent knee points at the viewer, so the leg looks shorter. Returns the way of the pelvis."""
+    p = lambda n: motion[:, J[n]]
+    rest = {k: np.asarray(v, float) for k, v in sk.items()}
+    lift = ground - foot_height - max(rest["l_ank"][1], rest["r_ank"][1])  # the drawing may stand a little off the floor line
+    feet = {}
+    for s in "lr":
+        z, y = p(f"{s}_ank")[:, 2], p(f"{s}_ank")[:, 1]
+        up = np.maximum(y - np.percentile(y, 10) - 0.02, 0)
+        feet[s] = np.stack([rest[f"{s}_ank"][0] + leg * (z - z[still]), rest[f"{s}_ank"][1] + lift - leg * up], -1)
+    middle = (p("l_ank")[:, 2] + p("r_ank")[:, 2]) / 2
+    sway = p("pelvis")[:, 2] - middle
+    x = rest["pelvis"][0] + leg * (middle - middle[still] + 0.8 * (sway - np.median(sway)))
+    y = rest["pelvis"][1] + lift - leg * (p("pelvis")[:, 1] - p("pelvis")[still, 1])
+    for s in "lr":  # not farther from a foot than the leg is long
+        reach = 0.998 * (L[f"{s}_knee"] + L[f"{s}_ank"])
+        dx = np.clip(x + out[f"{s}_hip"][:, 0] - feet[s][:, 0], -0.95 * reach, 0.95 * reach)
+        y = np.maximum(y, feet[s][:, 1] - np.sqrt(reach ** 2 - dx ** 2) - out[f"{s}_hip"][:, 1])
+    pelvis = np.stack([x, y], 1)
+    for s in "lr":
+        part = L[f"{s}_knee"] / (L[f"{s}_knee"] + L[f"{s}_ank"])
+        on_line = lambda hip, ank: hip + part * (ank - hip)
+        out_of_line = p(f"{s}_knee")[:, 2] - (p(f"{s}_hip")[:, 2] + p(f"{s}_ank")[:, 2]) / 2
+        own = rest[f"{s}_knee"][0] - on_line(rest[f"{s}_hip"], rest[f"{s}_ank"])[0]
+        knee = on_line(out[f"{s}_hip"] + pelvis, feet[s])
+        knee[:, 0] += own + leg * (out_of_line - out_of_line[still])
+        out[f"{s}_knee"], out[f"{s}_ank"] = knee - pelvis, feet[s] - pelvis
+        out[f"{s}_toe"] = out[f"{s}_ank"] + (rest[f"{s}_toe"] - rest[f"{s}_ank"])
+    return pelvis
 
 
 def retarget(motion: np.ndarray, sk: dict, view: str, ground: float, foot_height: float | None = None, L: dict | None = None):
@@ -107,13 +145,6 @@ def retarget(motion: np.ndarray, sk: dict, view: str, ground: float, foot_height
                 d = flat(unit(p(f"{side}_{b_}") - p(f"{side}_{a_}")), limb_axis[kind])
                 size = np.linalg.norm(d, axis=1, keepdims=True)
                 d = d / np.maximum(size, 1e-6)
-                own = unit(np.asarray(sk[f"{side}_{b_}"], float) - np.asarray(sk[f"{side}_{a_}"], float))
-                if kind == "leg" and limb_axis["leg"] == 2:
-                    # Seen from the front the legs keep the stance of the drawing and add the recorded change.
-                    if b_ == "toe":
-                        d = np.tile(own, (T, 1))
-                    else:
-                        d = _turned(own, np.arctan2(d[:, 1], d[:, 0]) - np.arctan2(d[still, 1], d[still, 0]))
                 size = np.maximum(size, 0.55)  # art cannot be squeezed more than that
                 if b_ == "toe" and view != "side":
                     size = np.ones_like(size)
@@ -125,11 +156,12 @@ def retarget(motion: np.ndarray, sk: dict, view: str, ground: float, foot_height
     rec_low = np.min([np.minimum(p(f"{s}_ank")[:, 1] - np.percentile(p(f"{s}_ank")[:, 1], 5), p(f"{s}_toe")[:, 1]
                                  - np.percentile(p(f"{s}_toe")[:, 1], 5)) for s in "lr"], 0)
     air = np.maximum(rec_low - 0.06, 0) * leg
-    pelvis = np.stack([np.full(T, rest_pelvis[0]), ground - low - air], 1)
-    # Sideways sway only when we see it.
-    if body == 2:
-        sway = p("pelvis")[:, 2] - p("pelvis")[:, 2].mean()
-        pelvis[:, 0] += sway * leg
+    if limb_axis["leg"] == 2:
+        pelvis = _front_legs(motion, sk, out, L, leg, ground, foot_height, still)
+    else:
+        pelvis = np.stack([np.full(T, rest_pelvis[0]), ground - low - air], 1)
+        if body == 2:  # sideways sway only when we see it
+            pelvis[:, 0] += (p("pelvis")[:, 2] - p("pelvis")[:, 2].mean()) * leg
     out = {k: v + pelvis for k, v in out.items()} | {"pelvis": pelvis}
 
     # Speed over the ground: how fast the foot on the floor moves back.

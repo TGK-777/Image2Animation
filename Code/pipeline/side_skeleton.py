@@ -47,9 +47,15 @@ def predict(sk: dict, ground: float) -> tuple[dict, float]:
     """An upright side skeleton facing right (joints in pixels, pelvis at 0,0) and the height of the ankle."""
     rule = json.loads(FILE.read_text())
     x, tall = measure_front(sk, ground)
+    # A drawn front view shows the feet a little from above, so its ankles are high over the lowest point. Seen from the
+    # side they are not: the 3D characters have 0.05 of the height there. What is too much belongs to the shin.
+    extra = 0.85 * max(0.0, x[INPUTS.index("foot_h")] - 0.05)
+    x[INPUTS.index("foot_h")] -= extra
+    x[INPUTS.index("shin")] += extra
     lo, hi = np.array(rule["low"]), np.array(rule["high"])
     y = np.array(rule["matrix"]) @ np.r_[np.clip(x, lo, hi), 1.0]
     y = dict(zip(OUTPUTS, np.clip(y, rule["out_low"], rule["out_high"]) * tall))
+    y["toe_dx"] = min(y["toe_dx"], 0.13 * tall, 0.55 * (y["thigh"] + y["shin"]))
     out = {"pelvis": np.zeros(2), "neck": np.array([0, -y["torso"]])}
     out["head_c"] = out["neck"] + [y["head_dx"], -y["head_up"]]
     out["head_top"] = out["head_c"] + [0, -y["head_r"]]

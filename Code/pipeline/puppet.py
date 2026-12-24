@@ -167,7 +167,16 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             cut = cut / n if n > 0.2 else dn / nd
             band = (0.75 * (r0 if k == 1 else r1)) + 1
             band = min(band, 0.45 * nu, 0.45 * nd) if k == 1 else min(band, 0.35 * nu)
-            weights.append(_smooth(((verts - joints[k]) @ cut) / (2 * band) + 0.5))
+            w = _smooth(((verts - joints[k]) @ cut) / (2 * band) + 0.5)
+            # Away from the joint the body-part map decides: a staff in the hand moves with the forearm as one stiff piece.
+            soft = lambda m: cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.5, 0.3 * r0))
+            place = np.clip(verts.round().astype(int), 0, [W - 1, H - 1])
+            lower = soft(np.isin(parts, labels[k:]))[place[:, 1], place[:, 0]]
+            upper = soft(np.isin(parts, labels[:k]))[place[:, 1], place[:, 0]]
+            known = lower + upper
+            side = np.where(known > 0.02, lower / np.maximum(known, 1e-6), w)
+            far = _smooth((np.linalg.norm(verts - joints[k], axis=1) - 1.6 * r0) / (0.8 * r0))
+            weights.append((1 - far) * w + far * _smooth(side))
         layers[name] = Layer(name, tex, verts, tris, {"joints": joints, "chain": chain, "weights": weights})
         if len(tris):  # nearer bones over farther ones: the forearm is drawn over the upper arm
             w = sum(weights)[tris].mean(1)
