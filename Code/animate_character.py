@@ -105,9 +105,9 @@ class Studio:
         rgba[..., 3] = rgba[..., 3] * (cv2.dilate(mask, np.ones((3, 3), np.uint8)) > 0)
         sk, back = PA.skeleton_from_keypoints(kp, mask), background.plain_colour(picture)
         if on_paper:
-            rgba = paper.open_gaps(rgba, sk, (255, 255, 255), 24)
+            rgba = paper.trim(paper.open_gaps(rgba, sk, (255, 255, 255), 24), (255, 255, 255), 24)
         elif back is not None and not background.has_transparency(path):
-            rgba = paper.open_gaps(rgba, sk, back)
+            rgba = paper.trim(paper.open_gaps(rgba, sk, back), back)
         return self.stage({"name": path.stem, "rgba": rgba, "sk": sk, "keypoints": kp, "scores": score, "picture": picture, "on_paper": on_paper})
 
     def stage(self, c: dict, height: float = 560) -> dict:

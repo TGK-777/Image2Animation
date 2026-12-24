@@ -258,6 +258,40 @@ def test_cut_out_of_a_drawing_on_paper():
     assert (got & ~near).sum() < 0.05 * true.sum(), "the lines of the paper are not"
 
 
+def on_white(sk, im):
+    """The figure on white paper with a black outline, and everything inside its outer edge called figure."""
+    pic, on = np.full((*im.shape[:2], 3), 255, np.uint8), im[..., 3] > 0
+    line = (cv2.dilate(on.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0) & ~on
+    pic[on], pic[line] = im[on][:, :3], 15
+    out = (~(on | line)).astype(np.uint8)
+    cv2.floodFill(out, None, (0, 0), 2)
+    return pic, out != 2, on | line
+
+
+def test_background_inside_a_ring_of_arm_and_body_is_removed():
+    sk, im, _ = person(arm=150)
+    sk["l_elb"], sk["l_wri"] = np.array([300.0, 290]), np.array([238.0, 336])  # hand on the hip
+    pt = lambda k: tuple(int(v) for v in sk[k])
+    im[:, 246:] = 0
+    for a, b in (("l_sho", "l_elb"), ("l_elb", "l_wri")):
+        cv2.line(im, pt(a), pt(b), (90, 200, 90, 255), 24)
+    cv2.circle(im, (200, 260), 12, (255, 255, 255, 255), -1)  # a white button
+    pic, filled, true = on_white(sk, im)
+    ring = filled & ~true
+    assert ring.sum() > 500, "the hand closes a ring"
+    out = paper.open_gaps(np.dstack([pic, filled.astype(np.uint8) * 255]), sk, (255, 255, 255))
+    assert (out[..., 3][ring] < 30).mean() > 0.9, "the white in the ring is not the figure"
+    assert (out[..., 3][true] > 200).mean() > 0.97 and out[260, 200, 3] == 255, "the figure and its white button are"
+
+
+def test_no_seam_of_background_around_the_outline():
+    sk, im, _ = person()
+    pic, _, true = on_white(sk, im)
+    loose = cv2.dilate(true.astype(np.uint8), np.ones((5, 5), np.uint8))
+    out = paper.trim(np.dstack([pic, loose * 255]), (255, 255, 255))
+    assert (out[..., 3][(loose > 0) & ~true] > 127).mean() < 0.02 and (out[..., 3][true] > 200).mean() > 0.97
+
+
 def test_a_second_figure_on_the_page_is_dropped():
     a, b = person(x=120)[0], person(x=420, leg=150)[0]
     m = np.zeros((600, 560), np.uint8)

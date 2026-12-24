@@ -218,9 +218,31 @@ def open_gaps(rgba: np.ndarray, sk: dict, back, near: int = 10) -> np.ndarray:
             if y0 + hh <= max(p[f"{s}_elb"][1], tip[s][1]) + 0.04 * tall \
                     and beside(piece, range(y0, y0 + hh), arm[s], np.sign(p[f"{s}_sho"][0] - p["neck"][0]) or 1):
                 gone |= piece
+    return _without(rgba, gone, back)
+
+
+def trim(rgba: np.ndarray, back, near: int = 14) -> np.ndarray:
+    """Take away the thin seam of bare background that is left outside the drawn outline (at most 0.5% of the height deep)."""
+    out = rgba[..., 3] > 0
+    plain = out & (abs(rgba[..., :3].astype(int) - np.asarray(back, int)).max(2) <= near)
+    cross = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+    for _ in range(max(2, round(0.005 * np.ptp(np.nonzero(out)[0])))):
+        gone = plain & out & (cv2.erode(np.pad(out, 1).astype(np.uint8), cross)[1:-1, 1:-1] == 0)
+        if not gone.any():
+            break
+        out = out & ~gone
+    n, lab, st, _ = cv2.connectedComponentsWithStats((plain & out).astype(np.uint8), connectivity=4)
+    seen = np.unique(lab[cv2.dilate((~out).astype(np.uint8), cross) > 0])  # small bits that go on deeper, as between the legs
+    out &= ~np.isin(lab, [k for k in seen if k and st[k, cv2.CC_STAT_AREA] < 8e-4 * out.sum()])
+    return _without(rgba, (rgba[..., 3] > 0) & ~out, back)
+
+
+def _without(rgba: np.ndarray, gone: np.ndarray, back) -> np.ndarray:
+    """Make pixels transparent; the new edge gets its own colour, without the background in it."""
     if not gone.any():
         return rgba
-    alpha = np.where(gone, 0, a).astype(np.float32) / 255
+    rgb, back = rgba[..., :3].astype(np.float32), np.asarray(back, np.float32)
+    alpha = np.where(gone, 0, rgba[..., 3]).astype(np.float32) / 255
     seam = cv2.dilate(gone.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=3) > 0
     alpha = np.where(seam, np.minimum(alpha, rim_share(np.linalg.norm(rgb - back, axis=2), alpha > 0.02)), alpha)
     own = back + (rgb - back) / np.maximum(alpha[..., None], 0.05)

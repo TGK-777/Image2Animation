@@ -214,6 +214,8 @@ mistake cannot come back unseen.
 | A cape was carried around by the arm | it was counted as arm, leg or body | a cape is a layer of its own, behind the legs |
 | White paper stayed closed in between arm and body | the cut-out looked at the outer outline only | closed-in spots of exactly the background colour are removed |
 | The outline was open where an arm lifted off | the line belonged to both parts | the missing line is completed |
+| A crack opened at the hip and a line crossed the belly | leg and body were cut along one sharp edge | the leg goes on under the body, and the edge keeps the picture's own pixels |
+| A repair rule took pixels away from a hand the network had found | the rule trusted colour edges more than the network | the rule acts only where the network itself is unsure |
 | Pale pencil drawings lost their arms | the line was as light as the paper | faint pencil is strengthened first |
 | One drawing made the program stop | hand and elbow found on the same spot | every bone has a least length, a stretch has a limit |
 
