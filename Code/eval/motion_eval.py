@@ -91,14 +91,24 @@ def true_views(c, d, studio):
         c["puppets"][view] = P.build(rgba, labels, sk, view)
 
 
+class Saved:
+    """Stands in for the drawing model with --reuse: every view must have been drawn already."""
+
+    def draw(self, *_):
+        raise RuntimeError("no saved drawing")
+
+
 def make(a):
     import animate_character as A
     studio = A.Studio(a.lora, device=a.device)
-    if "untrained" in a.who:
-        assert "new" not in a.who, "run the untrained drawing model alone: --who untrained"
+    assert not {"new", "untrained"} <= set(a.who), "run the untrained drawing model alone: --who untrained"
+    if a.reuse:
+        studio._turner = Saved()
+    elif "untrained" in a.who:
         studio._turner = A.TV.Turner(None)
     done, t0 = 0, time.time()
-    for name, path in [x for x in pictures(a.set).items() if not a.names or x[0] in a.names][: a.n]:
+    k, of = map(int, a.part.split("/"))
+    for name, path in [x for x in pictures(a.set).items() if not a.names or x[0] in a.names][: a.n][k - 1::of]:
         d = OUT / a.set / name
         d.mkdir(parents=True, exist_ok=True)
         info = json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
@@ -291,6 +301,7 @@ if __name__ == "__main__":
     ap.add_argument("--set", choices=list(SETS), required=True)
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--names", nargs="+", help="make only these characters again")
+    ap.add_argument("--part", default="1/1", help="2/3: the second of three programs that share the work")
     ap.add_argument("--reuse", action="store_true", help="take the drawings of the last run; needs no graphics card, but the seconds are then not real")
     ap.add_argument("--missing", action="store_true", help="skip characters that are already done, to go on after a break")
     ap.add_argument("--lora")

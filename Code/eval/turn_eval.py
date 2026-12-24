@@ -36,6 +36,7 @@ import numpy as np  # noqa: E402
 
 TEST, REAL, DRAWN = ROOT / ".work" / "data" / "test3d", ROOT / ".work" / "data" / "real_test", ROOT / ".work" / "out" / "turn_eval"
 LIMBS = ("l_sho", "l_elb", "l_wri", "r_sho", "r_elb", "r_wri", "l_hip", "l_knee", "l_ank", "r_hip", "r_knee", "r_ank")
+SHOWN = {"team": "smoke_inputs", "cast": "cast"}  # characters for the figures only, in no measurement
 MODEL = threading.Lock()  # several threads prepare pictures, one at a time uses a network
 COCO = dict(zip(LIMBS, (5, 7, 9, 6, 8, 10, 11, 13, 15, 12, 14, 16)))
 
@@ -46,13 +47,15 @@ def read(p):
 
 
 def pictures(which: str) -> dict:
+    if which in SHOWN:
+        return {p.stem: p for p in sorted((ROOT / "Data" / SHOWN[which]).glob("*.png"))}
     if which == "synthetic":
         return {n: TEST / n / "front.png" for n in json.loads((TEST / "list.json").read_text())}
     return {r["name"]: REAL / f"{r['name']}.png" for r in json.loads((REAL / "list.json").read_text())}
 
 
 def folder(which: str, who: str) -> pathlib.Path:
-    return DRAWN / (who if which == "synthetic" else f"real_{who}")
+    return DRAWN / (who if which == "synthetic" else f"{which}_{who}")
 
 
 def keep(studio, c: dict, name: str, which: str, who: str, seed: int = 5):
@@ -82,15 +85,17 @@ def drawn_before(c: dict, name: str, which: str, who: str):
 
 def draw(a):
     import animate_character as A
-    names = dict(list(pictures(a.set).items())[: a.n])
+    names = [(which, n, p) for which in (("real", "synthetic", *SHOWN) if a.set == "all" else (a.set,)) for n, p in list(pictures(which).items())[: a.n]]
+    if a.missing:
+        names = [x for x in names if not (folder(x[0], a.who) / f"{x[1]}.json").exists()]
     studio = A.Studio(a.lora)
     if a.who == "untrained":
         import turn_view as TV
         studio._turner = TV.Turner(None)
     t0 = time.time()
-    for n, path in names.items():
-        keep(studio, studio.read(path), n, a.set, a.who, a.seed)
-    print(f"{a.who}: {len(names)} characters, {(time.time() - t0) / len(names):.1f} s each")
+    for k, (which, n, path) in enumerate(names):
+        keep(studio, studio.read(path), n, which, a.who, a.seed)
+        print(which, n, f"{(time.time() - t0) / (k + 1):.1f} s each", flush=True)
 
 
 def align(rgba, true):
@@ -185,8 +190,8 @@ def score_real(a):
     from pick_motion import _load, _vector
     from PIL import Image
     names = list(pictures("real"))[: a.n]
-    model = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best")
-    proc, net = _load("cuda")[:2]
+    model = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best", a.device)
+    proc, net = _load(a.device)[:2]
 
     def feature(rgba):
         ys, xs = np.nonzero(rgba[..., 3] > 127)
@@ -196,7 +201,7 @@ def score_real(a):
         y, x = (side - cut.shape[0]) // 2, (side - cut.shape[1]) // 2
         pic[y:y + cut.shape[0], x:x + cut.shape[1]] = cut
         with torch.no_grad():
-            v = _vector(net.get_image_features(**proc(images=Image.fromarray(film.over(pic, (255, 255, 255))), return_tensors="pt").to("cuda")))
+            v = _vector(net.get_image_features(**proc(images=Image.fromarray(film.over(pic, (255, 255, 255))), return_tensors="pt").to(a.device)))
         return (v / v.norm(dim=-1, keepdim=True))[0].float().cpu().numpy()
 
     res = {}
@@ -246,7 +251,7 @@ def score(a):
         return score_real(a)
     from animate import VitPoseJoints
     names = json.loads((TEST / "list.json").read_text())[: a.n]
-    model, sim = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best"), Lpips()
+    model, sim = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best", a.device), Lpips(a.device)
     methods = {"front picture left as it is": lambda n, v: read(TEST / n / "front.png")}
     for who in ("untrained", "ours"):
         if folder("synthetic", who).exists():
@@ -275,7 +280,8 @@ def score(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("job", choices=["draw", "score", "joints"])
-    ap.add_argument("--set", choices=["synthetic", "real"], default="synthetic")
+    ap.add_argument("--set", choices=["synthetic", "real", "team", "cast", "all"], default="synthetic", help="team, cast: for the figures only, not scored; all: draw every set")
+    ap.add_argument("--missing", action="store_true", help="draw only what is not there yet, to go on after a break")
     ap.add_argument("--who", choices=["ours", "untrained"], default="ours")
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=5)

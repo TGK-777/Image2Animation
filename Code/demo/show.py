@@ -55,11 +55,15 @@ def pictures(which):
 def record(a):
     import animate_character as A
     import pick_motion
+    import turn_eval
     studio, out = A.Studio(a.lora, a.parts, device=a.device), STORE / a.set
     out.mkdir(parents=True, exist_ok=True)
-    for name, path in list(pictures(a.set).items())[a.start: a.start + a.n]:
+    k, of = map(int, a.part.split("/"))
+    for name, path in list(pictures(a.set).items())[: a.n][k - 1::of]:
         t = time.time()
         c = studio.read(path)
+        if a.reuse:
+            turn_eval.drawn_before(c, name, a.set, "ours")
         c["picked"] = pick_motion.pick(c["front"])
         motions = list(dict.fromkeys([*(a.motions or [*FIXED, *c["picked"]["motions"]])]))
         shows = {m: studio.perform(c, m) for m in motions}
@@ -350,11 +354,12 @@ if __name__ == "__main__":
     ap.add_argument("names", nargs="*")
     ap.add_argument("--set", choices=list(SETS), default="team")
     ap.add_argument("--n", type=int, default=1000)
-    ap.add_argument("--start", type=int, default=0)
+    ap.add_argument("--part", default="1/1", help="2/3: the second of three programs that share the work")
     ap.add_argument("--motions", nargs="+")
     ap.add_argument("--lora")
     ap.add_argument("--parts")
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--reuse", action="store_true", help="take the views that turn_eval.py draw has saved; needs no graphics card with --device cpu")
     a = ap.parse_args()
     if a.job == "record":
         record(a)

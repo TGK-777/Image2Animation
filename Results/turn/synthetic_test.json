@@ -1,0 +1,1194 @@
+{
+ "characters": 38,
+ "seed": 5,
+ "methods": {
+  "front picture left as it is": {
+   "side": {
+    "silhouette_iou": 0.4198,
+    "lpips": 0.462,
+    "pck@0.1": 0.3969,
+    "each": {
+     "grifters-squaddies_048_Grifter-Squaddie--743": [
+      0.363,
+      0.451,
+      0.417
+     ],
+     "100avatars-r2_107_PyreSorcerer": [
+      0.469,
+      0.394,
+      0.5
+     ],
+     "100avatars-r2_136_SlugPerson": [
+      0.405,
+      0.423,
+      0.5
+     ],
+     "100avatars-r1_006_Cappy": [
+      0.563,
+      0.4,
+      0.583
+     ],
+     "100avatars-r2_145_CoolPirate": [
+      0.402,
+      0.474,
+      0.417
+     ],
+     "100avatars-r1_021_Polydancer": [
+      0.405,
+      0.415,
+      0.583
+     ],
+     "100avatars-r2_158_SuperICEPOP": [
+      0.434,
+      0.504,
+      0.417
+     ],
+     "100avatars-r1_075_Expol": [
+      0.429,
+      0.561,
+      0.167
+     ],
+     "grifters-squaddies_079_Grifter-Squaddie--1412": [
+      0.43,
+      0.438,
+      0.333
+     ],
+     "grifters-squaddies_056_Grifter-Squaddie--877": [
+      0.467,
+      0.396,
+      0.583
+     ],
+     "grifters-squaddies_015_Grifter-Squaddie--232": [
+      0.451,
+      0.418,
+      0.417
+     ],
+     "grifters-squaddies_008_Grifter-Squaddie--81": [
+      0.443,
+      0.461,
+      0.333
+     ],
+     "grifters-squaddies_068_Grifter-Squaddie--1081": [
+      0.525,
+      0.489,
+      0.25
+     ],
+     "100avatars-r1_049_CaptainLobster": [
+      0.396,
+      0.509,
+      0.25
+     ],
+     "100avatars-r3_209_BaoSamurai": [
+      0.548,
+      0.562,
+      0.167
+     ],
+     "100avatars-r1_066_Bacondude": [
+      0.117,
+      0.578,
+      0.417
+     ],
+     "100avatars-r1_080_Coffee": [
+      0.611,
+      0.481,
+      0.417
+     ],
+     "grifters-squaddies_038_Grifter-Squaddie--566": [
+      0.432,
+      0.48,
+      0.333
+     ],
+     "100avatars-r3_201_CoolPineapple": [
+      0.479,
+      0.411,
+      0.417
+     ],
+     "100avatars-r2_185_TastySandwich": [
+      0.276,
+      0.612,
+      0.167
+     ],
+     "100avatars-r3_296_GhostPumpking": [
+      0.606,
+      0.419,
+      0.25
+     ],
+     "100avatars-r3_207_PirateBot": [
+      0.246,
+      0.491,
+      0.333
+     ],
+     "100avatars-r3_220_MushroomFairy": [
+      0.287,
+      0.491,
+      0.417
+     ],
+     "100avatars-r1_088_Avocado": [
+      0.548,
+      0.416,
+      0.333
+     ],
+     "100avatars-r1_090_Eggplant": [
+      0.729,
+      0.302,
+      0.333
+     ],
+     "100avatars-r2_117_SlimRingo": [
+      0.243,
+      0.429,
+      0.333
+     ],
+     "grifters-squaddies_019_Grifter-Squaddie--292": [
+      0.421,
+      0.521,
+      0.167
+     ],
+     "toxsam_000_Orion": [
+      0.394,
+      0.455,
+      0.5
+     ],
+     "100avatars-r1_100_SaintClaus": [
+      0.543,
+      0.404,
+      0.333
+     ],
+     "100avatars-r1_072_Mikel": [
+      0.397,
+      0.408,
+      0.5
+     ],
+     "100avatars-r2_138_CoolRamen": [
+      0.14,
+      0.637,
+      0.25
+     ],
+     "100avatars-r3_237_CosmicBot": [
+      0.34,
+      0.369,
+      0.75
+     ],
+     "100avatars-r3_244_PetalDude": [
+      0.327,
+      0.537,
+      0.333
+     ],
+     "100avatars-r3_246_RippedJimbo": [
+      0.54,
+      0.494,
+      0.417
+     ],
+     "100avatars-r1_063_Cubiq": [
+      0.504,
+      0.381,
+      0.667
+     ],
+     "100avatars-r3_218_CursedAmy": [
+      0.345,
+      0.481,
+      0.417
+     ],
+     "100avatars-r1_028_Bullidan": [
+      0.369,
+      0.46,
+      0.417
+     ],
+     "100avatars-r2_115_LaloBOT": [
+      0.325,
+      0.401,
+      0.667
+     ]
+    }
+   },
+   "front": {
+    "silhouette_iou": 0.6848,
+    "lpips": 0.198,
+    "pck@0.1": 0.9232,
+    "each": {
+     "grifters-squaddies_048_Grifter-Squaddie--743": [
+      0.426,
+      0.351,
+      1.0
+     ],
+     "100avatars-r2_107_PyreSorcerer": [
+      0.438,
+      0.279,
+      1.0
+     ],
+     "100avatars-r2_136_SlugPerson": [
+      0.731,
+      0.164,
+      0.833
+     ],
+     "100avatars-r1_006_Cappy": [
+      0.721,
+      0.213,
+      0.833
+     ],
+     "100avatars-r2_145_CoolPirate": [
+      0.619,
+      0.223,
+      1.0
+     ],
+     "100avatars-r1_021_Polydancer": [
+      0.762,
+      0.163,
+      1.0
+     ],
+     "100avatars-r2_158_SuperICEPOP": [
+      0.921,
+      0.124,
+      0.917
+     ],
+     "100avatars-r1_075_Expol": [
+      0.566,
+      0.452,
+      0.417
+     ],
+     "grifters-squaddies_079_Grifter-Squaddie--1412": [
+      0.702,
+      0.178,
+      0.917
+     ],
+     "grifters-squaddies_056_Grifter-Squaddie--877": [
+      0.657,
+      0.245,
+      0.75
+     ],
+     "grifters-squaddies_015_Grifter-Squaddie--232": [
+      0.647,
+      0.206,
+      1.0
+     ],
+     "grifters-squaddies_008_Grifter-Squaddie--81": [
+      0.765,
+      0.168,
+      0.917
+     ],
+     "grifters-squaddies_068_Grifter-Squaddie--1081": [
+      0.946,
+      0.055,
+      1.0
+     ],
+     "100avatars-r1_049_CaptainLobster": [
+      0.716,
+      0.213,
+      1.0
+     ],
+     "100avatars-r3_209_BaoSamurai": [
+      0.702,
+      0.253,
+      0.833
+     ],
+     "100avatars-r1_066_Bacondude": [
+      0.619,
+      0.247,
+      1.0
+     ],
+     "100avatars-r1_080_Coffee": [
+      0.779,
+      0.209,
+      0.833
+     ],
+     "grifters-squaddies_038_Grifter-Squaddie--566": [
+      0.729,
+      0.176,
+      1.0
+     ],
+     "100avatars-r3_201_CoolPineapple": [
+      0.594,
+      0.255,
+      1.0
+     ],
+     "100avatars-r2_185_TastySandwich": [
+      0.605,
+      0.38,
+      1.0
+     ],
+     "100avatars-r3_296_GhostPumpking": [
+      0.851,
+      0.138,
+      0.75
+     ],
+     "100avatars-r3_207_PirateBot": [
+      0.394,
+      0.279,
+      0.917
+     ],
+     "100avatars-r3_220_MushroomFairy": [
+      0.735,
+      0.148,
+      0.833
+     ],
+     "100avatars-r1_088_Avocado": [
+      0.949,
+      0.075,
+      0.833
+     ],
+     "100avatars-r1_090_Eggplant": [
+      0.85,
+      0.088,
+      1.0
+     ],
+     "100avatars-r2_117_SlimRingo": [
+      0.297,
+      0.254,
+      0.917
+     ],
+     "grifters-squaddies_019_Grifter-Squaddie--292": [
+      0.863,
+      0.081,
+      1.0
+     ],
+     "toxsam_000_Orion": [
+      0.709,
+      0.127,
+      1.0
+     ],
+     "100avatars-r1_100_SaintClaus": [
+      0.695,
+      0.165,
+      0.917
+     ],
+     "100avatars-r1_072_Mikel": [
+      0.605,
+      0.22,
+      1.0
+     ],
+     "100avatars-r2_138_CoolRamen": [
+      0.836,
+      0.164,
+      1.0
+     ],
+     "100avatars-r3_237_CosmicBot": [
+      0.612,
+      0.208,
+      1.0
+     ],
+     "100avatars-r3_244_PetalDude": [
+      0.687,
+      0.151,
+      1.0
+     ],
+     "100avatars-r3_246_RippedJimbo": [
+      0.919,
+      0.047,
+      1.0
+     ],
+     "100avatars-r1_063_Cubiq": [
+      0.814,
+      0.117,
+      1.0
+     ],
+     "100avatars-r3_218_CursedAmy": [
+      0.647,
+      0.162,
+      0.917
+     ],
+     "100avatars-r1_028_Bullidan": [
+      0.663,
+      0.146,
+      1.0
+     ],
+     "100avatars-r2_115_LaloBOT": [
+      0.249,
+      0.404,
+      0.75
+     ]
+    }
+   }
+  },
+  "untrained": {
+   "side": {
+    "silhouette_iou": 0.5372,
+    "lpips": 0.3685,
+    "pck@0.1": 0.7259,
+    "each": {
+     "grifters-squaddies_048_Grifter-Squaddie--743": [
+      0.526,
+      0.349,
+      0.75
+     ],
+     "100avatars-r2_107_PyreSorcerer": [
+      0.553,
+      0.335,
+      0.583
+     ],
+     "100avatars-r2_136_SlugPerson": [
+      0.482,
+      0.419,
+      0.75
+     ],
+     "100avatars-r1_006_Cappy": [
+      0.699,
+      0.357,
+      0.75
+     ],
+     "100avatars-r2_145_CoolPirate": [
+      0.524,
+      0.357,
+      0.833
+     ],
+     "100avatars-r1_021_Polydancer": [
+      0.573,
+      0.259,
+      1.0
+     ],
+     "100avatars-r2_158_SuperICEPOP": [
+      0.396,
+      0.467,
+      0.833
+     ],
+     "100avatars-r1_075_Expol": [
+      0.683,
+      0.395,
+      0.417
+     ],
+     "grifters-squaddies_079_Grifter-Squaddie--1412": [
+      0.58,
+      0.326,
+      0.833
+     ],
+     "grifters-squaddies_056_Grifter-Squaddie--877": [
+      0.571,
+      0.329,
+      0.75
+     ],
+     "grifters-squaddies_015_Grifter-Squaddie--232": [
+      0.65,
+      0.274,
+      0.917
+     ],
+     "grifters-squaddies_008_Grifter-Squaddie--81": [
+      0.588,
+      0.298,
+      0.917
+     ],
+     "grifters-squaddies_068_Grifter-Squaddie--1081": [
+      0.715,
+      0.312,
+      0.833
+     ],
+     "100avatars-r1_049_CaptainLobster": [
+      0.594,
+      0.414,
+      0.833
+     ],
+     "100avatars-r3_209_BaoSamurai": [
+      0.634,
+      0.479,
+      0.167
+     ],
+     "100avatars-r1_066_Bacondude": [
+      0.167,
+      0.525,
+      0.917
+     ],
+     "100avatars-r1_080_Coffee": [
+      0.532,
+      0.493,
+      0.417
+     ],
+     "grifters-squaddies_038_Grifter-Squaddie--566": [
+      0.676,
+      0.28,
+      1.0
+     ],
+     "100avatars-r3_201_CoolPineapple": [
+      0.564,
+      0.368,
+      0.583
+     ],
+     "100avatars-r2_185_TastySandwich": [
+      0.378,
+      0.452,
+      0.667
+     ],
+     "100avatars-r3_296_GhostPumpking": [
+      0.693,
+      0.381,
+      0.583
+     ],
+     "100avatars-r3_207_PirateBot": [
+      0.422,
+      0.368,
+      0.75
+     ],
+     "100avatars-r3_220_MushroomFairy": [
+      0.278,
+      0.523,
+      0.167
+     ],
+     "100avatars-r1_088_Avocado": [
+      0.545,
+      0.42,
+      0.333
+     ],
+     "100avatars-r1_090_Eggplant": [
+      0.831,
+      0.213,
+      0.583
+     ],
+     "100avatars-r2_117_SlimRingo": [
+      0.406,
+      0.312,
+      0.667
+     ],
+     "grifters-squaddies_019_Grifter-Squaddie--292": [
+      0.737,
+      0.233,
+      1.0
+     ],
+     "toxsam_000_Orion": [
+      0.504,
+      0.365,
+      0.833
+     ],
+     "100avatars-r1_100_SaintClaus": [
+      0.603,
+      0.347,
+      0.75
+     ],
+     "100avatars-r1_072_Mikel": [
+      0.451,
+      0.358,
+      0.75
+     ],
+     "100avatars-r2_138_CoolRamen": [
+      0.196,
+      0.528,
+      0.75
+     ],
+     "100avatars-r3_237_CosmicBot": [
+      0.42,
+      0.333,
+      0.833
+     ],
+     "100avatars-r3_244_PetalDude": [
+      0.483,
+      0.385,
+      0.917
+     ],
+     "100avatars-r3_246_RippedJimbo": [
+      0.596,
+      0.398,
+      0.5
+     ],
+     "100avatars-r1_063_Cubiq": [
+      0.689,
+      0.29,
+      1.0
+     ],
+     "100avatars-r3_218_CursedAmy": [
+      0.488,
+      0.417,
+      0.75
+     ],
+     "100avatars-r1_028_Bullidan": [
+      0.486,
+      0.335,
+      0.667
+     ],
+     "100avatars-r2_115_LaloBOT": [
+      0.501,
+      0.312,
+      1.0
+     ]
+    }
+   },
+   "front": {
+    "silhouette_iou": 0.7142,
+    "lpips": 0.1931,
+    "pck@0.1": 0.9649,
+    "each": {
+     "grifters-squaddies_048_Grifter-Squaddie--743": [
+      0.62,
+      0.213,
+      1.0
+     ],
+     "100avatars-r2_107_PyreSorcerer": [
+      0.627,
+      0.221,
+      1.0
+     ],
+     "100avatars-r2_136_SlugPerson": [
+      0.588,
+      0.312,
+      0.833
+     ],
+     "100avatars-r1_006_Cappy": [
+      0.699,
+      0.246,
+      0.833
+     ],
+     "100avatars-r2_145_CoolPirate": [
+      0.627,
+      0.223,
+      1.0
+     ],
+     "100avatars-r1_021_Polydancer": [
+      0.762,
+      0.172,
+      1.0
+     ],
+     "100avatars-r2_158_SuperICEPOP": [
+      0.921,
+      0.139,
+      1.0
+     ],
+     "100avatars-r1_075_Expol": [
+      0.644,
+      0.336,
+      0.833
+     ],
+     "grifters-squaddies_079_Grifter-Squaddie--1412": [
+      0.804,
+      0.15,
+      1.0
+     ],
+     "grifters-squaddies_056_Grifter-Squaddie--877": [
+      0.682,
+      0.182,
+      1.0
+     ],
+     "grifters-squaddies_015_Grifter-Squaddie--232": [
+      0.649,
+      0.213,
+      1.0
+     ],
+     "grifters-squaddies_008_Grifter-Squaddie--81": [
+      0.756,
+      0.171,
+      0.833
+     ],
+     "grifters-squaddies_068_Grifter-Squaddie--1081": [
+      0.947,
+      0.057,
+      1.0
+     ],
+     "100avatars-r1_049_CaptainLobster": [
+      0.665,
+      0.23,
+      1.0
+     ],
+     "100avatars-r3_209_BaoSamurai": [
+      0.575,
+      0.338,
+      0.833
+     ],
+     "100avatars-r1_066_Bacondude": [
+      0.829,
+      0.207,
+      1.0
+     ],
+     "100avatars-r1_080_Coffee": [
+      0.703,
+      0.249,
+      0.917
+     ],
+     "grifters-squaddies_038_Grifter-Squaddie--566": [
+      0.716,
+      0.198,
+      1.0
+     ],
+     "100avatars-r3_201_CoolPineapple": [
+      0.709,
+      0.202,
+      1.0
+     ],
+     "100avatars-r2_185_TastySandwich": [
+      0.729,
+      0.411,
+      1.0
+     ],
+     "100avatars-r3_296_GhostPumpking": [
+      0.837,
+      0.165,
+      1.0
+     ],
+     "100avatars-r3_207_PirateBot": [
+      0.477,
+      0.256,
+      1.0
+     ],
+     "100avatars-r3_220_MushroomFairy": [
+      0.728,
+      0.159,
+      0.833
+     ],
+     "100avatars-r1_088_Avocado": [
+      0.949,
+      0.082,
+      0.833
+     ],
+     "100avatars-r1_090_Eggplant": [
+      0.845,
+      0.09,
+      1.0
+     ],
+     "100avatars-r2_117_SlimRingo": [
+      0.538,
+      0.121,
+      1.0
+     ],
+     "grifters-squaddies_019_Grifter-Squaddie--292": [
+      0.795,
+      0.122,
+      1.0
+     ],
+     "toxsam_000_Orion": [
+      0.739,
+      0.151,
+      1.0
+     ],
+     "100avatars-r1_100_SaintClaus": [
+      0.66,
+      0.206,
+      0.917
+     ],
+     "100avatars-r1_072_Mikel": [
+      0.6,
+      0.238,
+      1.0
+     ],
+     "100avatars-r2_138_CoolRamen": [
+      0.749,
+      0.194,
+      1.0
+     ],
+     "100avatars-r3_237_CosmicBot": [
+      0.559,
+      0.234,
+      1.0
+     ],
+     "100avatars-r3_244_PetalDude": [
+      0.736,
+      0.127,
+      1.0
+     ],
+     "100avatars-r3_246_RippedJimbo": [
+      0.882,
+      0.09,
+      1.0
+     ],
+     "100avatars-r1_063_Cubiq": [
+      0.853,
+      0.099,
+      1.0
+     ],
+     "100avatars-r3_218_CursedAmy": [
+      0.654,
+      0.175,
+      1.0
+     ],
+     "100avatars-r1_028_Bullidan": [
+      0.702,
+      0.136,
+      1.0
+     ],
+     "100avatars-r2_115_LaloBOT": [
+      0.584,
+      0.223,
+      1.0
+     ]
+    }
+   }
+  },
+  "true picture (upper limit of the joint finder)": {
+   "side": {
+    "silhouette_iou": 1.0,
+    "lpips": 0.0,
+    "pck@0.1": 0.8706,
+    "each": {
+     "grifters-squaddies_048_Grifter-Squaddie--743": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_107_PyreSorcerer": [
+      1.0,
+      0.0,
+      0.833
+     ],
+     "100avatars-r2_136_SlugPerson": [
+      1.0,
+      0.0,
+      0.917
+     ],
+     "100avatars-r1_006_Cappy": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_145_CoolPirate": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_021_Polydancer": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_158_SuperICEPOP": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_075_Expol": [
+      1.0,
+      0.0,
+      0.417
+     ],
+     "grifters-squaddies_079_Grifter-Squaddie--1412": [
+      1.0,
+      0.0,
+      0.833
+     ],
+     "grifters-squaddies_056_Grifter-Squaddie--877": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_015_Grifter-Squaddie--232": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_008_Grifter-Squaddie--81": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_068_Grifter-Squaddie--1081": [
+      1.0,
+      0.0,
+      0.833
+     ],
+     "100avatars-r1_049_CaptainLobster": [
+      1.0,
+      0.0,
+      0.917
+     ],
+     "100avatars-r3_209_BaoSamurai": [
+      1.0,
+      0.0,
+      0.167
+     ],
+     "100avatars-r1_066_Bacondude": [
+      1.0,
+      0.0,
+      0.917
+     ],
+     "100avatars-r1_080_Coffee": [
+      1.0,
+      0.0,
+      0.667
+     ],
+     "grifters-squaddies_038_Grifter-Squaddie--566": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_201_CoolPineapple": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_185_TastySandwich": [
+      1.0,
+      0.0,
+      0.833
+     ],
+     "100avatars-r3_296_GhostPumpking": [
+      1.0,
+      0.0,
+      0.25
+     ],
+     "100avatars-r3_207_PirateBot": [
+      1.0,
+      0.0,
+      0.667
+     ],
+     "100avatars-r3_220_MushroomFairy": [
+      1.0,
+      0.0,
+      0.667
+     ],
+     "100avatars-r1_088_Avocado": [
+      1.0,
+      0.0,
+      0.75
+     ],
+     "100avatars-r1_090_Eggplant": [
+      1.0,
+      0.0,
+      0.667
+     ],
+     "100avatars-r2_117_SlimRingo": [
+      1.0,
+      0.0,
+      0.917
+     ],
+     "grifters-squaddies_019_Grifter-Squaddie--292": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "toxsam_000_Orion": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_100_SaintClaus": [
+      1.0,
+      0.0,
+      0.917
+     ],
+     "100avatars-r1_072_Mikel": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_138_CoolRamen": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_237_CosmicBot": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_244_PetalDude": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_246_RippedJimbo": [
+      1.0,
+      0.0,
+      0.917
+     ],
+     "100avatars-r1_063_Cubiq": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_218_CursedAmy": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_028_Bullidan": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_115_LaloBOT": [
+      1.0,
+      0.0,
+      1.0
+     ]
+    }
+   },
+   "front": {
+    "silhouette_iou": 1.0,
+    "lpips": 0.0,
+    "pck@0.1": 0.9912,
+    "each": {
+     "grifters-squaddies_048_Grifter-Squaddie--743": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_107_PyreSorcerer": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_136_SlugPerson": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_006_Cappy": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_145_CoolPirate": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_021_Polydancer": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_158_SuperICEPOP": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_075_Expol": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_079_Grifter-Squaddie--1412": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_056_Grifter-Squaddie--877": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_015_Grifter-Squaddie--232": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_008_Grifter-Squaddie--81": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_068_Grifter-Squaddie--1081": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_049_CaptainLobster": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_209_BaoSamurai": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_066_Bacondude": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_080_Coffee": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_038_Grifter-Squaddie--566": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_201_CoolPineapple": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_185_TastySandwich": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_296_GhostPumpking": [
+      1.0,
+      0.0,
+      0.833
+     ],
+     "100avatars-r3_207_PirateBot": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_220_MushroomFairy": [
+      1.0,
+      0.0,
+      0.833
+     ],
+     "100avatars-r1_088_Avocado": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_090_Eggplant": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_117_SlimRingo": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "grifters-squaddies_019_Grifter-Squaddie--292": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "toxsam_000_Orion": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_100_SaintClaus": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_072_Mikel": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_138_CoolRamen": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_237_CosmicBot": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_244_PetalDude": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_246_RippedJimbo": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_063_Cubiq": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r3_218_CursedAmy": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r1_028_Bullidan": [
+      1.0,
+      0.0,
+      1.0
+     ],
+     "100avatars-r2_115_LaloBOT": [
+      1.0,
+      0.0,
+      1.0
+     ]
+    }
+   }
+  }
+ }
+}
