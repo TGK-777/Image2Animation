@@ -291,8 +291,13 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
         if name.startswith("arm"):
             arm_r = max(arm_r, r0)
         if not behind:
-            # The round joint at the shoulder is copied from the picture, so nothing changes at rest.
-            mask = own | (_disc((H, W), joints[0], 0.95 * r0) & solid & (parts == TORSO))
+            # The round joint at the shoulder is copied from the picture, so nothing changes at rest. A scarf there stays behind.
+            joint = _disc((H, W), joints[0], 0.95 * r0) & solid & (parts == TORSO)
+            sleeve = _inside(own & solid, rim) & _disc((H, W), joints[0], 2.5 * r0)
+            if joint.any() and sleeve.sum() > 20:
+                tone = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
+                joint &= (np.linalg.norm(tone - np.median(tone[sleeve], 0), axis=2) < 45) | (tone[..., 0] < 35)
+            mask = own | joint
             colour = rgb
             a = np.where(own, alpha, np.where(mask, 1.0, 0.0))
         else:
