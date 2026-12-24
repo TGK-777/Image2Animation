@@ -4,8 +4,8 @@
   python Code/animate_character.py picture.png --motions walk run jump wave
   python Code/animate_character.py folder_with_pictures --out Results/new
 
-Writes out/<name>/: <motion>.gif and <motion>.mp4 for every motion, sheet.png + sheet.json (all motions, for a game
-engine), steps.png (what happened on the way) and info.json.
+Writes out/<name>/: <motion>.gif and <motion>.mp4 for every motion, play.html (walk around with the arrow keys),
+sheet.png + sheet.json (all motions, for a game engine), steps.png (what happened on the way) and info.json.
 """
 from __future__ import annotations
 
@@ -67,12 +67,19 @@ class Studio:
             self._parts = part_model.load(self.part_weights or newest("parts*", "best.pt"), self.device)
         return self._parts
 
-    def read(self, path, out: pathlib.Path | None = None, keypoints=None) -> dict:
+    def read(self, path, keypoints=None) -> dict:
         """Cut the character out and find its joints."""
-        from background import has_transparency, remove_background
+        import background
         path = pathlib.Path(path)
-        clean = path if has_transparency(path) else remove_background(path, (out or ROOT / ".work" / "out") / "cleaned")
-        bgra = R.load_rgba(clean)
+        on_paper = False
+        if background.has_transparency(path):
+            bgra = R.load_rgba(path)
+            picture = film.over(bgra[..., [2, 1, 0, 3]], (255, 255, 255))
+        else:
+            bgr = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+            picture = np.ascontiguousarray(bgr[..., ::-1])
+            on_paper = background.on_paper(picture)
+            bgra = background.cut_out(np.ascontiguousarray(bgr[..., ::-1]))[..., [2, 1, 0, 3]]
         mask = R.make_mask(bgra)
         if keypoints is None:
             kp, score = self.joints(R.on_white(bgra, mask), R.mask_bbox(mask))
@@ -80,7 +87,8 @@ class Studio:
             kp, score = np.asarray(keypoints, float), np.ones(19)
         rgba = bgra[..., [2, 1, 0, 3]].copy()
         rgba[..., 3] = rgba[..., 3] * (cv2.dilate(mask, np.ones((3, 3), np.uint8)) > 0)
-        return self.stage({"name": path.stem, "rgba": rgba, "sk": PA.skeleton_from_keypoints(kp, mask), "keypoints": kp, "scores": score})
+        return self.stage({"name": path.stem, "rgba": rgba, "sk": PA.skeleton_from_keypoints(kp, mask), "keypoints": kp, "scores": score, "picture": picture,
+                           "on_paper": on_paper})
 
     def stage(self, c: dict, height: float = 560) -> dict:
         """Put the picture on the model's canvas and work out the skeleton of the side view."""
@@ -126,6 +134,25 @@ class Studio:
         return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, **info}
 
 
+    def run(self, path, motions=("auto",), view=None, say=lambda *_: None) -> tuple:
+        """From a picture file to finished motions: (character, motions, the motion used for walking)."""
+        say("Cutting out the character and finding its joints")
+        c = self.read(path)
+        walk = "walk"
+        if list(motions) == ["auto"]:
+            import pick_motion
+            say("Choosing motions that suit it")
+            c["picked"] = pick_motion.pick(c["front"])
+            walk, act = c["picked"]["motions"]
+            motions = ["idle", walk, "run", "jump", "wave", act]
+        shows = []
+        for m in dict.fromkeys(motions):
+            v = view or ("front" if m in FRONT_MOTIONS else "side")
+            say(f"Drawing it from the {v}" if v not in c.get("puppets", {}) else f"Moving it: {self.info[m]['words']}")
+            shows.append(self.perform(c, m, view))
+        return c, shows, walk
+
+
 def centre(sk: dict) -> dict:
     """Move a skeleton to the middle of the canvas."""
     xs = [v[0] for v in sk.values()]
@@ -158,19 +185,24 @@ def steps_picture(c: dict) -> np.ndarray:
     return np.hstack([cv2.copyMakeBorder(x, 0, 0, 0, 6, cv2.BORDER_CONSTANT, value=(225, 225, 225)) for x in cells])
 
 
-def save(c: dict, shows: list, out: pathlib.Path, seconds: float):
+def save(c: dict, shows: list, out: pathlib.Path, seconds: float, walk: str = "walk"):
+    """Everything about one character goes into one folder."""
     d = out / c["name"]
     d.mkdir(parents=True, exist_ok=True)
+    words = {k: v["words"] for k, v in library.load()[1].items()}
     for s in shows:
+        if s["motion"] == "idle":
+            continue
         n = f"{s['motion']}" + ("" if s["view"] in ("side", "front") else f"_{s['view']}")
         film.gif(s["frames"], d / f"{n}.gif", back=(255, 255, 255))
         film.mp4(film.scene(s["frames"], s, repeat=max(1, round(4 * 30 / len(s["frames"])))), d / f"{n}.mp4")
     film.sheet({s["motion"]: s for s in shows}, d / "sheet.png")
+    film.game(shows, d / "play.html", c["name"].replace("_", " "), c["picture"], walk, c["on_paper"], words)
     cv2.imwrite(str(d / "steps.png"), steps_picture(c)[..., ::-1])
-    info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "picked": c.get("picked"),
+    info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "looks_like": c.get("picked"),
             "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},
-            "motions": {s["motion"]: {"view": s["view"], "frames": len(s["frames"]), "source": library.load()[1][s["motion"]]["clip"]} for s in shows},
-            "seconds": round(seconds, 1)}
+            "motions": {s["motion"]: {"what": words[s["motion"]], "view": s["view"], "frames": len(s["frames"]), "recording": library.load()[1][s["motion"]]["clip"]}
+                        for s in shows}, "seconds": round(seconds, 1)}
     (d / "info.json").write_text(json.dumps(info, indent=1))
     return info
 
@@ -178,7 +210,7 @@ def save(c: dict, shows: list, out: pathlib.Path, seconds: float):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("picture", help="a picture, or a folder of pictures")
-    ap.add_argument("--motions", nargs="+", default=["auto"], help="names from Code/motion/library.py, or auto")
+    ap.add_argument("--motions", nargs="+", default=["auto"], help="names from Code/motion/library.py; auto: idle, run, jump, wave, a way of walking and an action that suit the character")
     ap.add_argument("--out", default="out")
     ap.add_argument("--view", choices=["side", "front", "given", "mixed"])
     ap.add_argument("--lora")
@@ -189,15 +221,10 @@ def main():
     studio, out = Studio(a.lora, a.parts), pathlib.Path(a.out)
     for f in files:
         t = time.time()
-        c = studio.read(f, out)
-        names = a.motions
-        if names == ["auto"]:
-            import pick_motion
-            c["picked"] = pick_motion.pick(c["front"])
-            names = c["picked"]["motions"]
-        shows = [studio.perform(c, m, a.view) for m in names]
-        info = save(c, shows, out, time.time() - t)
-        print(f"{f.name}: {', '.join(names)} -> {out / c['name']} ({info['seconds']} s)", flush=True)
+        c, shows, walk = studio.run(f, a.motions, a.view)
+        info = save(c, shows, out, time.time() - t, walk)
+        looks = f"looks like: {c['picked']['type']} ({c['picked']['sure']:.0%} sure); " if "picked" in c else ""
+        print(f"{f.name}: {looks}{', '.join(s['motion'] for s in shows)} -> {out / c['name']} ({info['seconds']} s)", flush=True)
 
 
 if __name__ == "__main__":

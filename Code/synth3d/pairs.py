@@ -20,6 +20,8 @@ import zlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if __name__ == "__main__" or os.environ.get("PAIRS_WORKER"):
     os.environ.setdefault("NUMBA_NUM_THREADS", "2")
+    for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):  # each worker would reserve memory for 32 threads
+        os.environ.setdefault(k, "1")
 sys.path[:0] = [str(ROOT / "Code" / d) for d in ("synth3d", "motion", "pipeline")]
 
 import cv2  # noqa: E402
@@ -72,11 +74,18 @@ def pool() -> np.ndarray:
     return np.load(f)
 
 
-def reshape(ch: C.Character, rng) -> C.Character:
-    """The same character with other proportions: head, torso, arms and legs get their own length and thickness."""
+def reshape(ch: C.Character, rng, hand=False) -> C.Character:
+    """The same character with other proportions: head, torso, arms and legs get their own length and thickness.
+
+    hand: the proportions of children's drawings, with large heads and arms and legs as thin as a line."""
     u = lambda lo, hi: float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
     head, arm_l, arm_t, leg_l, leg_t = u(0.85, 1.7), u(0.8, 1.2), u(0.8, 1.35), u(0.55, 1.2), u(0.8, 1.35)
-    tor_l, tor_w, hand, foot = u(0.8, 1.2), u(0.85, 1.25), u(0.85, 1.4), u(0.85, 1.35)
+    tor_l, tor_w, palm, foot = u(0.8, 1.2), u(0.85, 1.25), u(0.85, 1.4), u(0.85, 1.35)
+    if hand:
+        head, arm_l, leg_l, tor_l, tor_w = u(0.95, 2.3), u(0.6, 1.25), u(0.45, 1.25), u(0.6, 1.2), u(0.5, 1.3)
+        if rng.random() < 0.6:
+            arm_t = u(0.12, 0.8)
+            leg_t, palm, foot = arm_t * u(0.8, 1.5), u(0.5, 1.2), u(0.5, 1.1)
     S = np.tile(np.eye(3), (len(ch.parent), 1, 1))
     at = {n: b for b, n in ch.bone.items()}
     child = {b: c for b, c, _, _ in C._LIMBS}
@@ -89,7 +98,7 @@ def reshape(ch: C.Character, rng) -> C.Character:
         elif b == "head":
             S[i] = head * np.eye(3)
         elif b in ("leftHand", "rightHand"):
-            S[i] = hand * np.eye(3)
+            S[i] = palm * np.eye(3)
         elif b in ("leftFoot", "rightFoot"):
             S[i] = foot * np.eye(3)
         elif b in child and child[b] in ch.bone:
@@ -144,10 +153,18 @@ def render_pair(ch, src, tgt, height, rng=None, raise_px=0.0):
     return out, scale
 
 
-def one(ch, rng, bodies, split="train"):
-    """One training example: arrays and labels."""
-    if rng.random() < (0.65 if split == "train" else 0.3):
-        ch = reshape(ch, rng)
+def worn(rgb: np.ndarray, rng) -> np.ndarray:
+    """What a phone camera does to a picture: a little blur, noise and JPEG."""
+    x = cv2.GaussianBlur(rgb, (0, 0), rng.uniform(0.3, 1.5)).astype(np.float32) + rng.normal(0, rng.uniform(0, 5), rgb.shape[:2])[..., None]
+    ok, buf = cv2.imencode(".jpg", x.clip(0, 255).astype(np.uint8)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(45, 95))])
+    return cv2.imdecode(buf, cv2.IMREAD_COLOR)[..., ::-1]
+
+
+def one(ch, rng, bodies, split="train", hand=0.0):
+    """One training example: arrays and labels. hand: how often it looks drawn by hand on paper."""
+    by_hand = hand > 0 and rng.random() < hand
+    if rng.random() < (0.85 if by_hand else 0.65 if split == "train" else 0.3):
+        ch = reshape(ch, rng, by_hand)
     src = (standing(rng), rng.normal(0, 7)) if rng.random() < 0.78 else (bodies[rng.integers(len(bodies))], rng.normal(0, 14))
     r, lift = rng.random(), 0.0
     if r < 0.45:
@@ -163,26 +180,29 @@ def one(ch, rng, bodies, split="train"):
     drawn, scale = render_pair(ch, src, tgt, float(rng.uniform(430, 612)), rng, lift)
     if min(d["alpha"].mean() for d in drawn) < 0.02:
         raise ValueError("almost empty picture")
-    st = looks.sample(rng)
+    st = looks.sample_hand(rng) if by_hand else looks.sample(rng)
     colours = looks.palette(drawn, st["colours"], int(rng.integers(1 << 30)))
     colours = looks._recolour(colours[None], st["hue"], st["sat"], st["gain"])[0]
     pics = [looks.paint(d, st, colours, rng) for d in drawn]
     key = looks.key_colour(pics, rng)
-    return {"src": looks.on_colour(pics[0], key), "tgt": looks.on_colour(pics[1], key), "map": skeleton_map.draw(drawn[1]["kp"], SIZE),
+    src = looks.on_colour(pics[0], key)
+    if hand > 0 and rng.random() < 0.35:
+        src = worn(src, rng)
+    return {"src": src, "tgt": looks.on_colour(pics[1], key), "map": skeleton_map.draw(pics[1]["kp"], SIZE),
             "src_parts": pics[0]["parts"], "tgt_parts": pics[1]["parts"],
             "label": {"view": view, "pose": kind, "style": st["kind"], "key": list(key), "scale": round(scale, 2),
-                      "src_kp": {k: [round(v, 2) for v in p] for k, p in drawn[0]["kp"].items()},
-                      "tgt_kp": {k: [round(v, 2) for v in p] for k, p in drawn[1]["kp"].items()}}}
+                      "src_kp": {k: [round(v, 2) for v in p] for k, p in pics[0]["kp"].items()},
+                      "tgt_kp": {k: [round(v, 2) for v in p] for k, p in pics[1]["kp"].items()}}}
 
 
 _cache: dict = {}
 
 
 def work(job):
-    split, i, path, seed, out = job
+    split, i, path, seed, out, hand = job
     try:
         if path not in _cache:
-            if len(_cache) > 40:
+            if len(_cache) >= 3:
                 _cache.clear()
             _cache[path] = C.load(path)
         if "bodies" not in work.__dict__:
@@ -190,7 +210,7 @@ def work(job):
         ch = _cache[path]
         if "CC0" not in ch.licence.upper():
             return None
-        e = one(ch, np.random.default_rng([seed, i]), work.bodies, split)
+        e = one(ch, np.random.default_rng([seed, i]), work.bodies, split, hand)
     except Exception as err:  # a broken file must not stop the run; it is reported at the end
         return {"id": i, "error": f"{type(err).__name__}: {err}"[:150], "character": path}
     out = pathlib.Path(out)
@@ -208,6 +228,7 @@ def main():
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--hand", type=float, default=0.0, help="share of pairs that look drawn by hand on paper")
     ap.add_argument("--out")
     a = ap.parse_args()
     out = pathlib.Path(a.out) if a.out else OUT / a.split
@@ -217,7 +238,7 @@ def main():
     rng = np.random.default_rng([a.seed, a.start])
     # Equal turns for every character, in random order; neighbours share a character so that files are read once.
     turns = [chars[k] for r in range(a.n // len(chars) + 1) for k in rng.permutation(len(chars))][:a.n]
-    jobs = [(a.split, a.start + i, str(p), a.seed, str(out)) for i, p in enumerate(turns)]
+    jobs = [(a.split, a.start + i, str(p), a.seed, str(out), a.hand) for i, p in enumerate(turns)]
     t0, bad, done = time.time(), {}, 0
     print(f"{a.split}: {len(chars)} characters, {a.n} pairs", flush=True)
     with open(out / "labels.jsonl", "a", encoding="utf-8") as f:

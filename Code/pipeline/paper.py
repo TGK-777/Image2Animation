@@ -1,0 +1,188 @@
+"""Cut a character out of a photo of a drawing on paper.
+
+A network trained on photos of objects loses thin pencil lines and the empty paper inside them. Paper is easier than
+that: even out the light, take everything that is darker or more colourful than the paper as ink, close small gaps,
+and call everything that cannot be reached from the edge of the picture the character.
+"""
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+
+def flatten(rgb: np.ndarray) -> np.ndarray:
+    """The drawing as if the paper were evenly lit and white (float RGB, 0..1)."""
+    small = 300 / max(rgb.shape[:2])
+    x = cv2.resize(rgb, None, fx=small, fy=small, interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+    h, w = x.shape[:2]
+    v, u = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = u / w * 2 - 1, v / h * 2 - 1
+    A = np.stack([np.ones_like(u), u, v, u * u, u * v, v * v], -1).reshape(-1, 6)
+    y = cv2.medianBlur((x * 255).astype(np.uint8), 3).reshape(-1, 3).astype(np.float32) / 255
+    edge = (np.maximum(abs(u), abs(v)) > 0.8).reshape(-1)  # there is more paper near the edge of the picture
+    # Paper is the light, smooth surface behind everything: a gentle curve through the light pixels.
+    weight = np.where(edge, 1.0, 0.4) * (y.min(1) >= np.percentile(y.min(1), 40))
+    for _ in range(12):
+        M = np.linalg.lstsq(A * weight[:, None], y * weight[:, None], rcond=None)[0]
+        r = (y - A @ M)
+        spread = np.sqrt(np.average((r ** 2).mean(1), weights=weight + 1e-6))
+        t = max(0.02, 1.2 * spread)
+        weight = np.where(edge, 1.0, 0.4) * np.where((r > -t).all(1) & (abs(r) < 4 * t).all(1), 1.0, 0.004)
+    paper = np.maximum((A @ M).reshape(h, w, 3), 0.25 * np.percentile(y, 90, axis=0)).astype(np.float32)
+    # Folds and soft shadows: a local correction, but never more than 14%, so that painted areas stay painted.
+    rest = (x / paper)
+    grey = rest.min(2)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
+    near = cv2.GaussianBlur(cv2.morphologyEx(np.clip(grey, 0, 1.1), cv2.MORPH_CLOSE, k), (0, 0), 6)
+    paper = paper * np.clip(np.where(near > 0.80, near, 1.0), 0.86, 1.1)[..., None]
+    paper = cv2.resize(cv2.GaussianBlur(paper, (0, 0), 3), rgb.shape[1::-1], interpolation=cv2.INTER_CUBIC)
+    return np.clip(rgb.astype(np.float32) / 255 / np.maximum(paper, 0.1), 0, 1)
+
+
+def ink(flat: np.ndarray) -> np.ndarray:
+    """How much ink each pixel has, 0..1: darkness and colour together."""
+    dark = 1 - flat.min(2)
+    colour = flat.max(2) - flat.min(2)
+    return np.clip(np.maximum(dark, 1.3 * colour), 0, 1)
+
+
+def is_paper(rgb: np.ndarray) -> bool:
+    """A photo or scan of a drawing: most of the border is one light, colourless surface."""
+    h, w = rgb.shape[:2]
+    b = max(4, int(0.05 * min(h, w)))
+    flat = flatten(rgb)
+    border = np.zeros((h, w), bool)
+    border[:b], border[-b:], border[:, :b], border[:, -b:] = True, True, True, True
+    clean = ink(flat)[border] < 0.17
+    return bool(clean.mean() > 0.6 and np.median(rgb[border].max(1)) > 70)
+
+
+def _threshold(i: np.ndarray) -> float:
+    """Above the noise and the faint lines of squared paper, below the pen."""
+    t, _ = cv2.threshold((i * 255).astype(np.uint8), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    noise = np.percentile(i, 60)
+    middle = np.median(i)
+    grain = np.median(np.abs(i - middle))  # smooth paper allows a lower threshold, for faint pencil
+    return float(np.clip(min(0.55 * t / 255 + 0.45 * noise, 0.3, max(middle + 9 * grain, 0.075)), noise + 0.05, 0.35))
+
+
+def _drop_ruling(m: np.ndarray, i: np.ndarray) -> np.ndarray:
+    """Remove the thin parallel lines of ruled or squared paper: many, evenly placed, across the whole picture."""
+    h, w = m.shape
+    lines = cv2.HoughLinesP((m * 255).astype(np.uint8), 1, np.pi / 360, 120, minLineLength=int(0.5 * min(h, w)), maxLineGap=int(0.04 * min(h, w)))
+    if lines is None:
+        return m
+    L = lines.reshape(-1, 4).astype(float)
+    angle = np.degrees(np.arctan2(L[:, 3] - L[:, 1], L[:, 2] - L[:, 0])) % 180
+    rule = np.zeros_like(m)
+    for a0 in np.unique(np.round(angle / 3) * 3 % 180):
+        same = np.minimum(abs(angle - a0), 180 - abs(angle - a0)) < 3
+        n = np.array([-np.sin(np.radians(a0)), np.cos(np.radians(a0))])
+        off = np.unique(np.round((L[same, :2] @ n) / (0.012 * h)))
+        if len(off) >= 7:
+            for x0, y0, x1, y1 in L[same]:
+                cv2.line(rule, (int(x0), int(y0)), (int(x1), int(y1)), 1, 3)
+    if not rule.any():
+        return m
+    pen = np.percentile(i[m > 0], 88)
+    return np.where((rule > 0) & (i < 0.75 * pen), 0, m).astype(np.uint8)
+
+
+def cut_out(rgb: np.ndarray, net_alpha: np.ndarray | None = None, size: int = 900) -> np.ndarray | None:
+    """RGBA picture of the character with evenly white paper inside, or None when nothing was found.
+
+    net_alpha: what the background network thinks (0..255). It knows painted bodies better, we know lines better."""
+    s = min(1.0, size / max(rgb.shape[:2]))
+    x = cv2.resize(rgb, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else rgb
+    h, w = x.shape[:2]
+    flat = flatten(x)
+    i = cv2.GaussianBlur(ink(flat), (0, 0), 0.8)
+    t = _threshold(i)
+    m = _drop_ruling((i > t).astype(np.uint8), i)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    m = np.isin(lab, [k for k in range(1, n) if st[k, cv2.CC_STAT_AREA] > 2e-5 * h * w + 6]).astype(np.uint8)
+    best = None
+    for gap in (0.006, 0.012, 0.02, 0.03):  # close larger gaps only if the outline is still open
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(gap * h)) + 1,) * 2)
+        shut = cv2.morphologyEx(np.pad(m, 40), cv2.MORPH_CLOSE, k)
+        free = (1 - shut).astype(np.uint8)
+        cv2.floodFill(free, None, (0, 0), 2)
+        solid = (free != 2)[40:-40, 40:-40].astype(np.uint8)
+        solid = np.maximum(cv2.erode(solid, k, iterations=1), m)
+        c = _main(solid)
+        if c is None:
+            continue
+        share = m[c > 0].sum() / c.sum()  # an open outline leaves almost only ink
+        if best is None or c.sum() > 1.25 * best[0].sum():
+            best = c, share
+        if share < 0.5:
+            break
+    if best is None:
+        return None
+    c = best[0]
+    if net_alpha is not None:
+        both = _agree(c, cv2.resize(net_alpha, (w, h), interpolation=cv2.INTER_AREA) / 255.0)
+        c = c if both is None else both
+    edge = np.clip((i - 0.5 * t) / (0.8 * t), 0, 1)
+    a = np.where(cv2.erode(c, np.ones((3, 3), np.uint8)) > 0, 1.0, np.where(c > 0, np.maximum(edge, 0.5), 0))
+    a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 0.6)
+    rim = np.concatenate([x[:6].reshape(-1, 3), x[-6:].reshape(-1, 3), x[:, :6].reshape(-1, 3), x[:, -6:].reshape(-1, 3)])
+    if np.median(rim, 0).min() >= 249:
+        white = x.astype(np.float32) / 255  # made on a computer, on plain white: the colours are right as they are
+    else:
+        white = np.clip((flat - 0.12) / 0.80, 0, 1)  # paper to pure white, ink a little stronger
+    return np.dstack([white * 255, a * 255]).clip(0, 255).round().astype(np.uint8)
+
+
+def _agree(c: np.ndarray, u: np.ndarray) -> np.ndarray:
+    """Add solid pieces the network is sure of when they belong to our figure; drop bare paper at the edge it denies."""
+    h, w = c.shape
+    n, lab, st, _ = cv2.connectedComponentsWithStats((u > 0.7).astype(np.uint8), connectivity=8)
+    for k in range(1, n):
+        piece = lab == k
+        if st[k, cv2.CC_STAT_AREA] > 1e-4 * h * w and c[piece].mean() > 0.25:
+            c = np.maximum(c, piece.astype(np.uint8))
+    ball = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(0.018 * h)) + 1,) * 2)
+    bare = cv2.morphologyEx(((c > 0) & (u < 0.15)).astype(np.uint8), cv2.MORPH_OPEN, ball)  # thick, so no drawn line
+    n, lab, st, _ = cv2.connectedComponentsWithStats(bare, connectivity=8)
+    for k in range(1, n):
+        if _touches(st[k], h, w):
+            c = np.where(cv2.dilate((lab == k).astype(np.uint8), ball) > 0, np.where(u > 0.3, c, 0), c)
+    return _main(c.astype(np.uint8)) if c.any() else c
+
+
+def _main(solid: np.ndarray) -> np.ndarray | None:
+    """The character: the largest piece near the middle, then every piece that lies close to it (a hat, a loose leg)."""
+    h, w = solid.shape
+    n, lab, st, mid = cv2.connectedComponentsWithStats(solid, connectivity=8)
+    if n < 2:
+        return None
+
+    def value(k):
+        x, y, ww, hh, area = st[k]
+        off = np.hypot((mid[k][0] - w / 2) / w, (mid[k][1] - h / 2) / h)
+        return np.hypot(ww, hh) * (area ** 0.25) * (1.2 - off) * (0.65 ** _touches(st[k], h, w))
+
+    k = max(range(1, n), key=value)
+    out = lab == k
+    left = {j for j in range(1, n) if j != k and st[j, cv2.CC_STAT_AREA] > 4e-5 * h * w and _touches(st[j], h, w) < 2}
+    for _ in range(6):
+        far = cv2.distanceTransform((~out).astype(np.uint8), cv2.DIST_L2, 5)
+        add = set()
+        for j in left:
+            size = np.hypot(st[j, cv2.CC_STAT_WIDTH], st[j, cv2.CC_STAT_HEIGHT])
+            reach = min(0.07 * h, 0.015 * h + 0.3 * size) * (0.3 if _touches(st[j], h, w) else 1)
+            if far[lab == j].min() < reach:
+                add.add(j)
+        if not add:
+            break
+        out |= np.isin(lab, list(add))
+        left -= add
+    ys = np.nonzero(out)[0]
+    return out.astype(np.uint8) if np.ptp(ys) > 0.15 * h else None
+
+
+def _touches(st, h, w) -> int:
+    """How many edges of the picture a piece touches."""
+    x, y, ww, hh = st[:4]
+    return int(x <= 1) + int(y <= 1) + int(x + ww >= w - 1) + int(y + hh >= h - 1)

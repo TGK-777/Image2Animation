@@ -20,8 +20,41 @@ def has_transparency(path) -> bool:
     return bool((a < 250).mean() > 0.02)
 
 
+def network_alpha(rgb: np.ndarray) -> np.ndarray:
+    """How sure U-2-Net is that a pixel belongs to the main object, 0..255."""
+    global _session
+    from rembg import new_session, remove
+
+    if _session is None:
+        _session = new_session("u2net")
+    return np.asarray(remove(Image.fromarray(rgb), session=_session, only_mask=True))
+
+
+def on_paper(rgb: np.ndarray) -> bool:
+    """A photo or scan of something drawn by hand on paper (not a clean picture on a white background)."""
+    import paper
+    rim = np.concatenate([rgb[:6].reshape(-1, 3), rgb[-6:].reshape(-1, 3), rgb[:, :6].reshape(-1, 3), rgb[:, -6:].reshape(-1, 3)])
+    return paper.is_paper(rgb) and bool(np.median(rim, 0).min() < 249)
+
+
+def cut_out(rgb: np.ndarray, size: int = 1200) -> np.ndarray:
+    """RGBA picture of the character: photos of drawings on paper in our own way, everything else with U-2-Net."""
+    import cv2
+    import paper
+    s = min(1.0, size / max(rgb.shape[:2]))
+    if s < 1:
+        rgb = cv2.resize(rgb, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    alpha = network_alpha(rgb)
+    sure = (alpha > 180).mean()
+    if paper.is_paper(rgb) or sure < 0.03 or (alpha > 40).mean() > 3 * sure:  # the network found nothing solid
+        found = paper.cut_out(rgb, alpha)
+        if found is not None:
+            return found
+    return np.dstack([rgb, alpha])
+
+
 def remove_background(path, out_dir) -> pathlib.Path:
-    """Write <out_dir>/<name>.png with a transparent background and return its path."""
+    """Write <out_dir>/<name>.png with a transparent background and return its path (the first version of step 1)."""
     global _session
     from rembg import new_session, remove
 

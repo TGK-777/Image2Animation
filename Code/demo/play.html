@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play: __NAME__</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4efe2; font-family: "Trebuchet MS", "Segoe UI", sans-serif; color: #2b2a33; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 14px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; pointer-events: none; }
+  .bar button { pointer-events: auto; font: 600 15px/1 inherit; font-family: inherit; color: #2b2a33; background: #fffdf6; border: 2px solid #2b2a33; border-radius: 10px;
+    padding: 10px 14px; cursor: pointer; box-shadow: 0 3px 0 #2b2a33; user-select: none; }
+  .bar button:active, .bar button.on { transform: translateY(3px); box-shadow: none; background: #ffd95a; }
+  .bar button:focus-visible { outline: 3px solid #2f6fed; outline-offset: 2px; }
+  .bar kbd { font: inherit; opacity: .55; margin-inline-start: 6px; font-weight: 400; }
+  @media (max-width: 760px) { .bar button { padding: 7px 9px; font-size: 13px; } .bar kbd { display: none; } .card img { height: 60px; } }
+  .top { position: fixed; top: 14px; left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  .card { background: #fffdf6; border: 2px solid #2b2a33; border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .card img { display: block; height: 92px; margin: 0 auto 4px; }
+  .card.score { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top"><div class="card" id="who"></div><div class="card score" id="score">★ 0</div></div>
+<div class="bar" id="bar"></div>
+<script>
+const DATA = __DATA__;            // sheet description, written by the program
+const SHEET = "__SHEET__";        // sprite sheet, PNG
+const INPUT = "__INPUT__";        // the picture that was given
+const PAPER = __PAPER__;          // a drawing on paper gets a paper world
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const sheet = new Image(); sheet.src = SHEET;
+const M = DATA.motions, names = Object.keys(M);
+const walkName = DATA.walk, runName = M.run ? "run" : walkName, actions = names.filter(n => ![walkName, "run", "jump", "idle"].includes(n));
+document.getElementById("who").innerHTML = `<img alt="the picture that was given" src="${INPUT}"><div>${DATA.title}</div>`;
+
+let W, H, S, floor;
+function size() {
+  const r = Math.min(window.devicePixelRatio || 1, 2);
+  W = cv.width = innerWidth * r; H = cv.height = innerHeight * r;
+  floor = H * 0.80; S = H * 0.36 / DATA.height;      // the character is about a third of the screen
+  world = null;
+}
+let world = null;
+addEventListener("resize", size); size();
+
+// ---- a world drawn once, in pencil and crayon or in flat colours
+function rnd(seed) { let a = seed; return () => (a = (a * 16807) % 2147483647) / 2147483647; }
+const INK = PAPER ? "#4a4656" : "#24303f";
+function hill(ctx, r, w, base, amp, colour) {
+  const p = []; const k = 5 + Math.floor(r() * 3), ph = r() * 6.28;
+  for (let i = 0; i <= 160; i++) { const t = i / 160; p.push([t * w, base - amp * (0.5 + 0.5 * Math.sin(2 * Math.PI * k * t + ph)) * (0.7 + 0.3 * Math.sin(2 * Math.PI * 2 * t + ph))]); }
+  ctx.beginPath(); ctx.moveTo(0, H); p.forEach(q => ctx.lineTo(...q)); ctx.lineTo(w, H); ctx.closePath();
+  if (PAPER) {
+    ctx.save(); ctx.clip(); ctx.strokeStyle = colour; ctx.lineWidth = H * 0.006; ctx.globalAlpha = 0.55;
+    for (let x = -H; x < w + H; x += H * 0.0125) { const y0 = base - amp * 1.1; ctx.beginPath(); ctx.moveTo(x + r() * 6, y0); ctx.lineTo(x + H * 0.35 + r() * 6, H); ctx.stroke(); }
+    ctx.restore(); ctx.strokeStyle = INK; ctx.lineWidth = H * 0.0035; ctx.beginPath(); p.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q[0], q[1] + (r() - .5) * H * 0.003)); ctx.stroke();
+  } else { ctx.fillStyle = colour; ctx.fill(); }
+}
+function build() {
+  const w = Math.ceil(W * 1.5), r = rnd(77), layers = [];
+  const make = f => { const c = document.createElement("canvas"); c.width = w; c.height = H; f(c.getContext("2d")); return c; };
+  layers.push([0.12, make(x => { for (let i = 0; i < 6; i++) cloud(x, (i + .3 + r() * .4) * w / 6, H * (0.12 + r() * 0.22), H * (0.05 + r() * .03), r); })]);
+  layers.push([0.25, make(x => hill(x, r, w, H * 0.72, H * 0.24, PAPER ? "#9fc3e8" : "#a9cdea"))]);
+  layers.push([0.5, make(x => hill(x, r, w, H * 0.78, H * 0.14, PAPER ? "#8fcf8a" : "#86c58b"))]);
+  layers.push([1.0, make(x => ground(x, r, w))]);
+  world = { w, layers };
+}
+function cloud(x, cx, cy, s, r) {
+  x.fillStyle = PAPER ? "#fffdf8" : "#ffffff"; x.strokeStyle = INK; x.lineWidth = H * 0.003;
+  x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const px = cx + Math.cos(a) * s * 1.7, py = cy + Math.sin(a) * s * 0.75; x.moveTo(px + s * .62, py); x.arc(px, py, s * 0.62, 0, 6.3); }
+  x.rect(cx - s * 1.7, cy - s * 0.75, s * 3.4, s * 1.5);
+  if (PAPER) { x.save(); x.lineWidth = H * 0.006; x.stroke(); x.restore(); } x.fill();
+}
+function ground(x, r, w) {
+  x.fillStyle = PAPER ? "#efe3c4" : "#c9a46b"; x.fillRect(0, floor, w, H - floor);
+  x.fillStyle = PAPER ? "#a9d67f" : "#69b35a"; x.fillRect(0, floor, w, H * 0.028);
+  x.strokeStyle = INK; x.lineWidth = H * 0.004; x.beginPath(); for (let i = 0; i <= w; i += 14) x.lineTo(i, floor + (PAPER ? (r() - .5) * H * 0.003 : 0)); x.stroke();
+  for (let i = 0; i < w / (H * 0.05); i++) { const px = r() * w, py = floor + H * (0.05 + r() * 0.13); x.globalAlpha = .35; x.beginPath(); x.ellipse(px, py, H * 0.008, H * 0.004, 0, 0, 6.3); x.stroke(); x.globalAlpha = 1; }
+}
+
+// ---- things to collect and to jump over
+const stars = [], boxes = []; let far = 0, score = 0, hurt = 0; const rw = rnd(4242);
+function more(until) {
+  while (far < until) {
+    far += H * (0.55 + rw() * 0.5);
+    const top = jump ? Math.max(...jump.air) * S : 0, head = floor - DATA.height * S;   // everything can be reached by this very character
+    if (jump && rw() < 0.42) { boxes.push({ x: far, w: H * 0.07, h: Math.min(H * 0.1, top * (0.4 + 0.25 * rw())) }); stars.push({ x: far + H * 0.035, y: head - top * 0.5, on: true }); }
+    else { const y = jump && rw() < 0.5 ? head - top * 0.45 : floor - DATA.height * S * 0.45; for (let i = 0; i < 3; i++) stars.push({ x: far + i * H * 0.085, y, on: true }); }
+  }
+}
+function star(x, y, s) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? s * 0.45 : s; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fillStyle = "#ffd23f"; g.fill(); g.strokeStyle = INK; g.lineWidth = H * 0.003; g.stroke(); }
+
+// ---- the character
+const me = { x: 0, dir: 1, clip: "idle" in M ? "idle" : walkName, t: 0, once: false };
+const keys = new Set(); let show = null;
+const jump = M.jump; let j0 = 0, j1 = 1;
+if (jump) { const a = jump.air, up = a.findIndex(v => v > 0.5), last = a.length - 1 - [...a].reverse().findIndex(v => v > 0.5), q = 0.22 * jump.fps; j0 = Math.max(0, up - q); j1 = Math.min(a.length - 1, last + q); }
+function play(n, once) { if (me.clip !== n) { me.clip = n; me.t = 0; } me.once = once; if (n === "jump" && once) me.t = j0 / jump.fps; }
+function air() { if (me.clip !== "jump") return 0; const f = Math.min(jump.air.length - 1, Math.floor(me.t * jump.fps)); return jump.air[f] * S; }
+function step(dt) {
+  const left = keys.has("ArrowLeft") || keys.has("a"), right = keys.has("ArrowRight") || keys.has("d"), fast = keys.has("Shift") || keys.has("run");
+  let v = 0; const go = right - left;
+  if (go) { me.dir = go; show = null; }
+  const m = go ? M[fast ? runName : walkName] : null;
+  if (go) v = Math.max(m.speed_px_per_s, DATA.height * (fast ? 0.9 : 0.22)) * S;
+  if (me.once) {
+    const c = M[me.clip], end = me.clip === "jump" ? j1 / c.fps : c.frames / c.fps;
+    if (me.t >= end) { me.once = false; }
+    if (me.clip === "jump") v *= 1.15; else if (go) me.once = false; else v = 0;
+  }
+  if (!me.once) play(show || (go ? (fast ? runName : walkName) : ("idle" in M ? "idle" : walkName)), false);
+  if (!("idle" in M) && !go && !me.once && !show) me.t = 0;
+  let nx = me.x + me.dir * v * dt * (go ? 1 : 0);
+  const feet = air(), half = DATA.width * S * 0.28;
+  for (const b of boxes) if (Math.abs(nx - (b.x + b.w / 2)) < half + b.w / 2 && feet < b.h * 0.85) { if (Math.abs(nx - b.x - b.w / 2) < Math.abs(me.x - b.x - b.w / 2)) nx = me.x; }
+  me.x = nx; me.t += dt * (me.clip === "jump" && me.once ? 1.15 : 1);
+  const head = floor - feet - DATA.height * S;
+  for (const s of stars) if (s.on && Math.abs(s.x - me.x) < half + H * 0.02 && s.y > head - H * 0.03 && s.y < floor - feet) { s.on = false; score++; document.getElementById("score").textContent = "★ " + score; }
+}
+function draw() {
+  if (!world) build();
+  const cam = me.x - W * 0.38; more(cam + W * 2);
+  const sky = g.createLinearGradient(0, 0, 0, floor); sky.addColorStop(0, PAPER ? "#fbf6e9" : "#8fd0f5"); sky.addColorStop(1, PAPER ? "#f7efdc" : "#e8f6ff"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  if (PAPER) { g.strokeStyle = "rgba(120,160,210,.22)"; g.lineWidth = 1.5; for (let y = H * 0.06; y < floor; y += H * 0.05) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
+  for (const [k, c] of world.layers) { let x = -((cam * k) % world.w); if (x > 0) x -= world.w; for (; x < W; x += world.w) g.drawImage(c, Math.round(x), 0); }
+  for (const b of boxes) { const x = b.x - cam; if (x < -b.w || x > W) continue; g.fillStyle = "#e08b4f"; g.fillRect(x, floor - b.h, b.w, b.h); g.strokeStyle = INK; g.lineWidth = H * 0.004; g.strokeRect(x, floor - b.h, b.w, b.h); g.beginPath(); g.moveTo(x, floor - b.h); g.lineTo(x + b.w, floor); g.moveTo(x + b.w, floor - b.h); g.lineTo(x, floor); g.stroke(); }
+  for (const s of stars) if (s.on) { const x = s.x - cam; if (x > -50 && x < W + 50) star(x, s.y + Math.sin(performance.now() / 350 + s.x) * H * 0.006, H * 0.022); }
+  const m = M[me.clip]; let f = Math.floor(me.t * m.fps); f = m.loop && !me.once ? f % m.frames : Math.min(f, m.frames - 1);
+  const x = me.x - cam, a = air() / (H * 0.3);
+  g.fillStyle = `rgba(40,40,60,${0.22 * (1 - Math.min(a, .7))})`; g.beginPath(); g.ellipse(x, floor + H * 0.008, DATA.width * S * 0.55 * (1 - .4 * Math.min(a, 1)), H * 0.011, 0, 0, 6.3); g.fill();
+  g.save(); g.translate(x, floor); g.scale(me.dir, 1); g.imageSmoothingQuality = "high";
+  g.drawImage(sheet, (f % m.columns) * m.frame_width, m.y + Math.floor(f / m.columns) * m.frame_height, m.frame_width, m.frame_height, -m.origin_x * S, -m.ground * S, m.frame_width * S, m.frame_height * S);
+  g.restore();
+}
+function press(k) {
+  if ((k === " " || k === "ArrowUp" || k === "w") && jump && !(me.clip === "jump" && me.once)) { show = null; play("jump", true); }
+  const n = +k; if (n >= 1 && n <= actions.length) { me.once = false; show = show === actions[n - 1] ? null : actions[n - 1]; me.t = 0; }
+}
+addEventListener("keydown", e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(e.key)) e.preventDefault(); if (!e.repeat) press(k); keys.add(k); });
+addEventListener("keyup", e => { keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
+addEventListener("blur", () => keys.clear());
+const bar = document.getElementById("bar");
+function button(label, hint, down, up) { const b = document.createElement("button"); b.innerHTML = `${label}<kbd>${hint}</kbd>`; b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); down(b); }; b.onpointerup = b.onpointercancel = () => up && up(b); b.onkeydown = e => { if (e.key === "Enter") { down(b); setTimeout(() => up && up(b), 400); } }; bar.append(b); }
+button("Back", "←", () => keys.add("ArrowLeft"), () => keys.delete("ArrowLeft"));
+button("Walk", "→", () => keys.add("ArrowRight"), () => keys.delete("ArrowRight"));
+button("Run", "Shift + →", () => { keys.add("run"); keys.add("ArrowRight"); }, () => { keys.delete("run"); keys.delete("ArrowRight"); });
+if (jump) button("Jump", "space", () => press(" "));
+actions.forEach((n, i) => button(M[n].label || n, i + 1, () => press(String(i + 1))));
+let before = 0;
+function loop(now) { const dt = Math.min(0.05, (now - before) / 1000 || 0); before = now; step(dt); draw(); requestAnimationFrame(loop); }
+sheet.onload = () => requestAnimationFrame(loop);
+window.demo = { me, keys, press, step, draw, stars, boxes };
+</script>
+</body>
+</html>

@@ -1,6 +1,9 @@
 """Write frames to files: GIF, MP4, sprite sheet, and a small scene with a floor."""
 from __future__ import annotations
 
+import base64
+import html
+import io
 import json
 import pathlib
 import subprocess
@@ -83,6 +86,40 @@ def sheet(motions: dict, path, fps: float = 30.0, height: int = 256, per_motion:
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(big, "RGBA").save(path)
     path.with_suffix(".json").write_text(json.dumps(info, indent=1))
+
+
+def game(shows: list, path, title: str, picture: np.ndarray, walk: str, paper: bool, words: dict, height: int = 256, fps: float = 16.0):
+    """A page to steer the character with the keyboard. One file, works without a server or internet."""
+    rows, motions, y = [], {}, 0
+    for m in shows:
+        frames, s = m["frames"], height / m["body_height"]
+        n = min(len(frames), max(8, round(len(frames) / 30 * fps)))
+        at = [int(i * len(frames) / n) for i in range(n)]
+        w, h = max(1, round(frames[0].shape[1] * s)), max(1, round(frames[0].shape[0] * s))
+        cols = max(1, min(n, 8000 // w))
+        pick = [cv2.resize(frames[i], (w, h), interpolation=cv2.INTER_AREA) for i in at] + [np.zeros((h, w, 4), np.uint8)] * (-n % cols)
+        rows += [np.hstack(pick[i:i + cols]) for i in range(0, len(pick), cols)]
+        motions[m["motion"]] = {"y": y, "columns": cols, "frame_width": w, "frame_height": h, "frames": n, "fps": round(n / len(frames) * 30, 3),
+                                "ground": round(m["ground"] * s, 1), "origin_x": round(m["origin_x"] * s, 1), "loop": True,
+                                "speed_px_per_s": round(m["speed"] * s * 30, 1), "air": [round(float(m["air"][i]) * s, 1) for i in at],
+                                "label": words.get(m["motion"], m["motion"])}
+        y += h * (len(pick) // cols)
+    big = np.vstack([np.pad(r, ((0, 0), (0, max(x.shape[1] for x in rows) - r.shape[1]), (0, 0))) for r in rows])
+    data = {"title": html.escape(title), "height": height, "width": round(max(m["body_width"] * height / m["body_height"] for m in shows), 1),
+            "walk": walk, "motions": motions}
+
+    def link(im, kind):
+        f = io.BytesIO()
+        im.save(f, kind, **({"quality": 90} if kind == "WEBP" else {}))
+        return f"data:image/{kind.lower()};base64," + base64.b64encode(f.getvalue()).decode()
+
+    small = Image.fromarray(picture)
+    small.thumbnail((400, 300))
+    t = (pathlib.Path(__file__).resolve().parents[1] / "demo" / "play.html").read_text(encoding="utf-8")
+    for k, v in {"__NAME__": html.escape(title), "__DATA__": json.dumps(data), "__SHEET__": link(Image.fromarray(big, "RGBA"), "WEBP"),
+                 "__INPUT__": link(small, "PNG"), "__PAPER__": "true" if paper else "false"}.items():
+        t = t.replace(k, v)
+    pathlib.Path(path).write_text(t, encoding="utf-8")
 
 
 def scene(frames: list, info: dict, size=(720, 720), repeat: int = 3, sky=(236, 242, 250), floor=(206, 214, 226)):
