@@ -1,0 +1,342 @@
+"""Turn one picture into a layered puppet and move it: arms, legs and body are separate layers with their own meshes.
+
+The old rig bent one single sheet, so an arm that touched the body stayed glued to it and only tiny moves were
+possible. Here every limb is cut out along its body-part map, the hidden parts behind it are filled in, and a limb
+bends around its joints with interpolated angles, which keeps its thickness at any bend.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+from numba import njit
+from scipy import ndimage
+
+# Labels of the body-part map (the same as Code/synth3d/character.py, + 1; 0 is background).
+TORSO, HEAD, UARM_L, FARM_L, UARM_R, FARM_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R = range(1, 13)
+LIMB = {"arm_l": ((UARM_L, FARM_L), ("l_sho", "l_elb", "l_wri")), "arm_r": ((UARM_R, FARM_R), ("r_sho", "r_elb", "r_wri")),
+        "leg_l": ((THIGH_L, SHIN_L, FOOT_L), ("l_hip", "l_knee", "l_ank", "l_toe")),
+        "leg_r": ((THIGH_R, SHIN_R, FOOT_R), ("r_hip", "r_knee", "r_ank", "r_toe"))}
+# Back to front. In the side view the character faces right, so its right side is the near one.
+ORDER = {"side": ("arm_l", "leg_l", "leg_r", "body", "arm_r"), "mixed": ("arm_l", "leg_l", "leg_r", "body", "arm_r"),
+         "front": ("leg_r", "leg_l", "body", "arm_r", "arm_l")}
+
+
+@dataclass
+class Layer:
+    name: str
+    tex: np.ndarray       # (H, W, 4) float32, colour multiplied by alpha, 0..1
+    verts: np.ndarray     # (n, 2)
+    tris: np.ndarray      # (m, 3), drawn in this order
+    data: dict            # what the bending needs
+
+
+@dataclass
+class Puppet:
+    layers: dict
+    sk: dict              # joints at rest
+    view: str
+    ground: float
+    foot_height: float
+    parts: np.ndarray
+
+
+def _smooth(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def _spread(rgb: np.ndarray, known: np.ndarray, blur: float) -> np.ndarray:
+    """Colours of the nearest known pixels everywhere, a little blurred outside the known area."""
+    if not known.any():
+        return rgb
+    idx = ndimage.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    out = rgb[idx[0], idx[1]]
+    soft = cv2.GaussianBlur(out, (0, 0), max(blur, 0.5))
+    return np.where(known[..., None], out, soft)
+
+
+def _inside(mask: np.ndarray, depth: float) -> np.ndarray:
+    """The mask without its rim (outlines and mixed edge colours); shallower where it is thin."""
+    dt = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    local = ndimage.maximum_filter(dt, size=int(4 * depth) | 1)
+    return dt > np.minimum(depth, 0.6 * local)
+
+
+def _disc(shape, centre, r):
+    y, x = np.ogrid[: shape[0], : shape[1]]
+    return (x - centre[0]) ** 2 + (y - centre[1]) ** 2 <= r * r
+
+
+def half_width(mask: np.ndarray, a, b, default: float) -> float:
+    """Half the thickness of a limb: how far its middle line is from the edge."""
+    if mask.sum() < 20:
+        return default
+    dt = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    v = []
+    for t in np.linspace(0.25, 0.85, 9):
+        x, y = np.asarray(a) + t * (np.asarray(b) - np.asarray(a))
+        r = int(max(2, default))
+        y0, x0 = max(int(y) - r, 0), max(int(x) - r, 0)
+        w = dt[y0:int(y) + r + 1, x0:int(x) + r + 1]
+        v.append(w.max() if w.size else 0)
+    v = [x for x in v if x > 0]
+    return float(np.median(v)) if v else default
+
+
+def _mesh(mask: np.ndarray, step: float):
+    """Triangles of a regular grid that cover the mask."""
+    grown = cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8))
+    ys, xs = np.nonzero(grown)
+    if len(ys) == 0:
+        return np.zeros((0, 2)), np.zeros((0, 3), int)
+    x0, y0 = xs.min() - 1, ys.min() - 1
+    nx, ny = int((xs.max() + 2 - x0) / step) + 2, int((ys.max() + 2 - y0) / step) + 2
+    gx, gy = np.meshgrid(x0 + np.arange(nx) * step, y0 + np.arange(ny) * step)
+    verts = np.stack([gx.ravel(), gy.ravel()], 1).astype(float)
+    cells = ndimage.maximum_filter(grown, size=int(step) + 3)
+    cy = np.clip((y0 + (np.arange(ny - 1) + 0.5) * step).astype(int), 0, mask.shape[0] - 1)
+    cx = np.clip((x0 + (np.arange(nx - 1) + 0.5) * step).astype(int), 0, mask.shape[1] - 1)
+    keep = cells[np.ix_(cy, cx)] > 0
+    r, c = np.nonzero(keep)
+    a = r * nx + c
+    tris = np.concatenate([np.stack([a, a + 1, a + nx], 1), np.stack([a + 1, a + nx + 1, a + nx], 1)])
+    used = np.unique(tris)
+    remap = np.full(len(verts), -1)
+    remap[used] = np.arange(len(used))
+    return verts[used], remap[tris]
+
+
+def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: float = 0.86) -> Puppet:
+    """rgba: uint8 (R, G, B, A) picture of the character; parts: label map; sk: joints in the same pixels."""
+    H, W = parts.shape
+    alpha = rgba[..., 3].astype(np.float32) / 255
+    rgb = rgba[..., :3].astype(np.float32) / 255
+    solid = alpha > 0.5
+    parts = np.where(alpha > 0.05, parts, 0)
+    sk = {k: np.asarray(v, float) for k, v in sk.items()}
+    height = np.ptp(np.nonzero(solid)[0])
+    step = max(4.0, height / 90)
+    ys = np.nonzero(solid & np.isin(parts, (FOOT_L, FOOT_R, SHIN_L, SHIN_R)))[0]
+    ground = float(ys.max() if len(ys) else np.nonzero(solid)[0].max())
+    foot_height = float(np.clip(ground - max(sk["l_ank"][1], sk["r_ank"][1]), 0.01 * height, 0.12 * height))
+    layers = {}
+    limbs = np.isin(parts, (UARM_L, FARM_L, UARM_R, FARM_R))
+    arm_r = 0.03 * height
+    rim = max(2.0, 0.012 * height)
+
+    for name, (labels, chain) in LIMB.items():
+        own = np.isin(parts, labels) & (alpha > 0.05)
+        joints = np.stack([sk[c] for c in chain])
+        r0 = half_width(np.isin(parts, labels[:1]) & solid, joints[0], joints[1], 0.035 * height)
+        r1 = half_width(np.isin(parts, labels[1:2]) & solid, joints[1], joints[2], 0.7 * r0)
+        limit = 0.62 * np.linalg.norm(joints[1] - joints[0]) + 2
+        r0, r1 = min(r0, limit), min(r1, limit)
+        behind = name.startswith("leg") or (name == "arm_l" and view in ("side", "mixed"))
+        if name.startswith("arm"):
+            arm_r = max(arm_r, r0)
+        if not behind:
+            # The round joint at the shoulder is copied from the picture, so nothing changes at rest.
+            mask = own | (_disc((H, W), joints[0], 0.95 * r0) & solid & (parts == TORSO))
+            colour = rgb
+            a = np.where(own, alpha, np.where(mask, 1.0, 0.0))
+        else:
+            # This limb goes on under the body: a round top at the hip or shoulder, coloured like the limb.
+            line = np.zeros((H, W), np.uint8)
+            cv2.line(line, tuple(int(v) for v in joints[0]), tuple(int(v) for v in joints[1]), 1, max(1, int(1.8 * r0)))
+            top = _disc((H, W), joints[0], r0)
+            hidden = (top | ((line > 0) & (parts != HEAD))) & ~own
+            hidden &= (parts > 0) | top  # behind the picture's own pixels only; the round top may reach past them
+            hidden &= ~((parts == 0) & ~_disc((H, W), joints[0], 0.8 * r0))
+            mask = own | hidden
+            colour = np.where(own[..., None], rgb, _spread(rgb, _inside(own & solid, rim), 0.25 * r0))
+            a = np.where(own, alpha, np.where(hidden, 1.0, 0.0))
+        if mask.sum() < 30:
+            continue
+        a = a.astype(np.float32)
+        tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
+        verts, tris = _mesh(mask, step)
+        # Place of each vertex along the limb, for the smooth bend at each joint.
+        weights = []
+        for k in range(1, len(chain) - 1):
+            up, dn = joints[k - 1] - joints[k], joints[k + 1] - joints[k]
+            nu, nd = max(np.linalg.norm(up), 1e-6), max(np.linalg.norm(dn), 1e-6)
+            cut = dn / nd - up / nu  # the bend line splits the angle between the two bones
+            n = np.linalg.norm(cut)
+            cut = cut / n if n > 0.2 else dn / nd
+            band = (0.75 * (r0 if k == 1 else r1)) + 1
+            band = min(band, 0.45 * nu, 0.45 * nd) if k == 1 else min(band, 0.35 * nu)
+            weights.append(_smooth(((verts - joints[k]) @ cut) / (2 * band) + 0.5))
+        layers[name] = Layer(name, tex, verts, tris, {"joints": joints, "chain": chain, "weights": weights})
+        if len(tris):  # nearer bones over farther ones: the forearm is drawn over the upper arm
+            w = sum(weights)[tris].mean(1)
+            layers[name].tris = tris[np.argsort(w, kind="stable")]
+
+    # Body: torso and head, completed under the arms. Slivers left over from an arm's outline are dropped.
+    body = np.isin(parts, (TORSO, HEAD)) & (alpha > 0.05)
+    core = cv2.morphologyEx((body & solid).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8), iterations=max(1, int(rim / 4)))
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(core, connectivity=8)
+    big = np.isin(lab, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 0.002 * solid.sum()])
+    body &= cv2.dilate(big.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(2, int(rim / 2))) > 0
+    closed = (body & solid).astype(np.uint8)
+    if view == "side":  # the near arm covers a piece of the body: complete the torso to a rounded, unbroken shape
+        torso = (body & solid & (parts == TORSO)).astype(np.uint8)
+        pts = cv2.findNonZero(torso)
+        if pts is not None:
+            hull = np.zeros((H, W), np.uint8)
+            cv2.fillConvexPoly(hull, cv2.convexHull(pts), 1)
+            closed |= hull & np.isin(parts, LIMB["arm_r"][0]).astype(np.uint8)
+    closed = ndimage.binary_fill_holes(closed > 0)
+    near = cv2.dilate((body & solid).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
+                      iterations=max(1, int(0.12 * arm_r))) > 0
+    fill = (closed | near) & ~body & solid
+    colour = np.where(body[..., None], rgb, _spread(rgb, _inside(body & solid, rim), 0.35 * arm_r))
+    a = np.where(body, alpha, np.where(fill, 1.0, 0.0)).astype(np.float32)
+    # Soften the border between filled and empty, which the picture never showed.
+    soft = cv2.GaussianBlur(a, (0, 0), 1.0)
+    a = np.where(fill, np.minimum(a, np.clip(soft * 1.6 - 0.3, 0, 1)), a)
+    verts, tris = _mesh(a > 0.05, step)
+    head_w = cv2.GaussianBlur((parts == HEAD).astype(np.float32), (0, 0), max(1.5, 0.012 * height))
+    near_v = np.clip(verts.round().astype(int), 0, [W - 1, H - 1])
+    # Outside the drawn pixels the blurred label fades, so compare it with the torso's.
+    torso_w = cv2.GaussianBlur((parts == TORSO).astype(np.float32), (0, 0), max(1.5, 0.012 * height))
+    hw, tw = head_w[near_v[:, 1], near_v[:, 0]], torso_w[near_v[:, 1], near_v[:, 0]]
+    w = np.where(hw + tw > 1e-3, hw / np.maximum(hw + tw, 1e-3), verts[:, 1] < sk["neck"][1])
+    tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
+    layers["body"] = Layer("body", tex, verts, tris, {"head": _smooth(w)})
+    if view == "side":
+        for name in ("arm_l", "leg_l"):  # the far side is a little darker, as in game sprites
+            if name in layers:
+                layers[name].tex[..., :3] *= shade_far
+    return Puppet(layers, sk, view, ground, foot_height, parts)
+
+
+def _rot(a):
+    c, s = np.cos(a), np.sin(a)
+    return np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
+
+
+def _wrap(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+
+
+def bend(layer: Layer, sk: dict, pose: dict) -> np.ndarray:
+    """New place of every vertex. pose: joint -> (x, y)."""
+    v = layer.verts
+    ang = lambda d: np.arctan2(d[1], d[0])
+    if layer.name == "body":
+        rest, now = sk["neck"] - sk["pelvis"], pose["neck"] - pose["pelvis"]
+        turn = _wrap(ang(now) - ang(rest))
+        stretch = np.linalg.norm(now) / max(np.linalg.norm(rest), 1e-6)
+        # What hangs below the hips (skirt, robe) does not tilt with the back but follows the legs a little.
+        leg = max(np.linalg.norm(sk["l_ank"] - sk["l_hip"]), np.linalg.norm(sk["r_ank"] - sk["r_hip"]), 1.0)
+        below = _smooth((v[:, 1] - sk["pelvis"][1]) / (0.5 * leg))
+        rel = v - sk["pelvis"]
+        out = pose["pelvis"] + np.einsum("nij,nj->ni", _rot(turn * (1 - below)), rel * np.array([1.0, 1.0])
+                                         * np.stack([np.ones(len(v)), np.where(v[:, 1] < sk["pelvis"][1], stretch, 1.0)], 1))
+        knees = sum((pose[f"{s}_knee"] - pose["pelvis"]) - (sk[f"{s}_knee"] - sk["pelvis"]) for s in "lr") / 2
+        deep = np.clip((v[:, 1] - sk["pelvis"][1]) / leg, 0, 1)
+        out[:, 0] += knees[0] * 0.9 * deep
+        r0, r1 = sk["head_top"] - sk["neck"], pose["head_top"] - pose["neck"]
+        head = pose["neck"] + (v - sk["neck"]) @ _rot(np.array(_wrap(ang(r1) - ang(r0)))).T
+        w = layer.data["head"][:, None]
+        return (1 - w) * out + w * head
+    J0, chain = layer.data["joints"], layer.data["chain"]
+    J1 = np.stack([pose[c] for c in chain])
+    n = len(chain) - 1
+    a0 = np.array([ang(J0[i + 1] - J0[i]) for i in range(n)])
+    a1 = np.array([ang(J1[i + 1] - J1[i]) for i in range(n)])
+    s = np.array([np.linalg.norm(J1[i + 1] - J1[i]) / max(np.linalg.norm(J0[i + 1] - J0[i]), 1e-6) for i in range(n)])
+    out = None
+    for k in range(1, n):  # around joint k: from bone k-1 to bone k
+        w = layer.data["weights"][k - 1]
+        rest = a0[k - 1] + w * _wrap(a0[k] - a0[k - 1])
+        d0, d1 = _wrap(a1[k - 1] - a0[k - 1]), _wrap(a1[k] - a0[k])
+        # Bend the way the joint bends, not the long way round.
+        delta = _wrap(d1 - d0)
+        now = rest + d0 + w * delta
+        q = np.einsum("nij,nj->ni", _rot(-rest), v - J0[k])
+        q[:, 0] *= (1 - w) * s[k - 1] + w * s[k]
+        p = J1[k] + np.einsum("nij,nj->ni", _rot(now), q)
+        if out is None:
+            out = p
+        else:
+            use = layer.data["weights"][k - 2] > 0.999
+            out = np.where((use & (w > 0))[:, None], p, out)
+    return out
+
+
+@njit(cache=True, nogil=True)
+def _paint(canvas, tex, src, dst, tris):
+    H, W = canvas.shape[:2]
+    h, w = tex.shape[:2]
+    for t in range(len(tris)):
+        i, j, k = tris[t]
+        ax, ay, bx, by, cx, cy = dst[i, 0], dst[i, 1], dst[j, 0], dst[j, 1], dst[k, 0], dst[k, 1]
+        det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        if abs(det) < 1e-9:
+            continue
+        x0, x1 = max(0, int(np.floor(min(ax, bx, cx) - 0.5))), min(W - 1, int(np.ceil(max(ax, bx, cx) - 0.5)))
+        y0, y1 = max(0, int(np.floor(min(ay, by, cy) - 0.5))), min(H - 1, int(np.ceil(max(ay, by, cy) - 0.5)))
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                px, py = x + 0.5 - ax, y + 0.5 - ay
+                u = (px * (cy - ay) - py * (cx - ax)) / det
+                v = (py * (bx - ax) - px * (by - ay)) / det
+                if u < 0 or v < 0 or u + v >= 1:
+                    continue
+                sx = src[i, 0] + u * (src[j, 0] - src[i, 0]) + v * (src[k, 0] - src[i, 0]) - 0.0
+                sy = src[i, 1] + u * (src[j, 1] - src[i, 1]) + v * (src[k, 1] - src[i, 1]) - 0.0
+                fx, fy = np.floor(sx), np.floor(sy)
+                tx, ty = sx - fx, sy - fy
+                ix, iy = int(fx), int(fy)
+                if ix < 0 or iy < 0 or ix >= w - 1 or iy >= h - 1:
+                    continue
+                a = (tex[iy, ix, 3] * (1 - tx) + tex[iy, ix + 1, 3] * tx) * (1 - ty) + \
+                    (tex[iy + 1, ix, 3] * (1 - tx) + tex[iy + 1, ix + 1, 3] * tx) * ty
+                if a <= 0.002:
+                    continue
+                for c in range(3):
+                    s = (tex[iy, ix, c] * (1 - tx) + tex[iy, ix + 1, c] * tx) * (1 - ty) + \
+                        (tex[iy + 1, ix, c] * (1 - tx) + tex[iy + 1, ix + 1, c] * tx) * ty
+                    canvas[y, x, c] = s + canvas[y, x, c] * (1 - a)
+                canvas[y, x, 3] = a + canvas[y, x, 3] * (1 - a)
+
+
+def draw(p: Puppet, pose: dict, size, offset=(0.0, 0.0), scale: float = 1.0, supersample: int = 2) -> np.ndarray:
+    """One frame, uint8 RGBA (straight alpha). offset is added to picture pixels before scaling."""
+    W, H = size
+    k = scale * supersample
+    canvas = np.zeros((H * supersample, W * supersample, 4), np.float32)
+    for name in ORDER[p.view]:
+        layer = p.layers.get(name)
+        if layer is None or len(layer.tris) == 0:
+            continue
+        now = (bend(layer, p.sk, pose) + np.asarray(offset)) * k
+        _paint(canvas, layer.tex, layer.verts.astype(np.float64), now.astype(np.float64), layer.tris.astype(np.int64))
+    if supersample > 1:
+        canvas = cv2.resize(canvas, (W, H), interpolation=cv2.INTER_AREA)
+    a = canvas[..., 3:4]
+    return (np.dstack([canvas[..., :3] / np.maximum(a, 1e-4), a]) * 255).clip(0, 255).astype(np.uint8)
+
+
+def animate(p: Puppet, moves: dict, height: int = 512, margin: float = 0.05, supersample: int = 2):
+    """All frames of one motion in one common box. Returns (frames RGBA uint8, info with scale and joints)."""
+    T = len(moves["pelvis"])
+    joints = [k for k in moves if isinstance(moves[k], np.ndarray) and moves[k].ndim == 2]
+    poses = [{k: moves[k][t] for k in joints} for t in range(T)]
+    lo, hi = np.full(2, 1e9), np.full(2, -1e9)
+    for q in poses:
+        for name in p.layers:
+            v = bend(p.layers[name], p.sk, q)
+            lo, hi = np.minimum(lo, v.min(0)), np.maximum(hi, v.max(0))
+    solid = np.nonzero(p.parts > 0)[0]
+    scale = height * (1 - 2 * margin) / max(np.ptp(solid), 1)
+    pad = margin * height / scale
+    size = np.ceil((hi - lo + 2 * pad) * scale).astype(int)
+    size += size % 2
+    offset = pad - lo
+    frames = [draw(p, q, tuple(int(x) for x in size), offset, scale, supersample) for q in poses]
+    kp = {k: (np.stack([q[k] for q in poses]) + offset) * scale for k in joints}
+    return frames, {"scale": scale, "joints": kp, "ground": (p.ground + offset[1]) * scale, "speed": moves["speed"] * scale}
