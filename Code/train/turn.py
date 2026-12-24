@@ -45,13 +45,17 @@ def labels(split):
     return sorted((json.loads(x) for x in open(f, encoding="utf-8")), key=lambda r: r["id"])
 
 
-def cache(split: str, batch: int = 12):
+def cache(split: str, batch: int = 4):
     d = PAIRS / split
     rows = labels(split)
     f, done_f = d / "latents.f16", d / "latents.json"
     per = 128 * (2 * h * w + (h // 2) * (w // 2))
     have = json.loads(done_f.read_text()) if done_f.exists() else {"ids": [], "view": []}
     known = set(have["ids"])
+    for g, size in ((f, per * 2), (d / "latents_on.u8", h * w)):  # a run that was cut off may have left a piece at the end
+        if g.exists() and g.stat().st_size != len(known) * size:
+            with open(g, "r+b") as x:
+                x.truncate(len(known) * size)
     rows = [r for r in rows if r["id"] not in known]
     print(f"{split}: {len(known)} already done, {len(rows)} to do", flush=True)
     vae, t0 = K.Vae(), time.time()
@@ -72,7 +76,10 @@ def cache(split: str, batch: int = 12):
             block.tofile(out), on.astype(np.uint8).tofile(out_on)
             have["ids"] += [r["id"] for r in chunk]
             have["view"] += [r["view"] for r in chunk]
-            if i // batch % 25 == 0:
+            if i // batch % 100 == 99:
+                out.flush(), out_on.flush()
+                done_f.write_text(json.dumps(have))
+            if i // batch % 100 == 0:
                 print(f"{i + len(chunk)}/{len(rows)} {(i + len(chunk)) / (time.time() - t0):.1f} per second", flush=True)
     done_f.write_text(json.dumps(have))
 
@@ -106,7 +113,7 @@ def train(a):
     run.mkdir(parents=True, exist_ok=True)
     text = {k: K.text_embedding(p).to("cuda") for k, p in K.PROMPTS.items()}
     data = Data(a.split)
-    net = K.load_net(K.BASE, small=a.small)
+    net = K.load_net(K.BASE, small=a.small, stream=a.stream)
     params = K.add_lora(net, a.rank)
     named = {n: p for n, p in net.named_parameters() if n.endswith((".down", ".up"))}
     net.enable_gradient_checkpointing()
@@ -225,6 +232,7 @@ if __name__ == "__main__":
     ap.add_argument("--accumulate", type=int, default=2)
     ap.add_argument("--save", type=int, default=250)
     ap.add_argument("--small", action="store_true", help="keep the frozen weights in 8 bits (4 GB less)")
+    ap.add_argument("--stream", action="store_true", help="keep the frozen weights in main memory (under 5 GB of the card, slower)")
     ap.add_argument("--base", action="store_true")
     ap.add_argument("--n", type=int, default=12)
     ap.add_argument("--seed", type=int, default=5)

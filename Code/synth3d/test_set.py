@@ -62,31 +62,38 @@ def make(job):
         reach = max(max(v[4] - across[n], across[n] - v[3]) for n, v in views.items() if "/" in n)
         scale = min(520.0, (PR.SIZE[0] - 20) / max(v[4] - v[3] for v in still), (WIDE[0] / 2 - 10) / reach, (PR.GROUND - 100) / max(v[5] for v in views.values()))
         leg = np.linalg.norm(ch.rest[ch.bone["leftUpperLeg"]] - ch.rest[ch.bone["leftFoot"]]) * scale
-        drawn = {}
-        for n, v in views.items():
+
+        def drawn(n):
+            v = views[n]
             if "/" in n:
                 m, i = n.split("/")
                 up = _air(motions[m])[int(int(i) * len(motions[m]) / FRAMES)] * leg
-                drawn[n] = C.draw(ch, v[0], v[1], v[2], bodies[n][1], WIDE, scale, PR.GROUND - up, WIDE[0] / 2 - across[n] * scale)
-            else:
-                drawn[n] = C.draw(ch, v[0], v[1], v[2], bodies[n][1], PR.SIZE, scale, PR.GROUND, PR.SIZE[0] / 2 - (v[3] + v[4]) / 2 * scale)
+                return C.draw(ch, v[0], v[1], v[2], bodies[n][1], WIDE, scale, PR.GROUND - up, WIDE[0] / 2 - across[n] * scale)
+            return C.draw(ch, v[0], v[1], v[2], bodies[n][1], PR.SIZE, scale, PR.GROUND, PR.SIZE[0] / 2 - (v[3] + v[4]) / 2 * scale)
+
+        st = looks.sample(rng) | {"kind": STYLES[k % len(STYLES)], "hue": 0.0, "sat": 1.0, "gain": 1.0, "blur": 0.0, "wobble": 1.0}
+        colours = looks.palette([drawn("front"), drawn("side")], 10, 3)
+        name = f"{path.parent.name}_{path.stem}"
+        d = OUT / name
+        d.mkdir(parents=True, exist_ok=True)
+        joints = {}
+
+        def finished(n):  # one picture at a time: all of them together would need 5 GB
+            x = drawn(n)
+            joints[n] = {j: [round(float(c), 2) for c in q] for j, q in x["kp"].items()}
+            return looks.paint(x, st, colours, rng)
+
+        for n in ("front", "side", "front_open"):
+            pic = finished(n)
+            write(d / f"{n}.png", rgba(pic))
+            cv2.imwrite(str(d / f"{n}_parts.png"), pic["parts"])
+        for m in MOTIONS:
+            write(d / f"{m}_{MOTIONS[m]}.png", np.hstack([rgba(finished(f"{m}/{i}")) for i in range(FRAMES)]))
     except (ValueError, KeyError, IndexError, np.linalg.LinAlgError) as e:
         print("left out", path.name, type(e).__name__, e, flush=True)
         return None
-    st = looks.sample(rng) | {"kind": STYLES[k % len(STYLES)], "hue": 0.0, "sat": 1.0, "gain": 1.0, "blur": 0.0, "wobble": 1.0}
-    colours = looks.palette([drawn["front"], drawn["side"]], 10, 3)
-    pics = {n: looks.paint(d, st, colours, rng) for n, d in drawn.items()}
-    name = f"{path.parent.name}_{path.stem}"
-    d = OUT / name
-    d.mkdir(parents=True, exist_ok=True)
-    for n in ("front", "side", "front_open"):
-        write(d / f"{n}.png", rgba(pics[n]))
-        cv2.imwrite(str(d / f"{n}_parts.png"), pics[n]["parts"])
-    for m in MOTIONS:
-        write(d / f"{m}_{MOTIONS[m]}.png", np.hstack([rgba(pics[f"{m}/{i}"]) for i in range(FRAMES)]))
     (d / "truth.json").write_text(json.dumps({"character": name, "licence": ch.licence, "style": st["kind"], "scale": scale, "motions": MOTIONS,
-                                              "frames": FRAMES, "joints": {n: {k: [round(float(c), 2) for c in p] for k, p in v["kp"].items()}
-                                                                           for n, v in drawn.items()}}))
+                                              "frames": FRAMES, "joints": joints}))
     return name
 
 

@@ -1,0 +1,191 @@
+"""Checks of the new chain on drawn figures. No model, no download, no graphics card.
+
+  python -m pytest -q Code/pipeline/test_chain.py
+"""
+import pathlib
+import sys
+
+import cv2
+import numpy as np
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "motion"), str(HERE.parent / "synth3d")]
+
+import film  # noqa: E402
+import library  # noqa: E402
+import paper  # noqa: E402
+import parts as PA  # noqa: E402
+import puppet as P  # noqa: E402
+import retarget as RT  # noqa: E402
+import side_skeleton as SS  # noqa: E402
+from motion import front_walk  # noqa: E402
+
+MOTIONS, INFO = library.load()
+
+
+def person(leg=200, arm=130, torso=150, head=45, x=200, ground=560):
+    """A front skeleton with chosen proportions, and its picture with the right body-part map."""
+    hip, neck = ground - leg - 15, ground - leg - 15 - torso
+    sk = {"pelvis": (x, hip), "neck": (x, neck), "head_c": (x, neck - 10 - head), "head_top": (x, neck - 10 - 2 * head), "nose": (x, neck - 10 - head)}
+    for s, d in (("l", 1), ("r", -1)):
+        sk |= {f"{s}_sho": (x + 40 * d, neck + 8), f"{s}_elb": (x + (45 + 0.35 * arm) * d, neck + 8 + 0.38 * arm),
+               f"{s}_wri": (x + (45 + 0.7 * arm) * d, neck + 8 + 0.76 * arm), f"{s}_hip": (x + 24 * d, hip), f"{s}_knee": (x + 27 * d, hip + leg / 2),
+               f"{s}_ank": (x + 29 * d, hip + leg), f"{s}_toe": (x + 45 * d, hip + leg + 10)}
+    sk = {k: np.array(v, float) for k, v in sk.items()}
+    im, lab = np.zeros((ground + 30, 2 * x, 4), np.uint8), np.zeros((ground + 30, 2 * x), np.uint8)
+    pt = lambda k: tuple(int(round(v)) for v in sk[k])
+    for n, (a, b) in PA.BONES.items():
+        cv2.line(im, pt(a), pt(b), (40 + 15 * n, 220 - 12 * n, 90, 255), 24)
+        cv2.line(lab, pt(a), pt(b), int(n), 24)
+    cv2.rectangle(im, (x - 42, neck), (x + 42, hip + 12), (200, 80, 60, 255), -1)
+    cv2.rectangle(lab, (x - 42, neck), (x + 42, hip + 12), P.TORSO, -1)
+    cv2.circle(im, pt("head_c"), head, (240, 200, 160, 255), -1)
+    cv2.circle(lab, pt("head_c"), head, P.HEAD, -1)
+    return sk, im, lab
+
+
+def side(**k):
+    return SS.predict(person(**k)[0], k.get("ground", 560))
+
+
+def limb_angles(m):
+    v = [m[f"{s}_{b}"] - m[f"{s}_{a}"] for s in "lr" for a, b in (("sho", "elb"), ("elb", "wri"), ("hip", "knee"), ("knee", "ank"))]
+    return np.degrees([np.arctan2(x[:, 1], x[:, 0]) for x in v])
+
+
+def gap(a, b):
+    return np.abs((a - b + 180) % 360 - 180).mean()
+
+
+def test_recorded_motions_are_loops_in_leg_lengths():
+    assert len(MOTIONS) >= 50
+    for name, m in MOTIONS.items():
+        leg = np.linalg.norm(m[:, RT.J["l_knee"]] - m[:, RT.J["l_hip"]], axis=1) + np.linalg.norm(m[:, RT.J["l_ank"]] - m[:, RT.J["l_knee"]], axis=1)
+        assert abs(np.median(leg) - 1) < 0.12, name
+        # The step from the last frame to the first is not a jump. The pelvis stands still in these recordings.
+        q = m - m[:, [RT.J["pelvis"]]]
+        steps = np.linalg.norm(np.diff(q, axis=0), axis=2).mean(1)
+        assert np.linalg.norm(q[0] - q[-1], axis=1).mean() < max(3 * np.percentile(steps, 90), 0.06), name
+
+
+def test_same_character_two_motions_two_results():
+    """The document's test against cheating, part 1: one character, two motions, two different results."""
+    sk, foot = side()
+    a, b = (RT.retarget(MOTIONS[m], sk, "side", 560, foot) for m in ("walk", "jump"))
+    n = min(len(a["pelvis"]), len(b["pelvis"]))
+    assert gap(limb_angles(a)[:, :n], limb_angles(b)[:, :n]) > 12
+    assert a["air"].max() < 1 < b["air"].max(), "only the jump leaves the floor"
+
+
+def test_two_characters_two_skeletons():
+    """Part 2: other proportions, another skeleton, and the motion keeps each one's own lengths."""
+    tall, small = side(leg=260, torso=130, head=35), side(leg=110, torso=150, head=95)
+    share = [np.linalg.norm(s["l_knee"] - s["l_hip"]) / np.linalg.norm(s["neck"] - s["pelvis"]) for s, _ in (tall, small)]
+    assert share[0] > 1.5 * share[1]
+    for sk, foot in (tall, small):
+        own = RT.lengths(sk)
+        m = RT.retarget(MOTIONS["run"], sk, "side", 560, foot)
+        for s in "lr":
+            for a, b in (("sho", "elb"), ("elb", "wri"), ("hip", "knee"), ("knee", "ank")):
+                got = np.linalg.norm(m[f"{s}_{b}"] - m[f"{s}_{a}"], axis=1)
+                assert got.max() < own[f"{s}_{b}"] * 1.001 and got.min() > 0.54 * own[f"{s}_{b}"]
+
+
+def test_feet_stay_on_the_floor():
+    sk, foot = side()
+    m = RT.retarget(MOTIONS["walk"], sk, "side", 560, foot)
+    low = np.max([np.maximum(m[f"{s}_ank"][:, 1] + foot, m[f"{s}_toe"][:, 1] + 0.25 * foot) for s in "lr"], 0)
+    assert np.allclose(low, 560, atol=0.5) and m["speed"] > 1
+
+
+def test_the_old_walk_was_one_fixed_motion():
+    """What the first version did: the same formula for everybody. Two different bodies, the same movement."""
+    def kp(sk):
+        names = ["nose"] * 5 + ["l_sho", "r_sho", "l_elb", "r_elb", "l_wri", "r_wri", "l_hip", "r_hip", "l_knee", "r_knee", "l_ank", "r_ank", "l_toe", "r_toe"]
+        return np.array([sk[n] for n in names])
+    a, b = kp(person(leg=260, head=35)[0]), kp(person(leg=110, head=95)[0])
+    move = [front_walk(k, 1000, 24)[0] - k for k in (a, b)]
+    assert np.allclose(move[0], move[1])
+
+
+def test_side_skeleton_faces_right_and_stands():
+    sk, foot = side()
+    assert sk["nose"][0] > sk["head_c"][0] and sk["l_toe"][0] > sk["l_ank"][0]
+    pose = SS.in_pose(sk, library.open_pose("side"), "side", 560, foot)
+    assert max(pose["l_ank"][1], pose["r_ank"][1]) + foot <= 561
+
+
+def test_puppet_at_rest_is_the_picture():
+    sk, im, lab = person()
+    p = P.build(im, lab, sk, "front")
+    out = P.draw(p, sk, im.shape[1::-1])
+    a, b = im[..., 3] > 127, out[..., 3] > 127
+    assert (a & b).sum() / (a | b).sum() > 0.97
+    both = cv2.erode((a & b).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    assert np.abs(im[both][:, :3].astype(int) - out[both][:, :3]).mean() < 6
+
+
+def test_a_moved_arm_comes_off_the_body():
+    sk, im, lab = person()
+    p = P.build(im, lab, sk, "front")
+    pose = {k: v.copy() for k, v in sk.items()}
+    pose["l_elb"], pose["l_wri"] = sk["l_sho"] + [45, -20], sk["l_sho"] + [60, -90]
+    out = P.draw(p, pose, (im.shape[1] + 100, im.shape[0]))
+    x, y = (int(v) for v in pose["l_wri"])
+    assert out[y, x, 3] > 200, "the hand is where the pose says"
+    x, y = (int(v) for v in sk["l_wri"])
+    assert out[y, x, 3] < 50, "and not where it was"
+
+
+def page(sk, extra=None):
+    """A pen drawing on badly lit, ruled paper."""
+    H, W = 640, 460
+    g = np.full((H, W, 3), 236, np.float32)
+    for y in range(20, H, 34):
+        cv2.line(g, (0, y), (W, y), (205, 212, 232), 1)
+    pt = lambda s, k: tuple(int(round(v)) for v in s[k])
+    solid = np.zeros((H, W), np.uint8)
+    for s in [sk] + ([extra] if extra else []):
+        for a, b in [*PA.BONES.values(), ("pelvis", "neck"), ("neck", "head_c"), ("l_sho", "r_sho"), ("l_hip", "r_hip")]:
+            cv2.line(g, pt(s, a), pt(s, b), (30, 40, 90), 6, cv2.LINE_AA)
+            if s is sk:
+                cv2.line(solid, pt(s, a), pt(s, b), 1, 6)
+        r = int(s["head_c"][1] - s["head_top"][1])
+        cv2.circle(g, pt(s, "head_c"), r, (250, 240, 225), -1)
+        cv2.circle(g, pt(s, "head_c"), r, (30, 40, 90), 6, cv2.LINE_AA)
+        if s is sk:
+            cv2.circle(solid, pt(s, "head_c"), r + 3, 1, -1)
+    light = np.linspace(1.0, 0.72, W)[None, :, None] * np.linspace(1.0, 0.9, H)[:, None, None]
+    return (g * light + np.random.default_rng(0).normal(0, 2, g.shape)).clip(0, 255).astype(np.uint8), solid > 0
+
+
+def test_cut_out_of_a_drawing_on_paper():
+    sk, _, _ = person(ground=600)
+    pic, true = page(sk)
+    out = paper.cut_out(pic)
+    got = cv2.resize(out[..., 3], (pic.shape[1], pic.shape[0]), interpolation=cv2.INTER_AREA) > 100
+    near = cv2.dilate(true.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    assert (got & true).sum() > 0.9 * true.sum(), "the drawing is there"
+    assert (got & ~near).sum() < 0.05 * true.sum(), "the lines of the paper are not"
+
+
+def test_a_second_figure_on_the_page_is_dropped():
+    a, b = person(x=120)[0], person(x=420, leg=150)[0]
+    m = np.zeros((600, 560), np.uint8)
+    for s in (a, b):
+        for p, q in [*PA.BONES.values(), ("pelvis", "neck"), ("l_sho", "r_sho"), ("l_hip", "r_hip"), ("neck", "head_c")]:
+            cv2.line(m, tuple(s[p].astype(int)), tuple(s[q].astype(int)), 1, 12)
+    alone = PA.only_character(m, a)
+    assert alone[:, :260].sum() == m[:, :260].sum() and alone[:, 300:].sum() == 0
+
+
+def test_game_page_is_complete(tmp_path):
+    sk, im, lab = person()
+    p = P.build(im, lab, sk, "front")
+    shows = []
+    for m in ("idle", "walk", "jump"):
+        fr, info = P.animate(p, RT.retarget(MOTIONS[m], p.sk, "mixed", p.ground, p.foot_height), height=160)
+        shows.append({"motion": m, "view": "mixed", "frames": fr, **info})
+    film.game(shows, tmp_path / "play.html", "<Test & co>", im[..., :3].copy(), "walk", False, {k: v["words"] for k, v in INFO.items()})
+    t = (tmp_path / "play.html").read_text(encoding="utf-8")
+    assert "__" not in t.replace("__proto__", "") and "&lt;Test &amp; co&gt;" in t and t.count("data:image/") >= 2

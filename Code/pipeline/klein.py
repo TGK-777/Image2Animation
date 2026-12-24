@@ -93,20 +93,27 @@ def pack(z: torch.Tensor) -> torch.Tensor:
 # ---------------------------------------------------------------- network
 
 class Small(nn.Module):
-    """A linear layer whose weights rest in 8 bits (float8, one scale per row) and work in 16."""
+    """A linear layer whose weights rest in 8 bits (float8, one scale per row) and work in 16.
 
-    def __init__(self, lin: nn.Linear):
+    stream: they rest in main memory and visit the card only while they are used. Slower (about 0.3 s for the whole
+    network forth and back), but training then needs under 5 GB of the card."""
+
+    def __init__(self, lin: nn.Linear, stream: bool = False):
         super().__init__()
         w = lin.weight.data.float()
         self.in_features, self.out_features = lin.in_features, lin.out_features
         s = w.abs().amax(1, keepdim=True).clamp(min=1e-8) / 448.0  # 448 is the largest float8_e4m3fn number
-        self.register_buffer("w8", (w / s).to(torch.float8_e4m3fn), persistent=False)
+        w8 = (w / s).to(torch.float8_e4m3fn)
         self.register_buffer("s", s.to(torch.bfloat16), persistent=False)
+        if stream:  # a plain attribute, so .to(device) leaves it where it is
+            self.w8 = w8.cpu().pin_memory()
+        else:
+            self.register_buffer("w8", w8, persistent=False)
         self.bias = lin.bias
 
     @property
     def weight(self):
-        return self.w8.to(torch.bfloat16) * self.s
+        return self.w8.to(self.s.device, non_blocking=True).to(torch.bfloat16) * self.s
 
     def forward(self, x):
         return F.linear(x, self.weight, self.bias)
@@ -136,14 +143,14 @@ def _swap(net, make, which):
             setattr(parent, name.rsplit(".", 1)[-1], make(m))
 
 
-def load_net(folder=FAST, device="cuda", small: bool = False):
+def load_net(folder=FAST, device="cuda", small: bool = False, stream: bool = False):
     from diffusers import Flux2Transformer2DModel
     net = Flux2Transformer2DModel.from_pretrained(folder / "transformer", torch_dtype=torch.bfloat16)
     net.requires_grad_(False)
-    if small:
+    if small or stream:
         for block in [*net.transformer_blocks, *net.single_transformer_blocks]:
             block.to(device)
-            _swap(block, Small, lambda n: True)
+            _swap(block, lambda m: Small(m, stream), lambda n: True)
             torch.cuda.empty_cache() if device == "cuda" else None
     return net.to(device).eval()
 
@@ -167,7 +174,7 @@ def fold_lora(net, state: dict, strength: float = 1.0):
         if isinstance(m, Small):
             lin = nn.Linear(m.in_features, m.out_features, bias=False, device=d.device)
             lin.weight.data = m.weight.float() + d
-            new = Small(lin)
+            new = Small(lin, stream="w8" not in dict(m.named_buffers()))
             new.bias = m.bias
             parent = net.get_submodule(n.rsplit(".", 1)[0])
             setattr(parent, n.rsplit(".", 1)[-1], new)

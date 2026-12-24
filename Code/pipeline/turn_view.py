@@ -78,11 +78,13 @@ class Turner:
     """The drawing model with our training folded in."""
 
     def __init__(self, lora=None, small: bool = True, base: bool = False, strength: float = 1.0):
+        import torch
         import klein as K
+        stream = torch.cuda.mem_get_info()[0] < 7.5e9  # little room on the card: keep the weights in main memory
         self.K = K
         self.text = {k: K.text_embedding(p) for k, p in K.PROMPTS.items()}
         self.vae = K.Vae()
-        self.net = K.load_net(K.BASE if base else K.FAST, small=small)
+        self.net = K.load_net(K.BASE if base else K.FAST, small=small, stream=stream)
         if lora is not None:
             K.fold_lora(self.net, K.load_lora(lora), strength)
 
