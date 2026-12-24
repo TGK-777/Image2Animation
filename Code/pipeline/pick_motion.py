@@ -5,6 +5,7 @@ action that fits it, both recorded from real people. The answer says which type 
 """
 from __future__ import annotations
 
+import hashlib
 import pathlib
 import sys
 
@@ -18,13 +19,13 @@ TYPES = {
     "knight or soldier": (("a knight in armor", "a soldier in uniform", "a warrior with a shield"), "march", "punch"),
     "ninja or thief": (("a ninja", "an assassin with a hood", "a thief wearing a mask", "a swordsman in black clothes"), "sneak", "punch"),
     "old person": (("an old man with a white beard", "an old woman", "a grandfather with a walking stick"), "old", "wave"),
-    "zombie or monster": (("a zombie", "a scary monster", "a skeleton", "a ghost", "a vampire"), "zombie", "chicken_dance"),
+    "zombie or monster": (("a zombie", "a scary monster", "a skeleton", "a skeleton warrior made of bones", "a ghost", "a vampire"), "zombie", "chicken_dance"),
     "robot": (("a robot", "an android made of metal", "an astronaut in a space suit"), "robot", "wave"),
-    "strong fighter": (("a muscular strong man", "a boxer", "a barbarian warrior", "a big orc"), "macho", "punch"),
+    "strong fighter": (("a muscular strong man", "a boxer", "a barbarian warrior", "a big orc", "a dwarf with a beard and a hammer", "a blacksmith"), "macho", "punch"),
     "superhero": (("a superhero with a cape", "a masked superhero"), "superman", "jump"),
     "wizard or monk": (("a wizard with a hat and a staff", "a witch with a pointed hat", "a monk in a robe", "a priest"), "monk", "wave"),
-    "princess or fairy": (("a princess in a dress", "a fairy with wings", "a queen in a long gown", "a ballerina"), "fairy", "dance"),
-    "child": (("a small child", "a little girl", "a little boy", "a cute chibi character"), "skip", "jump"),
+    "princess or fairy": (("a princess in a dress", "a fairy with wings", "a queen in a long gown", "a ballerina", "a girl in a ball gown"), "fairy", "dance"),
+    "child": (("a small child", "a little girl", "a little boy", "a baby"), "skip", "jump"),
     "bird": (("a chicken", "a bird with wings and a beak", "a duck"), "chicken", "chicken_dance"),
     "penguin": (("a penguin", "a snowman"), "penguin", "wave"),
     "dinosaur or dragon": (("a dinosaur", "a dragon", "a lizard", "a crocodile"), "dinosaur", "jump"),
@@ -34,9 +35,11 @@ TYPES = {
     "pirate": (("a pirate", "a pirate captain"), "drunk", "punch"),
     "sad character": (("a sad person", "a crying person", "a tired person"), "sad", "wave"),
     "funny mascot": (("a funny mascot", "food with arms and legs", "a fruit with a face", "a clown", "an object with a smiling face"), "happy", "chicken_dance"),
-    "ordinary person": (("an ordinary man", "an ordinary woman", "a person in casual clothes", "a business man in a suit", "a doctor", "a teacher"), "walk", "wave"),
-    "adventurer": (("an adventurer with a bag", "an archer", "an explorer", "a hiker"), "proud", "jump"),
+    "ordinary person": (("an ordinary man", "an ordinary woman", "a person in casual clothes", "a business man in a suit", "a doctor", "a teacher",
+                         "a farmer with a straw hat", "a student with a school bag", "a cook with a white chef hat"), "walk", "wave"),
+    "adventurer": (("an adventurer with a bag", "an explorer", "a hiker", "an elf with a bow and arrows", "an archer"), "proud", "jump"),
 }
+WORDINGS = ("a drawing of {}.", "{}", "a cartoon of {}.", "a video game character: {}.")
 _model = None
 
 
@@ -48,10 +51,21 @@ def _load(device):
         proc = AutoProcessor.from_pretrained(MODEL)
         net = AutoModel.from_pretrained(MODEL, dtype=torch.float32).to(device).eval()
         phrases = [(t, d) for t, (ds, _, _) in TYPES.items() for d in ds]
-        with torch.no_grad():
-            x = proc(text=[f"a drawing of {d}." for _, d in phrases], padding="max_length", max_length=64, truncation=True, return_tensors="pt").to(device)
-            text = _vector(net.get_text_features(**x))
-        _model = proc, net, [t for t, _ in phrases], text / text.norm(dim=-1, keepdim=True)
+        lines = [w.format(d) for w in WORDINGS for _, d in phrases]
+        kept = ROOT / ".work" / "cache" / "pick_text" / (hashlib.md5("|".join(lines).encode()).hexdigest() + ".pt")
+        if kept.exists():  # the sentences never change, so their vectors are worked out once
+            text = torch.load(kept).to(device)
+        else:
+            with torch.no_grad():
+                text = 0
+                for i in range(0, len(lines), len(phrases)):
+                    x = proc(text=lines[i:i + len(phrases)], padding="max_length", max_length=64, truncation=True, return_tensors="pt").to(device)
+                    v = _vector(net.get_text_features(**x))
+                    text = text + v / v.norm(dim=-1, keepdim=True)
+            text = text / text.norm(dim=-1, keepdim=True)
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            torch.save(text.cpu(), kept)
+        _model = proc, net, [t for t, _ in phrases], text
     return _model
 
 

@@ -83,6 +83,10 @@ class Studio:
         mask = R.make_mask(bgra)
         if keypoints is None:
             kp, score = self.joints(R.on_white(bgra, mask), R.mask_bbox(mask))
+            alone = PA.only_character(mask, PA.skeleton_from_keypoints(kp, mask))
+            if alone.sum() < 0.99 * mask.sum():  # something else was on the page: look again without it
+                mask = alone
+                kp, score = self.joints(R.on_white(bgra, mask), R.mask_bbox(mask))
         else:
             kp, score = np.asarray(keypoints, float), np.ones(19)
         rgba = bgra[..., [2, 1, 0, 3]].copy()
@@ -132,7 +136,6 @@ class Studio:
         moves = RT.retarget(self.motions[motion], p.sk, p.view, p.ground, p.foot_height, L)
         frames, info = P.animate(p, moves, height=height)
         return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, **info}
-
 
     def run(self, path, motions=("auto",), view=None, say=lambda *_: None) -> tuple:
         """From a picture file to finished motions: (character, motions, the motion used for walking)."""

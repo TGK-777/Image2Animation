@@ -8,6 +8,7 @@ from __future__ import annotations
 import concurrent.futures as cf
 import hashlib
 import json
+import os
 import pathlib
 import sys
 import threading
@@ -19,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2] / ".work"
 PIECE = 8 << 20
 
 
-def grab(url: str, dst: pathlib.Path, connections: int = 24, sha256: str | None = None, md5: str | None = None) -> str:
+def grab(url: str, dst: pathlib.Path, connections: int = int(os.environ.get("CONNECTIONS", 24)), sha256: str | None = None, md5: str | None = None) -> str:
     if dst.exists():
         return "have"
     dst.parent.mkdir(parents=True, exist_ok=True)

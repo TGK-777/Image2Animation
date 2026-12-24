@@ -34,6 +34,34 @@ def skeleton_from_keypoints(kp: np.ndarray, mask: np.ndarray) -> dict:
     return sk
 
 
+def only_character(mask: np.ndarray, sk: dict) -> np.ndarray:
+    """Keep the pieces that belong to the figure with this skeleton; a neighbour's drawing on the same page goes.
+
+    A piece stays if a bone passes through or next to it, or if it lies inside the outline around such pieces
+    (eyes, buttons, a crown just above the head)."""
+    H, W = mask.shape
+    tall = max(max(v[1] for v in sk.values()) - sk["head_top"][1], 20)
+    bones = np.zeros((H, W), np.uint8)
+    pt = lambda k: (int(round(sk[k][0])), int(round(sk[k][1])))
+    for a, b in [*BONES.values(), ("pelvis", "neck"), ("neck", "head_c"), ("head_c", "head_top"), ("l_sho", "r_sho"), ("l_hip", "r_hip")]:
+        cv2.line(bones, pt(a), pt(b), 1, max(3, int(0.05 * tall)))
+    cv2.circle(bones, pt("head_c"), max(3, int(0.8 * np.linalg.norm(sk["head_top"] - sk["head_c"]))), 1, -1)
+    n, lab, stat, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+    if n <= 2:
+        return mask
+    on = np.bincount(lab[(bones > 0) & (mask > 0)], minlength=n)
+    main = [i for i in range(1, n) if on[i] > 0]
+    if not main:
+        return mask
+    ys, xs = np.nonzero(np.isin(lab, main))
+    hull = np.zeros((H, W), np.uint8)
+    cv2.fillConvexPoly(hull, cv2.convexHull(np.stack([xs, ys], 1).astype(np.int32)), 1)
+    hull = cv2.dilate(hull, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=max(1, int(0.03 * tall)))
+    inside = np.bincount(lab[(hull > 0) & (mask > 0)], minlength=n)
+    keep = main + [i for i in range(1, n) if i not in main and inside[i] > 0.8 * stat[i, cv2.CC_STAT_AREA]]
+    return np.isin(lab, keep).astype(mask.dtype)
+
+
 def from_skeleton(rgba: np.ndarray, mask: np.ndarray, sk: dict) -> np.ndarray:
     H, W = mask.shape
     h = np.ptp(np.nonzero(mask)[0])

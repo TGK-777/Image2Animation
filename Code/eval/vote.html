@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="__LANG__" dir="__DIR__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which one is better?</title>
+<style>
+  :root { --ink: #2b2a33; --paper: #fbf6e9; --sheet: #fffdf6; --sun: #ffd95a; --blue: #2f6fed; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.5 "Trebuchet MS", "Segoe UI", Arial, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; }
+  p { margin: 0 0 16px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; direction: ltr; }
+  .given { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .given img { height: 150px; border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; }
+  button { font: inherit; color: inherit; cursor: pointer; background: var(--sheet); border: 2.5px solid var(--ink); border-radius: 12px; padding: 0; }
+  .pick { overflow: hidden; text-align: center; }
+  .pick img { width: 100%; display: block; background: #ecf2fa; }
+  .pick span { display: block; padding: 10px; font-weight: 700; border-top: 2.5px solid var(--ink); }
+  .pick:hover span, .plain:hover { background: var(--sun); }
+  button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .plain { padding: 10px 20px; margin-top: 16px; font-weight: 700; }
+  .count { font-weight: 700; font-variant-numeric: tabular-nums; }
+  input { font: inherit; padding: 9px 12px; border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; }
+  @media (max-width: 560px) { .row { gap: 8px; } .given img { height: 104px; } main { padding: 16px 10px 40px; } }
+</style>
+</head>
+<body>
+<main id="m"></main>
+<script>
+const DATA = __DATA__, T = __TEXT__;
+const m = document.getElementById("m"), votes = [], el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
+// Every voter gets another order and other sides, so nobody can guess which side is which.
+const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const order = mix(DATA.map((d, i) => ({ i, flip: Math.random() < 0.5 })));
+let at = 0, shown = 0;
+function start() {
+  const b = el("button", { className: "plain", textContent: T.start, onclick: ask });
+  m.replaceChildren(el("h1", { textContent: T.title }), el("p", { textContent: T.intro.replace("{n}", DATA.length) }), b); b.focus();
+}
+function ask() {
+  if (at >= order.length) return end();
+  const { i, flip } = order[at], d = DATA[i], sides = flip ? ["new", "old"] : ["old", "new"];
+  const pick = who => { votes.push({ picture: d.name, set: d.set, choice: who, left: sides[0], seconds: +((performance.now() - shown) / 1000).toFixed(1) }); at++; ask(); };
+  const clip = (who, label) => el("button", { className: "pick", onclick: () => pick(who) }, el("img", { src: d[who], alt: label }), el("span", { textContent: label }));
+  m.replaceChildren(
+    el("p", { className: "count", textContent: `${at + 1} / ${order.length}` }),
+    el("div", { className: "given" }, el("img", { src: d.picture, alt: T.given }), el("div", {}, el("h1", { textContent: T.question }), el("p", { textContent: T.hint }))),
+    el("div", { className: "row" }, clip(sides[0], T.left), clip(sides[1], T.right)),
+    el("button", { className: "plain", textContent: T.same, onclick: () => pick("same") }));
+  shown = performance.now();
+}
+function end() {
+  const name = el("input", { placeholder: T.name, ariaLabel: T.name });
+  const save = el("button", { className: "plain", textContent: T.save, onclick: () => {
+    const who = name.value.trim() || "anonymous", f = new Blob([JSON.stringify({ voter: who, date: new Date().toISOString(), votes }, null, 1)], { type: "application/json" });
+    el("a", { href: URL.createObjectURL(f), download: `votes_${who.replace(/[^\p{L}\p{N}]+/gu, "_")}_${Date.now()}.json` }).click();
+    note.textContent = T.saved;
+  } }), note = el("p", { textContent: T.file });
+  m.replaceChildren(el("h1", { textContent: T.thanks }), note, name, el("br"), save);
+}
+start();
+</script>
+</body>
+</html>

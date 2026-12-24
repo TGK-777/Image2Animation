@@ -4,7 +4,8 @@
   python Code/eval/motion_eval.py make  --set real          (40 real drawings, Code/eval/real_set.py)
   python Code/eval/motion_eval.py score --set synthetic|real
 
-Both systems get the same picture and nothing else. All numbers are taken from the drawn frames, not from our own
+Both systems get the same picture and nothing else. A third version, "flat", is the new system without its side view: the
+recorded motions move the front picture itself. It shows what the drawn side view adds. All numbers are taken from the drawn frames, not from our own
 skeleton: a joint finder looks at each frame, for the old system and the new one alike.
 
   angle error      degrees between the arms, legs and torso in the frames and in the recorded motion (lower is better)
@@ -89,8 +90,11 @@ def make(a):
                 s = studio.perform(c, m)
                 write(d / f"new_{m}.png", strip(s["frames"]))
                 clips[m] = {k: s[k] for k in ("scale", "ground", "origin_x", "body_height")}
+            seconds = round(time.time() - t, 2)
             cv2.imwrite(str(d / "steps.png"), A.steps_picture(c)[..., ::-1])
-            info["new"] = {"seconds": round(time.time() - t, 2), "confidence": round(float(np.mean(c["scores"])), 3), "clips": clips,
+            for m in MOTIONS:
+                write(d / f"flat_{m}.png", strip(studio.perform(c, m, "given" if m in FRONT else "mixed")["frames"]))
+            info["new"] = {"seconds": seconds, "confidence": round(float(np.mean(c["scores"])), 3), "clips": clips,
                            "lengths": {k: round(v / 560, 4) for k, v in A.RT.lengths(c["side_sk"]).items()}}
         except Exception as e:
             info["new"] = {"failed": f"{type(e).__name__}: {e}"[:200]}
@@ -194,7 +198,7 @@ def score(a):
     for name in list(pictures(a.set))[: a.n]:
         d = OUT / a.set / name
         info = json.loads((d / "info.json").read_text())
-        r = {"old": {}, "new": {}}
+        r = {"old": {}, "new": {}, "flat": {}}
         if "failed" in info["old"]:
             r["old"]["failed"] = info["old"]["failed"]
         else:
@@ -205,26 +209,28 @@ def score(a):
                                 "movement": swing(seen) / swing(side)}
             if a.set == "synthetic":
                 r["old"]["walk"] |= against_true(fr, split(SETS[a.set] / name / "walk_side.png"), sim)
-        if "failed" in info["new"]:
-            r["new"]["failed"] = info["new"]["failed"]
-        else:
+        for who in ("new", "flat"):
+            if "failed" in info["new"]:
+                r[who]["failed"] = info["new"]["failed"]
+                continue
             seen = {}
             for m in MOTIONS:
                 view = "front" if m in FRONT else "side"
-                fr, rec = split(d / f"new_{m}.png"), recorded(motions[m], view)
+                fr, rec = split(d / f"{who}_{m}.png"), recorded(motions[m], view)
                 seen[m] = look(fr)
-                r["new"][m] = {f"angle_error_{view}": angle_error(seen[m], rec, view == "side", False), "movement": swing(seen[m]) / swing(rec)}
+                r[who][m] = {f"angle_error_{view}": angle_error(seen[m], rec, view == "side", False), "movement": swing(seen[m]) / swing(rec)}
                 if a.set == "synthetic":
-                    r["new"][m] |= against_true(fr, split(SETS[a.set] / name / f"{m}_{view}.png"), sim, False)
-            r["new"]["two_motions"] = {f"walk/{m}": angle_error(seen["walk"], seen[m], True) for m in ("run", "jump")}
-            r["new"]["seconds"] = info["new"]["seconds"]
+                    r[who][m] |= against_true(fr, split(SETS[a.set] / name / f"{m}_{view}.png"), sim, False)
+            r[who]["two_motions"] = {f"walk/{m}": angle_error(seen["walk"], seen[m], True) for m in ("run", "jump")}
+        if "seconds" in info["new"]:
+            r["new"]["seconds"], r["new"]["lengths"] = info["new"]["seconds"], info["new"]["lengths"]
         if a.set == "synthetic":  # what the finder itself gets wrong, on perfect frames
             r["true"] = {m: {f"angle_error_{v}": angle_error(look(split(SETS[a.set] / name / f"{m}_{v}.png")), recorded(motions[m], v), v == "side", False)}
                          for m, v in ((m, "front" if m in FRONT else "side") for m in MOTIONS)}
         rows[name] = r
         print(name, json.dumps({k: {m: {q: round(x, 2) for q, x in v.items()} if isinstance(v, dict) else v for m, v in s.items()} for k, s in r.items()}), flush=True)
     summary = {}
-    for who in ("old", "new", "true"):
+    for who in ("old", "new", "flat", "true"):
         s = summary[who] = {}
         have = [r[who] for r in rows.values() if who in r]
         s["characters"] = len(have)

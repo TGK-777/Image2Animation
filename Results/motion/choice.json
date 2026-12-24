@@ -1,0 +1,136 @@
+{
+ "split": "test",
+ "pictures": 304,
+ "right": 0.75,
+ "by_guessing": 0.0476,
+ "roles": {
+  "adventurer": {
+   "pictures": 16,
+   "right": 0.375,
+   "mistaken_for": {
+    "child": 3,
+    "ordinary person": 2,
+    "ninja or thief": 2
+   }
+  },
+  "chef": {
+   "pictures": 22,
+   "right": 0.909,
+   "mistaken_for": {
+    "robot": 1,
+    "furry animal": 1
+   }
+  },
+  "dwarf blacksmith": {
+   "pictures": 15,
+   "right": 0.6,
+   "mistaken_for": {
+    "adventurer": 4,
+    "knight or soldier": 2
+   }
+  },
+  "elf archer": {
+   "pictures": 26,
+   "right": 0.885,
+   "mistaken_for": {
+    "ninja or thief": 1,
+    "wizard or monk": 1,
+    "knight or soldier": 1
+   }
+  },
+  "farmer": {
+   "pictures": 27,
+   "right": 0.407,
+   "mistaken_for": {
+    "adventurer": 7,
+    "child": 5,
+    "athlete": 2
+   }
+  },
+  "knight in armour": {
+   "pictures": 16,
+   "right": 0.938,
+   "mistaken_for": {
+    "ninja or thief": 1
+   }
+  },
+  "ninja": {
+   "pictures": 32,
+   "right": 0.906,
+   "mistaken_for": {
+    "furry animal": 1,
+    "superhero": 1,
+    "child": 1
+   }
+  },
+  "pirate": {
+   "pictures": 9,
+   "right": 0.889,
+   "mistaken_for": {
+    "wizard or monk": 1
+   }
+  },
+  "princess in a dress": {
+   "pictures": 17,
+   "right": 0.706,
+   "mistaken_for": {
+    "child": 5
+   }
+  },
+  "robot": {
+   "pictures": 24,
+   "right": 0.958,
+   "mistaken_for": {
+    "ordinary person": 1
+   }
+  },
+  "skeleton warrior": {
+   "pictures": 14,
+   "right": 0.786,
+   "mistaken_for": {
+    "knight or soldier": 1,
+    "ninja or thief": 1,
+    "robot": 1
+   }
+  },
+  "space explorer": {
+   "pictures": 20,
+   "right": 1.0,
+   "mistaken_for": {}
+  },
+  "student": {
+   "pictures": 14,
+   "right": 0.429,
+   "mistaken_for": {
+    "ninja or thief": 2,
+    "princess or fairy": 2,
+    "superhero": 1
+   }
+  },
+  "superhero": {
+   "pictures": 9,
+   "right": 0.889,
+   "mistaken_for": {
+    "knight or soldier": 1
+   }
+  },
+  "witch": {
+   "pictures": 22,
+   "right": 0.682,
+   "mistaken_for": {
+    "child": 4,
+    "ninja or thief": 2,
+    "adventurer": 1
+   }
+  },
+  "wizard with a pointed hat": {
+   "pictures": 21,
+   "right": 0.571,
+   "mistaken_for": {
+    "ninja or thief": 3,
+    "adventurer": 2,
+    "child": 1
+   }
+  }
+ }
+}
