@@ -14,8 +14,10 @@ import argparse
 import concurrent.futures as cf
 import json
 import math
+import os
 import pathlib
 import sys
+import threading
 import time
 
 import cv2
@@ -146,8 +148,13 @@ def train(a):
     g = torch.Generator().manual_seed(1000 + step)
     rng = np.random.default_rng(1000 + step)
     order = []
-    log = open(run / "log.jsonl", "a", encoding="utf-8")
+    f = run / "log.jsonl"
+    if f.exists():  # what came after the last saved state is done again
+        f.write_text("".join(x + "\n" for x in f.read_text(encoding="utf-8").splitlines() if json.loads(x)["step"] <= step), encoding="utf-8")
+    log = open(f, "a", encoding="utf-8")
     t0, seen, total = time.time(), 0, 0.0
+    alive = [time.time()]
+    threading.Thread(target=watch, args=(alive,), daemon=True).start()
     print(f"{data.n} pairs, {sum(p.numel() for p in params) / 1e6:.1f} M trained numbers, {torch.cuda.memory_allocated() / 1e9:.1f} GB on the card", flush=True)
     while step < a.steps:
         lr = a.lr * min(1, (step + 1) / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / a.steps)))
@@ -180,7 +187,7 @@ def train(a):
             p.grad = named[n].grad.cpu()
             named[n].grad = None
         opt.step()
-        step += 1
+        step, alive[0] = step + 1, time.time()
         keep = min(0.998, (step + 1) / (step + 10))
         with torch.no_grad():
             for n, p in zip(names, master):
@@ -198,8 +205,10 @@ def train(a):
             total, seen = 0.0, 0
         short = free_commit() < a.leave
         pause = short or (run / "pause").exists()
-        if step % a.save == 0 or step == a.steps or pause:
+        ready = step % a.save == 0 or step == a.steps or pause
+        if ready:
             K.save_lora({n: v for n, v in slow.items()}, run / f"step{step:05d}.safetensors", {"step": step, "rank": a.rank})
+        if ready or step % 50 == 0:
             torch.save({"step": step, "lora": {n: p.detach() for n, p in zip(names, master)}, "slow": slow, "opt": opt.state_dict()},
                        last.with_suffix(".tmp"))
             last.with_suffix(".tmp").replace(last)
@@ -207,6 +216,15 @@ def train(a):
             print("memory is short, saved" if short else "asked to pause", "at step", step, flush=True)
             sys.exit(75 if short else 0)
     print("finished at step", step, flush=True)
+
+
+def watch(alive: list, minutes: float = 3):
+    """When other programs fill the card, everything on it can stand still without an error. Then stop; the last state is saved."""
+    while True:
+        time.sleep(10)
+        if time.time() - alive[0] > 60 * minutes:
+            print(f"no step for {minutes} minutes, stopping", flush=True)
+            os._exit(3)
 
 
 def free_commit() -> float:
