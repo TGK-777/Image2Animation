@@ -30,9 +30,10 @@ import character as C  # noqa: E402
 import looks  # noqa: E402
 import skeleton_map  # noqa: E402
 from bvh import J  # noqa: E402
+from library import open_pose, person  # noqa: E402
 
-SIZE = (576, 720)
-GROUND = 684
+SIZE = (576, 704)
+GROUND = 670
 AVATARS = ROOT / ".work" / "data" / "avatars"
 OUT = ROOT / ".work" / "data" / "pairs"
 
@@ -46,38 +47,6 @@ def files(split: str) -> list:
     return [p for p in sorted(AVATARS.glob("*/*.vrm")) if is_test(p) == (split == "test")]
 
 
-def _dir(swing, out, left):
-    s, o = np.radians(swing), np.radians(out)
-    return np.array([np.sin(s) * np.cos(o), -np.cos(s) * np.cos(o), (1 if left else -1) * np.sin(o)])
-
-
-def person(lean=0.0, twist=0.0, arms=((0, 10, 5), (0, 10, 5)), legs=((0, 3, 0), (0, 3, 0)), nod=0.0, toe_out=8.0,
-           foot=(0.0, 0.0)) -> np.ndarray:
-    """A posed body from angles in degrees. arms, legs: (left, right), each (forward swing, sideways, bend)."""
-    p = np.zeros((len(bvh.JOINTS), 3))
-    up = np.array([np.sin(np.radians(lean)), np.cos(np.radians(lean)), 0])
-    side = np.array([-np.sin(np.radians(twist)), 0, np.cos(np.radians(twist))])
-    p[J["pelvis"]] = (0, 1, 0)
-    p[J["neck"]] = p[J["pelvis"]] + 0.62 * up
-    p[J["head"]] = p[J["neck"]] + 0.14 * up
-    n = np.radians(lean * 0.4 - nod)
-    p[J["top"]] = p[J["head"]] + 0.22 * np.array([np.sin(n), np.cos(n), 0])
-    for i, s in enumerate(("l_", "r_")):
-        sgn = 1 if i == 0 else -1
-        p[J[s + "sho"]] = p[J["neck"]] + sgn * 0.21 * side
-        sw, out, bend = arms[i]
-        p[J[s + "elb"]] = p[J[s + "sho"]] + 0.33 * _dir(sw, out, i == 0)
-        p[J[s + "wri"]] = p[J[s + "elb"]] + 0.28 * _dir(sw + bend, out * 0.8, i == 0)
-        p[J[s + "hand"]] = p[J[s + "wri"]] + 0.1 * _dir(sw + bend, out * 0.8, i == 0)
-        p[J[s + "hip"]] = p[J["pelvis"]] + sgn * 0.11 * np.array([0, 0, 1.0])
-        sw, out, bend = legs[i]
-        p[J[s + "knee"]] = p[J[s + "hip"]] + 0.5 * _dir(sw, out, i == 0)
-        p[J[s + "ank"]] = p[J[s + "knee"]] + 0.5 * _dir(sw - bend, out, i == 0)
-        t, pitch = np.radians(toe_out), np.radians(foot[i])
-        p[J[s + "toe"]] = p[J[s + "ank"]] + 0.24 * np.array([np.cos(t) * np.cos(pitch), np.sin(pitch), sgn * np.sin(t)])
-    return p
-
-
 def standing(rng) -> np.ndarray:
     """The way characters are usually drawn: from the front, arms a little away from the body."""
     a, b = rng.uniform(8, 60, 2) if rng.random() < 0.3 else [rng.uniform(8, 60)] * 2
@@ -87,19 +56,6 @@ def standing(rng) -> np.ndarray:
     return person(lean=rng.normal(0, 3), twist=rng.normal(0, 6), nod=rng.normal(0, 4), toe_out=rng.uniform(0, 40),
                   arms=((f[0], a, e[0]), (f[1], b, e[1])), legs=((rng.normal(0, 4), l, rng.uniform(0, 6)),
                                                                 (rng.normal(0, 4), l + rng.normal(0, 2), rng.uniform(0, 6))))
-
-
-OPEN_SIDE = dict(lean=2.0, arms=((38, 3, 8), (-38, 3, 8)), legs=((-20, 1, 4), (20, 1, 2)), toe_out=0.0, foot=(0.0, 0.0))
-OPEN_FRONT = dict(arms=((0, 42, 3), (0, 42, 3)), legs=((0, 9, 0), (0, 9, 0)), toe_out=10.0)
-
-
-def open_pose(view: str, rng=None) -> np.ndarray:
-    """Arms and legs apart, nothing hidden: the best picture to cut a puppet from."""
-    k = OPEN_SIDE if view == "side" else OPEN_FRONT
-    if rng is None:
-        return person(**k)
-    j = lambda t: tuple(v + rng.normal(0, 4) for v in t[:2]) + (max(0, t[2] + rng.normal(0, 4)),)
-    return person(**{**k, "lean": k.get("lean", 0) + rng.normal(0, 2), "arms": tuple(map(j, k["arms"])), "legs": tuple(map(j, k["legs"]))})
 
 
 def pool() -> np.ndarray:
@@ -204,7 +160,7 @@ def one(ch, rng, bodies, split="train"):
         tgt, view, kind = (bodies[rng.integers(len(bodies))], 0.0), "front", "motion"
     if kind == "motion" and rng.random() < 0.25:
         lift = float(rng.uniform(5, 70))
-    drawn, scale = render_pair(ch, src, tgt, float(rng.uniform(440, 625)), rng, lift)
+    drawn, scale = render_pair(ch, src, tgt, float(rng.uniform(430, 612)), rng, lift)
     if min(d["alpha"].mean() for d in drawn) < 0.02:
         raise ValueError("almost empty picture")
     st = looks.sample(rng)

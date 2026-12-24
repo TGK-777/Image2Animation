@@ -1,0 +1,159 @@
+"""Train the body-part network on 3D characters, where the right part of every pixel is known.
+
+  python Code/train/part_net.py train --name parts1 --epochs 4
+  python Code/train/part_net.py test  --name parts1          held-out characters, against the rule without training
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+os.environ.setdefault("TORCH_HOME", str(ROOT / ".work" / "cache" / "torch"))
+sys.path[:0] = [str(ROOT / "Code" / d) for d in ("pipeline", "synth3d", "motion")]
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+import torch.nn.functional as F  # noqa: E402
+
+import looks  # noqa: E402
+import part_model as M  # noqa: E402
+import parts as RULE  # noqa: E402
+import skeleton_map  # noqa: E402
+
+PAIRS, RUNS = ROOT / ".work" / "data" / "pairs", ROOT / ".work" / "runs"
+NAMES = ("torso", "head", "uarm_l", "farm_l", "uarm_r", "farm_r", "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r")
+
+
+def rows(split):
+    out = []
+    for x in open(PAIRS / split / "labels.jsonl", encoding="utf-8"):
+        r = json.loads(x)
+        out += [(split, r["id"], k, r[f"{k}_kp"], r) for k in ("src", "tgt")]
+    return out
+
+
+class Set(torch.utils.data.Dataset):
+    def __init__(self, items, train):
+        self.items, self.train = items, train
+
+    def __len__(self):
+        return len(self.items)
+
+    def __getitem__(self, i):
+        split, n, kind, kp, _ = self.items[i]
+        cv2.setNumThreads(1)
+        d = PAIRS / split
+        rgb = cv2.imread(str(d / f"{n:06d}_{kind}.png"))[..., ::-1].astype(np.float32)
+        lab = cv2.imread(str(d / f"{n:06d}_{kind}_parts.png"), 0)
+        H, W = lab.shape
+        kp = {k: np.array(v, float) for k, v in kp.items()}
+        if self.train:
+            rng = np.random.default_rng()
+            tall = max(np.ptp(np.nonzero(lab)[0]), 50) if lab.any() else 300
+            # The skeleton will come from a joint finder, which is never exact.
+            err = rng.choice([0.003, 0.010, 0.022]) * tall
+            kp = {k: v + rng.normal(0, err, 2) for k, v in kp.items()}
+            if rng.random() < 0.12:
+                k = rng.choice(["l_elb", "r_elb", "l_wri", "r_wri", "l_knee", "r_knee", "l_ank", "r_ank"])
+                kp[k] = kp[k] + rng.normal(0, 0.06 * tall, 2)
+            back = np.array(looks.KEYS[rng.integers(len(looks.KEYS))], np.float32) if rng.random() < 0.6 else rng.uniform(0, 255, 3).astype(np.float32)
+            rgb = np.where((lab == 0)[..., None], back, rgb)
+            rgb = (rgb - 128) * rng.uniform(0.75, 1.25) + 128 + rng.uniform(-22, 22, 3).astype(np.float32)
+            if rng.random() < 0.25:
+                rgb = cv2.GaussianBlur(rgb, (0, 0), rng.uniform(0.4, 1.6))
+            if rng.random() < 0.25:
+                rgb = rgb + rng.normal(0, rng.uniform(2, 14), rgb.shape).astype(np.float32)
+            rgb = rgb.clip(0, 255)
+        sk = skeleton_map.draw(kp, (W, H))
+        x = np.concatenate([rgb.astype(np.float32), sk.astype(np.float32)], 2) / 255
+        if self.train:  # other sizes and places
+            s, t = rng.uniform(0.7, 1.12), rng.uniform(-0.08, 0.08, 2) * (W, H)
+            A = np.array([[s, 0, (1 - s) * W / 2 + t[0]], [0, s, (1 - s) * H / 2 + t[1]]], np.float32)
+            fill = [float(v) for v in x[2, 2, :3]]
+            a = cv2.warpAffine(x[..., :3], A, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
+            b = cv2.warpAffine(x[..., 3:], A, (W, H), flags=cv2.INTER_LINEAR)
+            x = np.concatenate([a, b], 2)
+            lab = cv2.warpAffine(lab, A, (W, H), flags=cv2.INTER_NEAREST)
+        return torch.from_numpy(x.transpose(2, 0, 1).copy()), torch.from_numpy(lab.astype(np.int64))
+
+
+def train(a):
+    run = RUNS / a.name
+    run.mkdir(parents=True, exist_ok=True)
+    data = Set(rows("train"), True)
+    dl = torch.utils.data.DataLoader(data, a.batch, shuffle=True, num_workers=a.workers, drop_last=True, persistent_workers=True, pin_memory=True)
+    net = M.PartNet(pretrained=True).cuda().to(memory_format=torch.channels_last)
+    total = a.epochs * len(dl)
+    opt = torch.optim.AdamW(net.parameters(), 6e-4, weight_decay=1e-2)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, 6e-4, total_steps=total, pct_start=0.08)
+    weight = torch.ones(M.CLASSES).cuda()
+    weight[0] = 0.3
+    log, t0, n = open(run / "log.jsonl", "a"), time.time(), 0
+    print(f"{len(data)} pictures, {total} steps", flush=True)
+    for epoch in range(a.epochs):
+        for x, y in dl:
+            x, y = x.cuda(non_blocking=True).to(memory_format=torch.channels_last), y.cuda(non_blocking=True)
+            with torch.autocast("cuda", torch.bfloat16):
+                p = net(x)
+            p = p.float()
+            ce = F.cross_entropy(p, y, weight=weight, label_smoothing=0.02)
+            q, t = p.softmax(1), F.one_hot(y, M.CLASSES).permute(0, 3, 1, 2).float()
+            dice = 1 - ((2 * (q * t).sum((0, 2, 3)) + 1) / ((q + t).sum((0, 2, 3)) + 1))[1:].mean()
+            loss = ce + 0.5 * dice
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            opt.step(), sched.step()
+            n += 1
+            if n % 50 == 0:
+                r = {"step": n, "of": total, "loss": round(loss.item(), 4), "ce": round(ce.item(), 4), "minutes": round((time.time() - t0) / 60, 1),
+                     "card_gb": round(torch.cuda.max_memory_allocated() / 1e9, 1)}
+                log.write(json.dumps(r) + "\n"), log.flush(), print(r, flush=True)
+        torch.save({"net": net.state_dict(), "epoch": epoch + 1, "pictures": len(data)}, run / "best.pt")
+    print("finished", flush=True)
+
+
+def test(a):
+    net = M.load(RUNS / a.name / "best.pt")
+    items = rows("test")[: a.n]
+    data = Set(items, False)
+    inter, union = np.zeros((2, 2, 13)), np.zeros((2, 2, 13))
+    for i in range(len(items)):
+        split, n, kind, kp, r = items[i]
+        x, y = data[i]
+        y = y.numpy()
+        rgb = (x[:3].permute(1, 2, 0).numpy() * 255).astype(np.uint8)
+        sk = (x[3:].permute(1, 2, 0).numpy() * 255).astype(np.uint8)
+        view = 0 if kind == "src" or r["view"] == "front" else 1
+        ours = M.predict(net, rgb, sk, y > 0)
+        rule = RULE.from_skeleton(np.dstack([rgb, (y > 0).astype(np.uint8) * 255]), (y > 0).astype(np.uint8), {k: np.array(v) for k, v in kp.items()})
+        for m, p in enumerate((rule, ours)):
+            for c in range(1, 13):
+                inter[m, view, c] += ((p == c) & (y == c)).sum()
+                union[m, view, c] += ((p == c) | (y == c)).sum()
+    iou = inter / np.maximum(union, 1)
+    out = {"pictures": len(items), "split": "characters never seen in training",
+           **{f"{who}_{v}": {"mean_iou": round(float(iou[m, k, 1:].mean()), 4), **{NAMES[c - 1]: round(float(iou[m, k, c]), 3) for c in range(1, 13)}}
+              for m, who in enumerate(("rule_without_training", "network")) for k, v in enumerate(("front", "side"))}}
+    f = ROOT / "Results" / "parts" / f"{a.name}.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("job", choices=["train", "test"])
+    ap.add_argument("--name", default="parts1")
+    ap.add_argument("--epochs", type=int, default=4)
+    ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--n", type=int, default=400)
+    a = ap.parse_args()
+    {"train": train, "test": test}[a.job](a)

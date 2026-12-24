@@ -1,0 +1,204 @@
+"""One picture of a character in, animations that suit it out.
+
+  python Code/animate_character.py picture.png                          the program picks fitting motions
+  python Code/animate_character.py picture.png --motions walk run jump wave
+  python Code/animate_character.py folder_with_pictures --out Results/new
+
+Writes out/<name>/: <motion>.gif and <motion>.mp4 for every motion, sheet.png + sheet.json (all motions, for a game
+engine), steps.png (what happened on the way) and info.json.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+os.environ.setdefault("HF_HOME", str(ROOT / ".work" / "cache" / "hf"))
+sys.path[:0] = [str(ROOT / "Code" / d) for d in ("pipeline", "motion", "synth3d")]
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+
+import film  # noqa: E402
+import library  # noqa: E402
+import parts as PA  # noqa: E402
+import puppet as P  # noqa: E402
+import retarget as RT  # noqa: E402
+import rig as R  # noqa: E402
+import side_skeleton as SS  # noqa: E402
+import skeleton_map  # noqa: E402
+import turn_view as TV  # noqa: E402
+
+RUNS = ROOT / ".work" / "runs"
+JOINT_MODEL = RUNS / "vit_real_synth" / "best"
+FRONT_MOTIONS = {"wave", "dance", "macarena", "chicken_dance", "jumping_jacks"}  # clearer from the front
+SCREEN = 512  # height of the standing figure's frame
+
+
+class Studio:
+    """All models, loaded when first needed."""
+
+    def __init__(self, lora=None, part_weights=None, device="cuda", small=True):
+        self.lora, self.part_weights, self.device, self.small = lora, part_weights, device, small
+        self._joints = self._turner = self._parts = None
+        self.motions, self.info = library.load()
+
+    @property
+    def joints(self):
+        if self._joints is None:
+            from animate import VitPoseJoints
+            self._joints = VitPoseJoints(JOINT_MODEL, self.device)
+        return self._joints
+
+    @property
+    def turner(self):
+        if self._turner is None:
+            self._turner = TV.Turner(self.lora or newest("turn*", "step*.safetensors"), small=self.small)
+        return self._turner
+
+    @property
+    def parts(self):
+        if self._parts is None:
+            import part_model
+            self._parts = part_model.load(self.part_weights or newest("parts*", "best.pt"), self.device)
+        return self._parts
+
+    def read(self, path, out: pathlib.Path | None = None, keypoints=None) -> dict:
+        """Cut the character out and find its joints."""
+        from background import has_transparency, remove_background
+        path = pathlib.Path(path)
+        clean = path if has_transparency(path) else remove_background(path, (out or ROOT / ".work" / "out") / "cleaned")
+        bgra = R.load_rgba(clean)
+        mask = R.make_mask(bgra)
+        if keypoints is None:
+            kp, score = self.joints(R.on_white(bgra, mask), R.mask_bbox(mask))
+        else:
+            kp, score = np.asarray(keypoints, float), np.ones(19)
+        rgba = bgra[..., [2, 1, 0, 3]].copy()
+        rgba[..., 3] = rgba[..., 3] * (cv2.dilate(mask, np.ones((3, 3), np.uint8)) > 0)
+        return self.stage({"name": path.stem, "rgba": rgba, "sk": PA.skeleton_from_keypoints(kp, mask), "keypoints": kp, "scores": score})
+
+    def stage(self, c: dict, height: float = 560) -> dict:
+        """Put the picture on the model's canvas and work out the skeleton of the side view."""
+        pic, sk, scale = TV.place(c["rgba"], c["sk"], height)
+        c |= {"front": pic, "front_sk": sk, "scale": scale, "key": TV.key_for(pic)}
+        rest, foot = SS.predict(sk, TV.GROUND)
+        c["side_sk"] = centre(SS.in_pose(rest, library.open_pose("side"), "side", TV.GROUND, foot))
+        face = dict(sk)
+        face.setdefault("nose", sk["head_c"])
+        c["open_sk"] = centre(SS.in_pose(face, library.open_pose("front"), "front", TV.GROUND, foot))
+        return c
+
+    def puppet(self, c: dict, view: str, seed: int = 5) -> P.Puppet:
+        """view: side or front (drawn by our model in an open pose), given (the picture itself), mixed (picture, old idea)."""
+        if view in c.setdefault("puppets", {}):
+            return c["puppets"][view]
+        if view in ("side", "front"):
+            sk = c["side_sk"] if view == "side" else c["open_sk"]
+            drawn = self.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, seed)[0]
+            rgba = TV.cut_out(drawn, c["key"])
+            c[f"{view}_drawn"] = drawn
+        else:
+            rgba, sk = c["front"], c["front_sk"]
+        c[f"{view}_rgba"] = rgba
+        labels = self.label(rgba, sk)
+        c[f"{view}_parts"] = labels
+        c["puppets"][view] = P.build(rgba, labels, sk, "front" if view == "given" else view)
+        return c["puppets"][view]
+
+    def label(self, rgba, sk) -> np.ndarray:
+        import part_model
+        mask = rgba[..., 3] > 12
+        full = {**sk, "nose": sk.get("nose", sk["head_c"])}
+        return part_model.predict(self.parts, film.over(rgba, (255, 255, 255)), skeleton_map.draw(full, rgba.shape[1::-1]), mask)
+
+    def perform(self, c: dict, motion: str, view: str | None = None, height: int = SCREEN) -> dict:
+        """Fit a recorded motion to this character's own proportions and draw all frames."""
+        view = view or ("front" if motion in FRONT_MOTIONS else "side")
+        p = self.puppet(c, view)
+        L = RT.even_out(RT.lengths(p.sk))
+        moves = RT.retarget(self.motions[motion], p.sk, p.view, p.ground, p.foot_height, L)
+        frames, info = P.animate(p, moves, height=height)
+        return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, **info}
+
+
+def centre(sk: dict) -> dict:
+    """Move a skeleton to the middle of the canvas."""
+    xs = [v[0] for v in sk.values()]
+    shift = np.array([TV.SIZE[0] / 2 - (min(xs) + max(xs)) / 2, 0])
+    return {k: np.asarray(v, float) + shift for k, v in sk.items()}
+
+
+def newest(run: str, file: str) -> pathlib.Path:
+    found = sorted(RUNS.glob(f"{run}/{file}"), key=lambda p: p.stat().st_mtime)
+    if not found:
+        raise FileNotFoundError(f"no trained weights {run}/{file} in {RUNS}")
+    return found[-1]
+
+
+COLOURS = np.array([[255, 255, 255], [120, 120, 120], [250, 200, 60], [30, 90, 250], [90, 170, 255], [250, 110, 30], [255, 180, 110],
+                    [20, 160, 60], [110, 220, 130], [190, 255, 190], [180, 30, 120], [240, 100, 190], [255, 190, 230]], np.uint8)
+
+
+def steps_picture(c: dict) -> np.ndarray:
+    """Input, joints, wanted skeleton, drawn side view, body parts."""
+    white = lambda rgba: film.over(rgba, (255, 255, 255))
+    size = TV.SIZE
+    sk = {**c["front_sk"], "nose": c["front_sk"].get("nose", c["front_sk"]["head_c"])}
+    on = white(c["front"])
+    m = skeleton_map.draw(sk, size, 7)
+    cells = [on, np.where(m.any(2, keepdims=True), m, (on * 0.45 + 140).astype(np.uint8))]
+    for v in ("side", "front"):
+        if f"{v}_rgba" in c:
+            cells += [skeleton_map.draw(c["side_sk"] if v == "side" else c["open_sk"], size), white(c[f"{v}_rgba"]), COLOURS[c[f"{v}_parts"]]]
+    return np.hstack([cv2.copyMakeBorder(x, 0, 0, 0, 6, cv2.BORDER_CONSTANT, value=(225, 225, 225)) for x in cells])
+
+
+def save(c: dict, shows: list, out: pathlib.Path, seconds: float):
+    d = out / c["name"]
+    d.mkdir(parents=True, exist_ok=True)
+    for s in shows:
+        n = f"{s['motion']}" + ("" if s["view"] in ("side", "front") else f"_{s['view']}")
+        film.gif(s["frames"], d / f"{n}.gif", back=(255, 255, 255))
+        film.mp4(film.scene(s["frames"], s, repeat=max(1, round(4 * 30 / len(s["frames"])))), d / f"{n}.mp4")
+    film.sheet({s["motion"]: s for s in shows}, d / "sheet.png")
+    cv2.imwrite(str(d / "steps.png"), steps_picture(c)[..., ::-1])
+    info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "picked": c.get("picked"),
+            "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},
+            "motions": {s["motion"]: {"view": s["view"], "frames": len(s["frames"]), "source": library.load()[1][s["motion"]]["clip"]} for s in shows},
+            "seconds": round(seconds, 1)}
+    (d / "info.json").write_text(json.dumps(info, indent=1))
+    return info
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("picture", help="a picture, or a folder of pictures")
+    ap.add_argument("--motions", nargs="+", default=["auto"], help="names from Code/motion/library.py, or auto")
+    ap.add_argument("--out", default="out")
+    ap.add_argument("--view", choices=["side", "front", "given", "mixed"])
+    ap.add_argument("--lora")
+    ap.add_argument("--parts")
+    a = ap.parse_args()
+    src = pathlib.Path(a.picture)
+    files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else [src]
+    studio, out = Studio(a.lora, a.parts), pathlib.Path(a.out)
+    for f in files:
+        t = time.time()
+        c = studio.read(f, out)
+        names = a.motions
+        if names == ["auto"]:
+            import pick_motion
+            c["picked"] = pick_motion.pick(c["front"])
+            names = c["picked"]["motions"]
+        shows = [studio.perform(c, m, a.view) for m in names]
+        info = save(c, shows, out, time.time() - t)
+        print(f"{f.name}: {', '.join(names)} -> {out / c['name']} ({info['seconds']} s)", flush=True)
+
+
+if __name__ == "__main__":
+    main()

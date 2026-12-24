@@ -331,12 +331,16 @@ def animate(p: Puppet, moves: dict, height: int = 512, margin: float = 0.05, sup
         for name in p.layers:
             v = bend(p.layers[name], p.sk, q)
             lo, hi = np.minimum(lo, v.min(0)), np.maximum(hi, v.max(0))
-    solid = np.nonzero(p.parts > 0)[0]
-    scale = height * (1 - 2 * margin) / max(np.ptp(solid), 1)
+    ys, xs = np.nonzero(p.parts > 0)
+    scale = height * (1 - 2 * margin) / max(np.ptp(ys), 1)  # the standing figure has the same height in every motion
     pad = margin * height / scale
     size = np.ceil((hi - lo + 2 * pad) * scale).astype(int)
     size += size % 2
     offset = pad - lo
     frames = [draw(p, q, tuple(int(x) for x in size), offset, scale, supersample) for q in poses]
     kp = {k: (np.stack([q[k] for q in poses]) + offset) * scale for k in joints}
-    return frames, {"scale": scale, "joints": kp, "ground": (p.ground + offset[1]) * scale, "speed": moves["speed"] * scale}
+    torso = np.nonzero(np.isin(p.parts, (TORSO, HEAD)))[1]
+    return frames, {"scale": scale, "joints": kp, "ground": (p.ground + offset[1]) * scale, "speed": moves["speed"] * scale,
+                    "origin_x": (float(p.sk["pelvis"][0]) + offset[0]) * scale, "body_height": float(np.ptp(ys) * scale),
+                    "body_width": float((np.percentile(torso, 95) - np.percentile(torso, 5)) * scale) if len(torso) else 40.0,
+                    "air": moves["air"] * scale}

@@ -1,0 +1,242 @@
+"""Teach FLUX.2 [klein] to draw the same character from another side and in a wanted pose (a LoRA).
+
+  python Code/train/turn.py cache --split train       pictures -> latents, once
+  python Code/train/turn.py train --name turn1 --steps 4000
+  python Code/train/turn.py look  --name turn1        pictures of held-out characters, with the 4-step model
+
+Training pairs: Code/synth3d/pairs.py. Characters of the test split are never in the training pairs.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import json
+import math
+import pathlib
+import sys
+import time
+
+import cv2
+import numpy as np
+import torch
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "Code" / d) for d in ("pipeline", "synth3d", "motion")]
+import klein as K  # noqa: E402
+
+PAIRS, RUNS = ROOT / ".work" / "data" / "pairs", ROOT / ".work" / "runs"
+W, H = K.SIZE
+h, w = H // 16, W // 16
+
+
+def read(p):
+    im = cv2.imread(str(p))
+    if im is None:
+        raise FileNotFoundError(p)
+    return im[..., ::-1]
+
+
+def half(m):
+    return cv2.resize(m, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
+
+
+def labels(split):
+    f = PAIRS / split / "labels.jsonl"
+    return sorted((json.loads(x) for x in open(f, encoding="utf-8")), key=lambda r: r["id"])
+
+
+def cache(split: str, batch: int = 12):
+    d = PAIRS / split
+    rows = labels(split)
+    f, done_f = d / "latents.f16", d / "latents.json"
+    per = 128 * (2 * h * w + (h // 2) * (w // 2))
+    have = json.loads(done_f.read_text()) if done_f.exists() else {"ids": [], "view": []}
+    known = set(have["ids"])
+    rows = [r for r in rows if r["id"] not in known]
+    print(f"{split}: {len(known)} already done, {len(rows)} to do", flush=True)
+    vae, t0 = K.Vae(), time.time()
+
+    def item(r):
+        n = f"{r['id']:06d}"
+        parts = cv2.imread(str(d / f"{n}_tgt_parts.png"), 0)
+        on = cv2.resize((cv2.dilate(parts, np.ones((9, 9), np.uint8)) > 0).astype(np.uint8) * 255, (w, h), interpolation=cv2.INTER_AREA) > 25
+        return read(d / f"{n}_src.png"), read(d / f"{n}_tgt.png"), half(read(d / f"{n}_map.png")), on
+
+    with open(f, "ab") as out, open(d / "latents_on.u8", "ab") as out_on, cf.ThreadPoolExecutor(8) as ex:
+        for i in range(0, len(rows), batch):
+            chunk = rows[i:i + batch]
+            src, tgt, pose, on = map(np.stack, zip(*ex.map(item, chunk)))
+            z = [vae.encode(x).half().cpu().numpy().reshape(len(chunk), -1) for x in (src, tgt, pose)]
+            block = np.concatenate(z, 1)
+            assert block.shape[1] == per
+            block.tofile(out), on.astype(np.uint8).tofile(out_on)
+            have["ids"] += [r["id"] for r in chunk]
+            have["view"] += [r["view"] for r in chunk]
+            if i // batch % 25 == 0:
+                print(f"{i + len(chunk)}/{len(rows)} {(i + len(chunk)) / (time.time() - t0):.1f} per second", flush=True)
+    done_f.write_text(json.dumps(have))
+
+
+class Data:
+    def __init__(self, split):
+        d = PAIRS / split
+        self.meta = json.loads((d / "latents.json").read_text())
+        n = len(self.meta["ids"])
+        self.z = np.memmap(d / "latents.f16", np.float16, "r").reshape(n, -1)
+        self.on = np.memmap(d / "latents_on.u8", np.uint8, "r").reshape(n, -1)
+        self.n = n
+
+    def get(self, idx):
+        a = 128 * h * w
+        z = torch.from_numpy(np.stack([self.z[i] for i in idx]).astype(np.float32))
+        cut = (z[:, :a].reshape(-1, 128, h, w), z[:, a:2 * a].reshape(-1, 128, h, w), z[:, 2 * a:].reshape(-1, 128, h // 2, w // 2))
+        return *cut, torch.from_numpy(np.stack([self.on[i] for i in idx]).astype(np.float32)), [self.meta["view"][i] for i in idx]
+
+
+def noise_level(n, mu, g):
+    """Mostly noisy pictures: that is where the shape and the pose are decided, and where the 4-step model works."""
+    s = torch.sigmoid(torch.randn(n, generator=g))
+    s = math.exp(mu) * s / (1 + (math.exp(mu) - 1) * s)
+    u = torch.rand(n, generator=g)
+    return torch.where(torch.rand(n, generator=g) < 0.15, u, s).clamp(0.005, 1.0)
+
+
+def train(a):
+    run = RUNS / a.name
+    run.mkdir(parents=True, exist_ok=True)
+    text = {k: K.text_embedding(p).to("cuda") for k, p in K.PROMPTS.items()}
+    data = Data(a.split)
+    net = K.load_net(K.BASE, small=a.small)
+    params = K.add_lora(net, a.rank)
+    named = {n: p for n, p in net.named_parameters() if n.endswith((".down", ".up"))}
+    net.enable_gradient_checkpointing()
+    net.train()
+    opt = torch.optim.AdamW(params, lr=a.lr, betas=(0.9, 0.99), weight_decay=1e-3)
+    step, slow = 0, {n: p.detach().clone() for n, p in named.items()}
+    last = run / "last.pt"
+    if last.exists():
+        s = torch.load(last, map_location="cuda")
+        step = s["step"]
+        for n, p in named.items():
+            p.data.copy_(s["lora"][n])
+        slow = {n: v.cuda() for n, v in s["slow"].items()}
+        opt.load_state_dict(s["opt"])
+        print("continuing from step", step, flush=True)
+    (run / "settings.json").write_text(json.dumps({**vars(a), "pairs": data.n, "parameters": sum(p.numel() for p in params),
+                                                   "prompts": K.PROMPTS}, indent=1))
+    img_ids, txt_ids = K.places()
+    tokens = h * w
+    mu = K.shift_mu(tokens, 28)
+    g = torch.Generator().manual_seed(1000 + step)
+    rng = np.random.default_rng(1000 + step)
+    order = []
+    log = open(run / "log.jsonl", "a", encoding="utf-8")
+    t0, seen, total = time.time(), 0, 0.0
+    print(f"{data.n} pairs, {sum(p.numel() for p in params) / 1e6:.1f} M trained numbers, {torch.cuda.memory_allocated() / 1e9:.1f} GB on the card", flush=True)
+    while step < a.steps:
+        lr = a.lr * min(1, (step + 1) / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / a.steps)))
+        for q in opt.param_groups:
+            q["lr"] = lr
+        for _ in range(a.accumulate):
+            if len(order) < a.batch:
+                order = rng.permutation(data.n).tolist() + order
+            idx = [order.pop() for _ in range(a.batch)]
+            src, tgt, pose, on, view = data.get(idx)
+            src, tgt, pose, on = (x.cuda(non_blocking=True) for x in (src, tgt, pose, on))
+            x0 = K.pack(tgt)
+            eps = torch.randn(x0.shape, generator=g).cuda()
+            s = noise_level(len(idx), mu, g).cuda()
+            xt = (1 - s[:, None, None]) * x0 + s[:, None, None] * eps
+            inp = torch.cat([xt, K.pack(src), K.pack(pose)], 1).to(torch.bfloat16)
+            v = net(hidden_states=inp, timestep=s.to(torch.bfloat16), guidance=None, encoder_hidden_states=torch.cat([text[k] for k in view]),
+                    txt_ids=txt_ids, img_ids=img_ids, return_dict=False)[0][:, :tokens].float()
+            err = ((v - (eps - x0)) ** 2).mean(-1)
+            weight = 0.25 + 0.75 * on
+            loss = (err * weight).sum() / weight.sum()
+            (loss / a.accumulate).backward()
+            total, seen = total + loss.item(), seen + 1
+        torch.nn.utils.clip_grad_norm_(params, 1.0)
+        opt.step()
+        opt.zero_grad(set_to_none=True)
+        step += 1
+        keep = min(0.998, (step + 1) / (step + 10))
+        with torch.no_grad():
+            for n, p in named.items():
+                slow[n].lerp_(p, 1 - keep)
+        if step % 25 == 0:
+            rec = {"step": step, "loss": round(total / seen, 5), "lr": lr, "seconds": round(time.time() - t0, 1),
+                   "card_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2)}
+            log.write(json.dumps(rec) + "\n"), log.flush()
+            print(rec, flush=True)
+            total, seen = 0.0, 0
+        pause = (run / "pause").exists()
+        if step % a.save == 0 or step == a.steps or pause:
+            K.save_lora({n: v for n, v in slow.items()}, run / f"step{step:05d}.safetensors", {"step": step, "rank": a.rank})
+            torch.save({"step": step, "lora": {n: p.detach().cpu() for n, p in named.items()}, "slow": {n: v.cpu() for n, v in slow.items()},
+                        "opt": opt.state_dict()}, last.with_suffix(".tmp"))
+            last.with_suffix(".tmp").replace(last)
+        if pause:
+            print("asked to pause at step", step, flush=True)
+            return
+    print("finished at step", step, flush=True)
+
+
+def newest(name):
+    return sorted((RUNS / name).glob("step*.safetensors"))[-1]
+
+
+def look(a):
+    """Front picture | skeleton | drawn by the model | true picture, for held-out characters."""
+    rows = labels("test")[: a.n]
+    vae = K.Vae()
+    d = PAIRS / "test"
+    trip = [(read(d / f"{r['id']:06d}_src.png"), read(d / f"{r['id']:06d}_map.png"), read(d / f"{r['id']:06d}_tgt.png")) for r in rows]
+    src = torch.cat([vae.encode(t[0][None]) for t in trip])
+    pose = torch.cat([vae.encode(half(t[1])[None]) for t in trip])
+    text = {k: K.text_embedding(p) for k, p in K.PROMPTS.items()}
+    net = K.load_net(K.BASE if a.base else K.FAST, small=a.small)
+    if a.name != "none":
+        f = pathlib.Path(a.lora) if a.lora else newest(a.name)
+        print("weights", f)
+        K.fold_lora(net, K.load_lora(f), a.strength)
+    out = []
+    t0 = time.time()
+    for i, r in enumerate(rows):
+        z = K.sample(net, text[r["view"]], src[i:i + 1], pose[i:i + 1], K.first_noise(a.seed), steps=a.steps_draw)
+        out.append(vae.decode(z)[0])
+    print(f"{(time.time() - t0) / len(rows):.2f} s per picture")
+    cells = [cv2.resize(np.hstack([t[0], t[1], o, t[2]]), None, fx=0.32, fy=0.32, interpolation=cv2.INTER_AREA) for t, o in zip(trip, out)]
+    rows_ = [np.hstack(cells[i:i + 3]) for i in range(0, len(cells) - 2, 3)]
+    f = RUNS / (a.name if a.name != "none" else "") / f"look_{'base' if a.base else 'fast'}_{a.tag}.png"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(f), np.vstack(rows_)[..., ::-1])
+    print(f)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("job", choices=["cache", "train", "look", "text"])
+    ap.add_argument("--split", default="train")
+    ap.add_argument("--name", default="turn1")
+    ap.add_argument("--steps", type=int, default=4000)
+    ap.add_argument("--rank", type=int, default=32)
+    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--batch", type=int, default=1)
+    ap.add_argument("--accumulate", type=int, default=2)
+    ap.add_argument("--save", type=int, default=250)
+    ap.add_argument("--small", action="store_true", help="keep the frozen weights in 8 bits (4 GB less)")
+    ap.add_argument("--base", action="store_true")
+    ap.add_argument("--n", type=int, default=12)
+    ap.add_argument("--seed", type=int, default=5)
+    ap.add_argument("--steps_draw", type=int, default=4)
+    ap.add_argument("--strength", type=float, default=1.0)
+    ap.add_argument("--lora")
+    ap.add_argument("--tag", default="0")
+    a = ap.parse_args()
+    if a.job == "cache":
+        cache(a.split)
+    elif a.job == "text":
+        for k, p in {**K.PROMPTS, "empty": ""}.items():
+            print(k, tuple(K.text_embedding(p).shape))
+    else:
+        {"train": train, "look": look}[a.job](a)

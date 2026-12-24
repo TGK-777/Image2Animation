@@ -1,0 +1,100 @@
+"""Draw a character from another side: the picture and a skeleton go in, a clean cut-out picture comes out."""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import cv2
+import numpy as np
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "synth3d"), str(HERE.parent / "motion")]
+import looks  # noqa: E402
+import skeleton_map  # noqa: E402
+
+SIZE = (576, 704)
+GROUND = 670
+
+
+def place(rgba: np.ndarray, sk: dict, height: float) -> tuple[np.ndarray, dict, float]:
+    """Put the character on the model's canvas: feet on the floor line, `height` pixels tall, in the middle."""
+    on = rgba[..., 3] > 127
+    ys, xs = np.nonzero(on)
+    top, bottom, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    s = min(height / (bottom - top), (SIZE[0] - 16) / (right - left))
+    A = np.array([[s, 0, SIZE[0] / 2 - s * (left + right) / 2], [0, s, GROUND - s * bottom]], np.float64)
+    a = rgba[..., 3:].astype(np.float32) / 255
+    pre = np.dstack([rgba[..., :3] * a, a * 255]).astype(np.float32)
+    if s < 1:  # average before shrinking
+        k = max(0.01, (1 / s - 1) * 0.5)
+        pre = cv2.GaussianBlur(pre, (0, 0), k)
+    out = cv2.warpAffine(pre, A.astype(np.float32), SIZE, flags=cv2.INTER_LINEAR if s < 1 else cv2.INTER_CUBIC)
+    alpha = np.clip(out[..., 3:], 0, 255)
+    rgb = out[..., :3] / np.maximum(alpha / 255, 1e-3)
+    pic = np.dstack([rgb, alpha]).clip(0, 255).round().astype(np.uint8)
+    return pic, {k: A[:, :2] @ np.asarray(v, float) + A[:, 2] for k, v in sk.items()}, s
+
+
+def key_for(rgba: np.ndarray) -> tuple:
+    return looks.key_colour([{"rgb": rgba[..., :3].astype(np.float32), "alpha": rgba[..., 3] / 255.0}])
+
+
+def on_key(rgba: np.ndarray, key: tuple) -> np.ndarray:
+    a = rgba[..., 3:].astype(np.float32) / 255
+    return (rgba[..., :3] * a + np.array(key, np.float32) * (1 - a)).round().clip(0, 255).astype(np.uint8)
+
+
+def cut_out(rgb: np.ndarray, key: tuple, soft: float = 34.0, start: float = 16.0) -> np.ndarray:
+    """Remove the plain background of a drawn picture. Edge pixels get their own colour back."""
+    border = np.concatenate([rgb[:10].reshape(-1, 3), rgb[:, :10].reshape(-1, 3), rgb[:, -10:].reshape(-1, 3)]).astype(np.float32)
+    back = np.median(border, 0)
+    if np.linalg.norm(back - np.array(key)) > 90:
+        back = np.array(key, np.float32)
+    x = rgb.astype(np.float32)
+    d = np.linalg.norm(x - back, axis=2)
+    a = np.clip((d - start) / soft, 0, 1)
+    # Drop specks and keep the body in one piece.
+    n, lab, stat, _ = cv2.connectedComponentsWithStats((a > 0.5).astype(np.uint8), connectivity=8)
+    if n > 1:
+        big = stat[1:, cv2.CC_STAT_AREA].max()
+        ok = np.isin(lab, [i for i in range(1, n) if stat[i, cv2.CC_STAT_AREA] > 0.004 * big])
+        a = np.where(cv2.dilate(ok.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0, a, 0)
+        # Pixels of the background's colour inside the body (an eye, a button) are not holes unless they are large.
+        hole = ((a <= 0.5) & ~_outside(a <= 0.5)).astype(np.uint8)
+        m, hl, hs, _ = cv2.connectedComponentsWithStats(hole, connectivity=4)
+        small = np.isin(hl, [i for i in range(1, m) if hs[i, cv2.CC_STAT_AREA] < 0.0012 * big])
+        a = np.where(small, 1.0, a)
+    c = (x - back * (1 - a[..., None])) / np.maximum(a[..., None], 0.05)
+    return np.dstack([np.where(a[..., None] > 0, c, x), a * 255]).clip(0, 255).round().astype(np.uint8)
+
+
+def _outside(free: np.ndarray) -> np.ndarray:
+    f = np.pad(free.astype(np.uint8), 1, constant_values=1)
+    cv2.floodFill(f, None, (0, 0), 2)
+    return f[1:-1, 1:-1] == 2
+
+
+class Turner:
+    """The drawing model with our training folded in."""
+
+    def __init__(self, lora=None, small: bool = True, base: bool = False, strength: float = 1.0):
+        import klein as K
+        self.K = K
+        self.text = {k: K.text_embedding(p) for k, p in K.PROMPTS.items()}
+        self.vae = K.Vae()
+        self.net = K.load_net(K.BASE if base else K.FAST, small=small)
+        if lora is not None:
+            K.fold_lora(self.net, K.load_lora(lora), strength)
+
+    def draw(self, picture: np.ndarray, poses: list, view: str, seed: int = 5, steps: int = 4, batch: int = 4) -> list:
+        """picture: RGB on a plain colour, SIZE. poses: skeletons (joint -> x, y). Returns RGB pictures."""
+        K = self.K
+        src = self.vae.encode(picture[None])
+        maps = np.stack([cv2.resize(skeleton_map.draw(p, SIZE), (SIZE[0] // 2, SIZE[1] // 2), interpolation=cv2.INTER_AREA) for p in poses])
+        out = []
+        for i in range(0, len(poses), batch):
+            pose = self.vae.encode(maps[i:i + batch])
+            n = len(pose)
+            z = K.sample(self.net, self.text[view], src.expand(n, -1, -1, -1), pose, K.first_noise(seed, n), steps=steps)
+            out += list(self.vae.decode(z))
+        return out

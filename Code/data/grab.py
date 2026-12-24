@@ -1,7 +1,7 @@
 """Download big files in pieces over many connections, continue after a break, and check the result.
 
   python Code/data/grab.py flux        FLUX.2 [klein] 4B: text encoder, VAE, base and distilled transformer (24 GB)
-  python Code/data/grab.py style       100STYLE walking styles (1.5 GB)
+  python Code/data/grab.py siglip      SigLIP 2, looks at a picture and says what it shows (1.5 GB)
 """
 from __future__ import annotations
 
@@ -106,10 +106,9 @@ def flux():
     hub("black-forest-labs/FLUX.2-klein-base-4B", base, ("model_index.json", "README", "LICENSE", "scheduler/", "transformer/"))
 
 
-def style():
-    grab("https://zenodo.org/records/8127870/files/100STYLE.zip?download=1", ROOT / "data" / "motion" / "100STYLE.zip",
-         connections=8, md5="3cf627852fd8192024c04a8d0ef49583")
+def siglip():
+    hub("google/siglip2-base-patch16-224", ROOT / "models" / "siglip2-base", ("",))
 
 
 if __name__ == "__main__":
-    {"flux": flux, "style": style}[sys.argv[1]]()
+    {"flux": flux, "siglip": siglip}[sys.argv[1]]()
