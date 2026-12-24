@@ -22,9 +22,9 @@ BONE_NAMES = ("torso", "head", "uarm_l", "farm_l", "uarm_r", "farm_r",
 
 def load_rgba(path) -> np.ndarray:
     """BGRA uint8. An image with no alpha channel is treated as having a plain background."""
-    im = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    im = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_UNCHANGED)  # imread cannot open Hebrew file names on Windows
     if im is None:
-        raise FileNotFoundError(path)
+        raise ValueError(f"not a picture: {path}")
     if im.ndim == 2:
         im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
     if im.shape[2] == 3:

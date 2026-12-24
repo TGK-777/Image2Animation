@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "Code"), str(ROOT / "Code" / "eval"), str(ROOT / "Code" / "pipeline")]
 
 import report as N  # noqa: E402
-from final_deck import BLUE, GREEN, GREY, INK, MUTED, ORANGE, PINK, YELLOW, FinalDeck, P  # noqa: E402
+from final_deck import BLUE, GREEN, GREY, INK, MUTED, ORANGE, YELLOW, FinalDeck, P  # noqa: E402
 
 VIS, FINAL = ROOT / "Visuals", ROOT / "Visuals" / "final"
 missing = []
@@ -286,7 +286,7 @@ def build() -> FinalDeck:
 
     s = d.slide("52 motions recorded from people", notes="CMU motion capture and 100STYLE. Each clip was cut to a repeating piece and checked by eye.")
     pic(d, s, "recorded_motions.png", 0.6, 1.45, 8.0, 5.45, "Twelve of the recorded motions")
-    d.text(s, [P("Motion that suits the character", size=18, bold=True, color=ORANGE), P(f"SigLIP 2 compares the picture with 21 kinds of character. Each kind has a way of walking and an action: a knight marches and boxes, a ninja sneaks.", size=16),
+    d.text(s, [P("Motion that suits the character", size=18, bold=True, color=ORANGE), P("SigLIP 2 compares the picture with 21 kinds of character. Each kind has a way of walking and an action: a knight marches and boxes, a ninja sneaks.", size=16),
                P(f"Right on {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures that were not used to choose the words. Guessing: {pct(choice.get('by_guessing'), 1)}.", size=16)], 8.9, 1.6, 3.83, 4.4)
 
     for M, name in ((real, "40 real drawings"), (syn, "38 3D characters")):

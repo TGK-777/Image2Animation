@@ -111,7 +111,6 @@ def main():
 
 def _air(motion):
     """How high above the floor the lower foot is, in leg lengths."""
-    import retarget
     from bvh import J
     low = []
     for s in "lr":

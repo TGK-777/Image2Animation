@@ -10,7 +10,6 @@ Also writes parade.mp4: all characters of the call walking over one floor, each 
 from __future__ import annotations
 
 import argparse
-import json
 import pathlib
 import sys
 import time

@@ -21,7 +21,7 @@ LIMB = {"arm_l": ((UARM_L, FARM_L), ("l_sho", "l_elb", "l_wri")), "arm_r": ((UAR
         "leg_r": ((THIGH_R, SHIN_R, FOOT_R), ("r_hip", "r_knee", "r_ank", "r_toe"))}
 # Back to front. In the side view the character faces right, so its right side is the near one.
 ORDER = {"side": ("arm_l", "cape", "leg_l", "leg_r", "body", "arm_r"), "mixed": ("arm_l", "cape", "leg_l", "leg_r", "body", "arm_r"),
-         "front": ("cape", "leg_r", "leg_l", "body", "arm_r", "arm_l")}
+         "front": ("cape", "hips", "leg_r", "leg_l", "body", "arm_r", "arm_l")}
 
 
 @dataclass
@@ -173,6 +173,92 @@ def _mesh(mask: np.ndarray, step: float):
     return verts[used], remap[tris]
 
 
+def _away(mask: np.ndarray) -> np.ndarray:
+    """How far every pixel is from the mask."""
+    return cv2.distanceTransform((~mask).astype(np.uint8), cv2.DIST_L2, 5)
+
+
+def grown_together(rgb: np.ndarray, solid: np.ndarray, parts: np.ndarray, r: float) -> bool:
+    """Have the legs the colour of the body where they meet it (an animal, trousers)? Not so: a robot, bare legs under a skirt.
+    A drawn line between the two counts a little against it. r: half the thickness of a leg."""
+    trunk = parts == TORSO
+    grey = rgb @ np.array([0.3, 0.59, 0.11], np.float32)
+    lab = cv2.cvtColor(rgb.astype(np.float32), cv2.COLOR_RGB2LAB)
+    k, z = 2 * max(2, int(0.25 * r)) + 1, 2 * max(2, int(0.06 * r)) + 1
+    plain = solid & (grey > cv2.blur(grey, (2 * k + 1,) * 2) - 0.12)
+    darkest = cv2.erode(np.where(solid, lab[..., 0], 100).astype(np.float32), np.ones((z, z), np.uint8))
+
+    def tone(m):  # mean colour of the pixels of m around every place, without the lines
+        n = cv2.blur((m & plain).astype(np.float32), (k, k))
+        return cv2.blur(lab * (m & plain)[..., None], (k, k)) / np.maximum(n, 1e-6)[..., None], n > 0.05
+    body, there = tone(trunk)
+    same, line = [], []
+    for leg in (THIGH_L, THIGH_R):
+        colour, here = tone(parts == leg)
+        border = trunk & (_away(parts == leg) < 1.6) & (_away(~solid) > 0.2 * r) & here & there
+        same.append((np.linalg.norm(colour - body, axis=2) < 16)[border])
+        line.append((darkest < np.minimum(colour, body)[..., 0] - 20)[border])
+    same, line = np.concatenate(same), np.concatenate(line)
+    return len(same) > 9 and same.mean() - 0.25 * line.mean() > 0.33
+
+
+def _along(verts, parts, labels, joints, r0: float, r1: float) -> list:
+    """Place of each vertex along the limb, for the smooth bend at each joint."""
+    H, W = parts.shape
+    weights = []
+    for k in range(1, len(joints) - 1):
+        up, dn = joints[k - 1] - joints[k], joints[k + 1] - joints[k]
+        nu, nd = max(np.linalg.norm(up), 1e-6), max(np.linalg.norm(dn), 1e-6)
+        cut = dn / nd - up / nu  # the bend line splits the angle between the two bones
+        n = np.linalg.norm(cut)
+        cut = cut / n if n > 0.2 else dn / nd
+        band = (0.75 * (r0 if k == 1 else r1)) + 1
+        band = min(band, 0.45 * nu, 0.45 * nd) if k == 1 else min(band, 0.35 * nu)
+        w = _smooth(((verts - joints[k]) @ cut) / (2 * band) + 0.5)
+        # Away from the joint the body-part map decides: a staff in the hand moves with the forearm as one stiff piece.
+        soft = lambda m: cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.5, 0.3 * r0))
+        place = np.clip(verts.round().astype(int), 0, [W - 1, H - 1])
+        lower = soft(np.isin(parts, labels[k:]))[place[:, 1], place[:, 0]]
+        upper = soft(np.isin(parts, labels[:k]))[place[:, 1], place[:, 0]]
+        known = lower + upper
+        side = np.where(known > 0.02, lower / np.maximum(known, 1e-6), w)
+        far = _smooth((np.linalg.norm(verts - joints[k], axis=1) - 1.6 * r0) / (0.8 * r0))
+        weights.append((1 - far) * w + far * _smooth(side))
+    return weights
+
+
+def _hips(layers: dict, names: list, parts: np.ndarray, step: float):
+    """Seen from the front a leg swings out sideways. Where it has grown together with the body, the zone between the two is
+    one skin: it stays with the body at one end, moves with the leg at the other and is stretched in between."""
+    H, W = parts.shape
+    trunk = layers["body"].tex[..., 3] > 0.5
+    legs = {n: (layers[n].tex[..., 3] > 0.5) & ~trunk for n in names}
+    any_leg = np.logical_or.reduce(list(legs.values()))
+    reach = 1.1 * max(layers[n].data["width"][0] for n in names)
+    to_trunk, to = _away(trunk), {n: _away(m) for n, m in legs.items()}
+    to_leg = np.minimum.reduce(list(to.values()))
+    deep = np.full((H, W), reach, np.float32)  # how far down the skin goes: only a little where the two legs touch each other
+    if len(names) == 2:
+        deep = np.where(any_leg, np.clip(0.3 * reach + np.maximum(*to.values()), None, reach), reach)
+    zone = (trunk & (to_leg < reach) & (parts != HEAD)) | (any_leg & (to_trunk < deep))
+    tex = np.zeros((H, W, 4), np.float32)
+    for n in names:
+        tex = np.where((zone & legs[n])[..., None], layers[n].tex, tex)
+        layers[n].tex[legs[n] & (to_trunk < 0.85 * deep)] = 0  # shown by the skin
+    tex = np.where((zone & (layers["body"].tex[..., 3] > 0.02))[..., None], layers["body"].tex, tex)
+    layers["body"].tex[trunk & (to_leg < 0.85 * reach) & (parts != HEAD)] = 0
+    verts, tris = _mesh(tex[..., 3] > 0.05, step)
+    at = np.clip(verts.round().astype(int), 0, [W - 1, H - 1])
+    read = lambda m: m[at[:, 1], at[:, 0]]
+    share = np.ones(len(verts))  # of the first leg; the crotch lies between both, further down each leg is on its own
+    if len(names) == 2:
+        share = _smooth(0.5 + (read(to[names[1]]) - read(to[names[0]])) / (2 * np.maximum(0.5 * reach - 1.6 * read(to_trunk), 1)))
+    return Layer("hips", tex.astype(np.float32), verts, tris,
+                 {"leg": _smooth(0.5 + read(to_trunk) / (2 * read(deep)) - read(to_leg) / (2 * reach)), "share": share,
+                  "legs": [Layer(n, tex, verts, tris, {**layers[n].data, "weights": _along(verts, parts, LIMB[n][0], layers[n].data["joints"], *layers[n].data["width"])})
+                           for n in names]})
+
+
 def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: float = 0.86) -> Puppet:
     """rgba: uint8 (R, G, B, A) picture of the character; parts: label map; sk: joints in the same pixels."""
     H, W = parts.shape
@@ -187,12 +273,13 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     ground = float(ys.max() if len(ys) else np.nonzero(solid)[0].max())
     foot_height = float(np.clip(ground - max(sk["l_ank"][1], sk["r_ank"][1]), 0.01 * height, 0.12 * height))
     layers = {}
-    limbs = np.isin(parts, (UARM_L, FARM_L, UARM_R, FARM_R))
     arm_r = 0.03 * height
     rim = max(2.0, 0.012 * height)
     ink = outline(rgb, solid, height)
     grow = lambda m, r: cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(np.ceil(r)) + 1,) * 2)) > 0
 
+    thick = np.mean([half_width((parts == t) & solid, sk[f"{s}_hip"], sk[f"{s}_knee"], 0.035 * height) for s, t in (("l", THIGH_L), ("r", THIGH_R))])
+    one_skin = view == "front" and grown_together(rgb, solid, parts, thick)
     for name, (labels, chain) in LIMB.items():
         own = np.isin(parts, labels) & (alpha > 0.05)
         joints = np.stack([sk[c] for c in chain])
@@ -217,12 +304,19 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             top = _disc((H, W), joints[0], r0)
             before = ORDER[view][ORDER[view].index(name) + 1:]  # only what is drawn in front of it can hide it
             cover = np.isin(parts, sum((LIMB[n][0] if n in LIMB else {"cape": (CAPE,)}.get(n, (TORSO,)) for n in before), ()))
-            hidden = (top | ((line > 0) & cover)) & ~own
             seam = np.zeros((H, W), bool)
-            if name.startswith("leg"):  # also a strip under the edge of the body, or a gap opens there when the leg turns
+            if one_skin:
+                top[:] = False
+                cover &= parts != TORSO
+            hidden = (top | ((line > 0) & cover)) & ~own
+            if name.startswith("leg") and not one_skin:  # also a strip under the edge of the body, or a gap opens there when the leg turns
                 strip = grow(own & solid, 0.45 * r0) & (parts == TORSO)
+                if view == "front":  # only straight on: a piece at the side would come out under the body
+                    d = (joints[1] - joints[0]) / max(np.linalg.norm(joints[1] - joints[0]), 1e-6)
+                    strip &= np.abs((np.arange(W) - joints[0][0]) * d[1] - (np.arange(H)[:, None] - joints[0][1]) * d[0]) < r0
+                else:
+                    seam = strip & grow(~solid, 0.4 * r0)  # at the rim of the figure: the picture itself, with its line
                 hidden = (hidden | strip) & (parts != CAPE)
-                seam = strip & grow(~solid, 0.4 * r0)  # at the rim of the figure: the picture itself, with its line
             hidden &= ~((parts == 0) & ~_disc((H, W), joints[0], 0.8 * r0))
             known, source = _inside(own & solid, rim), rgb
             if view == "side" and name.endswith("_l"):  # the far arm and leg look like the near ones
@@ -249,27 +343,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
         a = a.astype(np.float32)
         tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
         verts, tris = _mesh(mask, step)
-        # Place of each vertex along the limb, for the smooth bend at each joint.
-        weights = []
-        for k in range(1, len(chain) - 1):
-            up, dn = joints[k - 1] - joints[k], joints[k + 1] - joints[k]
-            nu, nd = max(np.linalg.norm(up), 1e-6), max(np.linalg.norm(dn), 1e-6)
-            cut = dn / nd - up / nu  # the bend line splits the angle between the two bones
-            n = np.linalg.norm(cut)
-            cut = cut / n if n > 0.2 else dn / nd
-            band = (0.75 * (r0 if k == 1 else r1)) + 1
-            band = min(band, 0.45 * nu, 0.45 * nd) if k == 1 else min(band, 0.35 * nu)
-            w = _smooth(((verts - joints[k]) @ cut) / (2 * band) + 0.5)
-            # Away from the joint the body-part map decides: a staff in the hand moves with the forearm as one stiff piece.
-            soft = lambda m: cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.5, 0.3 * r0))
-            place = np.clip(verts.round().astype(int), 0, [W - 1, H - 1])
-            lower = soft(np.isin(parts, labels[k:]))[place[:, 1], place[:, 0]]
-            upper = soft(np.isin(parts, labels[:k]))[place[:, 1], place[:, 0]]
-            known = lower + upper
-            side = np.where(known > 0.02, lower / np.maximum(known, 1e-6), w)
-            far = _smooth((np.linalg.norm(verts - joints[k], axis=1) - 1.6 * r0) / (0.8 * r0))
-            weights.append((1 - far) * w + far * _smooth(side))
-        layers[name] = Layer(name, tex, verts, tris, {"joints": joints, "chain": chain, "weights": weights})
+        weights = _along(verts, parts, labels, joints, r0, r1)
+        layers[name] = Layer(name, tex, verts, tris, {"joints": joints, "chain": chain, "weights": weights, "width": (r0, r1)})
         if len(tris):  # nearer bones over farther ones: the forearm is drawn over the upper arm
             w = sum(weights)[tris].mean(1)
             layers[name].tris = tris[np.argsort(w, kind="stable")]
@@ -309,6 +384,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     w = np.where(hw + tw > 1e-3, hw / np.maximum(hw + tw, 1e-3), verts[:, 1] < sk["neck"][1])
     tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
     layers["body"] = Layer("body", tex, verts, tris, {"head": _smooth(w)})
+    if one_skin and ("leg_l" in layers or "leg_r" in layers):
+        layers["hips"] = _hips(layers, [n for n in ("leg_l", "leg_r") if n in layers], parts, step)
     hangs = parts == CAPE
     if hangs.sum() > 0.002 * solid.sum():  # a cape goes on behind the legs, from its left edge to its right one
         goes_on = np.zeros_like(hangs)
@@ -347,6 +424,10 @@ def bend(layer: Layer, sk: dict, pose: dict) -> np.ndarray:
     """New place of every vertex. pose: joint -> (x, y)."""
     v = layer.verts
     ang = lambda d: np.arctan2(d[1], d[0])
+    if layer.name == "hips":
+        w, share = layer.data["leg"][:, None], layer.data["share"][:, None]
+        moved = [bend(x, sk, pose) for x in layer.data["legs"]]
+        return w * (share * moved[0] + (1 - share) * moved[-1]) + (1 - w) * bend(Layer("body", layer.tex, v, layer.tris, {"head": np.zeros(len(v))}), sk, pose)
     if layer.name in ("body", "cape"):
         rest, now = sk["neck"] - sk["pelvis"], pose["neck"] - pose["pelvis"]
         turn = _wrap(ang(now) - ang(rest))

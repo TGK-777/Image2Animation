@@ -248,7 +248,7 @@ def save(c: dict, shows: list, out: pathlib.Path, seconds: float, walk: str = "w
         film.mp4(film.scene(s["frames"], s, repeat=max(1, round(4 * 30 / len(s["frames"])))), d / f"{n}.mp4")
     film.sheet({s["motion"]: s for s in shows}, d / "sheet.png")
     film.game(shows, d / "play.html", c.get("title", c["name"].replace("_", " ")), c["picture"], walk, c["on_paper"], words)
-    cv2.imwrite(str(d / "steps.png"), steps_picture(c)[..., ::-1])
+    cv2.imencode(".png", steps_picture(c)[..., ::-1])[1].tofile(d / "steps.png")  # imwrite cannot write into folders with a Hebrew name
     info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "warning": c.get("warning"), "looks_like": c.get("picked"),
             "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},
             "front_view": "the picture itself" if c.get("front_free") else "drawn with free arms",

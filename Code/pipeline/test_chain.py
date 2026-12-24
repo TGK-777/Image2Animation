@@ -226,6 +226,34 @@ def test_a_moved_arm_comes_off_the_body():
     assert out[y, x, 3] < 50, "and not where it was"
 
 
+def test_legs_swing_out_without_a_gap():
+    """Seen from the front: trousers or an animal keep one unbroken skin between body and legs, a robot keeps its loose legs."""
+    sk, im, lab = person(leg=180)
+    x, hip = sk["pelvis"].astype(int)
+    crotch = hip + 60
+    for d, thigh in ((1, P.THIGH_L), (-1, P.THIGH_R)):  # wide thighs that meet in the middle; the body ends in a point between them
+        shape = np.array([[x + 48 * d, hip + 12], [x + 50 * d, hip + 90], [x + 6 * d, hip + 90], [x, crotch], [x, hip + 40]], np.int32)
+        cv2.fillPoly(lab, [shape], thigh)
+    cv2.fillPoly(lab, [np.array([[x - 48, hip], [x + 48, hip], [x + 48, hip + 12], [x, crotch - 2], [x - 48, hip + 12]], np.int32)], P.TORSO)
+    one = np.zeros_like(im)
+    one[lab > 0] = (240, 160, 40, 255)
+    wide = {k: v.copy() for k, v in sk.items()}
+    for s, d in (("l", 1), ("r", -1)):
+        c, n = np.cos(np.radians(32)), np.sin(np.radians(32)) * d
+        for j in ("knee", "ank", "toe"):
+            wide[f"{s}_{j}"] = sk[f"{s}_hip"] + np.array([[c, n], [-n, c]]) @ (sk[f"{s}_{j}"] - sk[f"{s}_hip"])
+    size, off = (lab.shape[1] + 200, lab.shape[0]), (100, 0)
+    p = P.build(one, lab, sk, "front")
+    assert "hips" in p.layers
+    rest = P.draw(p, sk, size, off)[:, 100:-100]
+    assert np.abs(film.over(rest, (255, 255, 255)).astype(int) - film.over(one, (255, 255, 255))).mean() < 1.0
+    a = P.draw(p, wide, size, off)[:, 100:-100, 3] > 127
+    assert a[hip: crotch - 12, x - 38: x + 38].all(), "a gap between body and legs"
+    two = one.copy()
+    two[np.isin(lab, (P.THIGH_L, P.THIGH_R)), :3] = (40, 60, 220)
+    assert "hips" not in P.build(two, lab, sk, "front").layers
+
+
 def page(sk, extra=None):
     """A pen drawing on badly lit, ruled paper."""
     H, W = 640, 460
