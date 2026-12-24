@@ -102,7 +102,7 @@ def make(a):
         d = OUT / a.set / name
         d.mkdir(parents=True, exist_ok=True)
         info = json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
-        if a.missing and all(w in info for w in a.who):
+        if a.missing and all("failed" not in info.get(w, {"failed": 1}) for w in a.who):
             continue
         if "old" in a.who and "old" not in info:
             old_system(path, d, studio, info)

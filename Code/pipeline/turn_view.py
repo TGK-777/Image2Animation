@@ -1,6 +1,7 @@
 """Draw a character from another side: the picture and a skeleton go in, a clean cut-out picture comes out."""
 from __future__ import annotations
 
+import gc
 import os
 import pathlib
 import sys
@@ -12,6 +13,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "synth3d"), str(HERE.parent / "motion")]
 import looks  # noqa: E402
 import skeleton_map  # noqa: E402
+from paper import rim_share  # noqa: E402
 
 SIZE = (576, 704)
 GROUND = 670
@@ -68,6 +70,7 @@ def cut_out(rgb: np.ndarray, key: tuple, soft: float = 34.0, start: float = 16.0
         m, hl, hs, _ = cv2.connectedComponentsWithStats(hole, connectivity=4)
         small = np.isin(hl, [i for i in range(1, m) if hs[i, cv2.CC_STAT_AREA] < (0.0012 if asked else 9) * big])
         a = np.where(small, 1.0, a)
+    a = np.minimum(a, rim_share(d, a > 0.02))
     c = (x - back * (1 - a[..., None])) / np.maximum(a[..., None], 0.05)
     return np.dstack([np.where(a[..., None] > 0, c, x), a * 255]).clip(0, 255).round().astype(np.uint8)
 
@@ -106,6 +109,19 @@ class Turner:
 
     def draw(self, picture: np.ndarray, poses: list, view: str, seed: int = 5, steps: int = 4, batch: int = 4) -> list:
         """picture: RGB on a plain colour, SIZE. poses: skeletons (joint -> x, y). Returns RGB pictures."""
+        import torch
+        try:
+            return self._draw(picture, poses, view, seed, steps, batch)
+        except torch.cuda.OutOfMemoryError:
+            if not self.tight:
+                raise
+        # After many pictures the little memory is cut into small pieces: let everything go and draw once more.
+        gc.collect()
+        self.ahead.rest()
+        self.empty()
+        return self._draw(picture, poses, view, seed, steps, batch)
+
+    def _draw(self, picture, poses, view, seed, steps, batch):
         K, batch = self.K, 1 if self.tight else batch
         src = self.vae.encode(picture[None])
         maps = np.stack([cv2.resize(skeleton_map.draw(p, SIZE), (SIZE[0] // 2, SIZE[1] // 2), interpolation=cv2.INTER_AREA) for p in poses])
@@ -115,6 +131,7 @@ class Turner:
             n = len(pose)
             z = K.sample(self.net, self.text[view], src.expand(n, -1, -1, -1), pose, K.first_noise(seed, n), steps=steps)
             if self.tight:
+                self.ahead.rest()
                 self.empty()
             out += list(self.vae.decode(z))
             if self.tight:

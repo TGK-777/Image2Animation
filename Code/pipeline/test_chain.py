@@ -148,6 +148,30 @@ def test_cloth_and_legs():
     assert not np.isin(out[360:470], (P.THIGH_L, P.THIGH_R)).any() and np.isin(out[500:540], (P.SHIN_L, P.SHIN_R)).any()
 
 
+def test_a_cape_hangs_behind_the_legs():
+    """Same hem as a robe, but beside the legs another colour than on them: the legs stay legs, the cape gets its own layer."""
+    sk, im, lab = person()
+    shape = np.array([[150, 330], [250, 330], [285, 500], [115, 500]])
+    fill = np.zeros_like(lab)
+    cv2.fillConvexPoly(fill, shape, 1)
+    behind = (fill > 0) & (lab == 0)
+    im2, lab2 = im.copy(), lab.copy()
+    im2[behind] = (30, 50, 170, 255)
+    lab2[behind] = P.TORSO
+    lab2[behind & (np.arange(lab.shape[1])[None] > 200)] = P.THIGH_L  # the network's mistake
+    assert (PA.cloth(lab2, im2[..., :3], sk, "front") == lab2).all(), "not a robe"
+    out = PA.cape(lab2, im2[..., :3], sk)
+    zone = np.zeros_like(behind)
+    zone[375:495] = True
+    assert (out[behind & zone] == P.CAPE).mean() > 0.95
+    assert (out[(lab > 0) & zone] == lab[(lab > 0) & zone]).mean() > 0.92, "all but the pixels at the very edge"
+    p = P.build(im2, out, sk, "front")
+    assert "cape" in p.layers
+    drawn = P.draw(p, sk, im.shape[1::-1])
+    both = cv2.erode(((im2[..., 3] > 127) & (drawn[..., 3] > 127)).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    assert np.abs(im2[both][:, :3].astype(int) - drawn[both][:, :3]).mean() < 7
+
+
 def test_the_old_walk_was_one_fixed_motion():
     """What the first version did: the same formula for everybody. Two different bodies, the same movement."""
     def kp(sk):

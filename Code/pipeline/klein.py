@@ -120,10 +120,25 @@ class Small(nn.Module):
 
     @property
     def weight(self):
-        return self.w8.to(self.s.device, non_blocking=True).to(torch.bfloat16) * self.s
+        return self.w8.to(self.s.device, non_blocking=True).to(torch.bfloat16).mul_(self.s)
 
     def forward(self, x):
         return F.linear(x, self.weight, self.bias)
+
+
+class _Frozen(torch.autograd.Function):
+    """x times a frozen weight. Nothing large is kept for the backward pass: the weight is unpacked a second time."""
+
+    @staticmethod
+    def forward(ctx, x, layer):
+        ctx.layer = layer
+        ctx.save_for_backward(x.new_zeros(1))
+        return F.linear(x, layer.weight, layer.bias)
+
+    @staticmethod
+    def backward(ctx, g):
+        ctx.saved_tensors  # in a checkpointed block this computes the block again, which brings its weights to the card
+        return g @ ctx.layer.weight, None
 
 
 class FromFile(nn.Module):
@@ -141,13 +156,15 @@ class FromFile(nn.Module):
     @property
     def weight(self):
         if self.here is not None:
-            return self.here.to(torch.bfloat16) * self.s
+            return self.here.to(torch.bfloat16).mul_(self.s)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # the file is read-only and nobody writes to it
             t = torch.from_numpy(self.w8)
-        return t.to(self.s.device).view(torch.float8_e4m3fn).to(torch.bfloat16) * self.s
+        return t.to(self.s.device).view(torch.float8_e4m3fn).to(torch.bfloat16).mul_(self.s)
 
     def forward(self, x):
+        if torch.is_grad_enabled() and x.requires_grad:
+            return _Frozen.apply(x, self)
         return F.linear(x, self.weight, self.bias)
 
 
@@ -155,54 +172,87 @@ class Ahead:
     """Brings the weights of the next block to the card while the card still works on this one.
 
     Set way = 1 before the forward pass and way = -1 before the backward pass, which goes through the blocks in reverse.
-    ring: after the last block comes the first one again, as when a picture is drawn in several steps."""
+    ring: after the last block comes the first one again, as when a picture is drawn in several steps.
+    The weights always go to the same two places on the card, so its memory is not cut into small pieces."""
 
     def __init__(self, net, device="cuda", ring: bool = False):
-        self.ring = ring
+        self.ring, self.last = ring, None
         self.blocks = [*net.transformer_blocks, *net.single_transformer_blocks]
         self.files = [[m for m in b.modules() if isinstance(m, FromFile)] for b in self.blocks]
-        self.device, self.cuda, self.way, self.coming = device, device == "cuda", 1, {}
+        self.cuda, self.way = device == "cuda", 1
+        self.coming, self.held = {}, {}  # block -> job that brings it; block -> its place on the card
         self.worker = cf.ThreadPoolExecutor(1)
-        size = max(sum(m.w8.size for m in f) for f in self.files)
-        self.desk = torch.empty(size, dtype=torch.uint8, pin_memory=self.cuda)  # pages from here reach the card fastest
+        self.device, self.size = device, max(sum(m.w8.size for m in f) for f in self.files)
+        self.desk = torch.empty(self.size, dtype=torch.uint8, pin_memory=self.cuda)  # pages from here reach the card fastest
+        self.free = [(None, None)] * 2  # (place on the card, the last work of the card that reads it)
         self.lane = torch.cuda.Stream() if self.cuda else None
         for i, b in enumerate(self.blocks):
             b.register_forward_pre_hook(lambda m, x, i=i: self._enter(i))
-            b.register_forward_hook(lambda m, x, y, i=i: self._leave(i))
+            b.register_forward_hook(lambda m, x, y, i=i: self._leave(i) if self.way == 1 else None)
 
-    def _load(self, i):
+    def _load(self, i, place, last_use):
         desk, at, out = self.desk.numpy(), 0, []
         for m in self.files[i]:
             n = m.w8.size
             np.copyto(desk[at: at + n], m.w8.reshape(-1))
             out.append((at, n, m.w8.shape))
             at += n
-        if not self.cuda:
-            return [self.desk[a: a + n].clone().view(shape).view(torch.float8_e4m3fn) for a, n, shape in out], None
-        with torch.cuda.stream(self.lane):
-            whole = self.desk[:at].to(self.device, non_blocking=True)
-            done = self.lane.record_event()
-        done.synchronize()  # only this helper thread waits; the desk is free again afterwards
-        return [whole[a: a + n].view(shape).view(torch.float8_e4m3fn) for a, n, shape in out], whole
+        if self.cuda:
+            with torch.cuda.stream(self.lane):
+                if last_use is not None:  # the card may still be reading what lies there
+                    self.lane.wait_event(last_use)
+                place[:at].copy_(self.desk[:at], non_blocking=True)
+                done = self.lane.record_event()
+            done.synchronize()  # only this helper thread waits; the desk is free again afterwards
+        else:
+            place[:at].copy_(self.desk[:at])
+        return [place[a: a + n].view(shape).view(torch.float8_e4m3fn) for a, n, shape in out], place
 
-    def _want(self, i):
+    def _want(self, i, now=False):
         if self.ring:
             i %= len(self.blocks)
-        if 0 <= i < len(self.blocks) and i not in self.coming:
-            self.coming[i] = self.worker.submit(self._load, i)
+        if not 0 <= i < len(self.blocks) or i in self.coming or i in self.held:
+            return
+        if not self.free and now:  # both places are taken: give up what was brought too early
+            for j in list(self.coming):
+                self.free.append((self.coming.pop(j).result()[1], None))
+            for j in list(self.held):
+                self._leave(j)
+        if self.free:
+            place, last_use = self.free.pop(0)
+            if place is None:
+                place = torch.empty(self.size, dtype=torch.uint8, device=self.device)
+            self.coming[i] = self.worker.submit(self._load, i, place, last_use)
 
     def _enter(self, i):
-        self._want(i)
+        if self.last not in (None, i):  # in the backward pass a block is left without a word: its end is not computed again
+            self._leave(self.last)
+        self.last = i
+        self._want(i, now=True)
         self._want(i + self.way)
-        parts, whole = self.coming.pop(i).result()
-        if whole is not None:
-            whole.record_stream(torch.cuda.current_stream())
-        for m, w in zip(self.files[i], parts):
-            m.here = w
+        if i in self.coming:
+            parts, self.held[i] = self.coming.pop(i).result()
+            for m, w in zip(self.files[i], parts):
+                m.here = w
 
     def _leave(self, i):
-        for m in self.files[i]:
-            m.here = None
+        if i in self.held:
+            for m in self.files[i]:
+                m.here = None
+            self.free.append((self.held.pop(i), torch.cuda.current_stream().record_event() if self.cuda else None))
+
+    def forget(self):
+        """Let go of everything, also after a pass that broke off in the middle."""
+        for job in self.coming.values():
+            self.free.append((job.result()[1], None))
+        self.coming.clear()
+        for i in list(self.held):
+            self._leave(i)
+
+    def rest(self):
+        """Give the two places back while something else needs the room."""
+        self.forget()
+        self.free = [(None, None)] * 2
 
 
 class Lora(nn.Module):
@@ -214,8 +264,8 @@ class Lora(nn.Module):
         nn.init.kaiming_uniform_(self.down, a=math.sqrt(5))
 
     def forward(self, x):
-        d = F.linear(F.linear(x, self.down.to(x.dtype)), self.up.to(x.dtype))
-        return self.base(x) + d * self.scale
+        y = self.base(x)  # added in place: with large layers every extra copy counts
+        return y.add_(F.linear(F.linear(x, self.down.to(x.dtype)), self.up.to(x.dtype)), alpha=self.scale)
 
 
 TARGETS = (".attn.to_q", ".attn.to_k", ".attn.to_v", ".attn.to_out.0", ".ff.linear_in", ".ff.linear_out",

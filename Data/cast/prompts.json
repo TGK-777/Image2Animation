@@ -1,0 +1,54 @@
+{
+ "model": "FLUX.2 [klein] 4B, 4 steps, 576 x 704",
+ "use": "for showing only, not in any measurement",
+ "pictures": {
+  "knight.png": {
+   "seed": 11,
+   "prompt": "Full body picture of one knight in shining armor with a red plume on the helmet, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Flat vector cartoon with clean dark outlines. Plain white background, nothing else in the picture."
+  },
+  "zombie.png": {
+   "seed": 12,
+   "prompt": "Full body picture of one green zombie in torn clothes, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. American comic book, bold ink lines and flat colours. Plain white background, nothing else in the picture."
+  },
+  "robot.png": {
+   "seed": 13,
+   "prompt": "Full body picture of one friendly retro robot with round eyes and an antenna, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Children's book illustration with thick outlines. Plain white background, nothing else in the picture."
+  },
+  "grandfather.png": {
+   "seed": 14,
+   "prompt": "Full body picture of one old man with a white beard, a cardigan and round glasses, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Soft watercolour with thin pencil outlines. Plain white background, nothing else in the picture."
+  },
+  "ninja.png": {
+   "seed": 15,
+   "prompt": "Full body picture of one ninja in dark blue clothes with a red headband, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Anime cel shading. Plain white background, nothing else in the picture."
+  },
+  "princess.png": {
+   "seed": 16,
+   "prompt": "Full body picture of one fairy princess in a short pink dress with small wings, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Storybook gouache painting. Plain white background, nothing else in the picture."
+  },
+  "superhero.png": {
+   "seed": 17,
+   "prompt": "Full body picture of one superhero in a yellow and blue suit with a short red cape, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Vintage comic print with halftone dots. Plain white background, nothing else in the picture."
+  },
+  "cat.png": {
+   "seed": 18,
+   "prompt": "Full body picture of one orange cat standing on two legs like a person, wearing a green scarf, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Cute mascot design, flat colours and thick outlines. Plain white background, nothing else in the picture."
+  },
+  "pirate.png": {
+   "seed": 19,
+   "prompt": "Full body picture of one pirate captain with a black hat, a long coat and an eye patch, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Hand painted fantasy game art. Plain white background, nothing else in the picture."
+  },
+  "dinosaur.png": {
+   "seed": 20,
+   "prompt": "Full body picture of one small green dinosaur standing on two legs like a person, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Wax crayon drawing on paper. Plain white background, nothing else in the picture."
+  },
+  "boxer.png": {
+   "seed": 21,
+   "prompt": "Full body picture of one muscular boxer with red gloves and blue shorts, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Pixel art game sprite with large square pixels. Plain white background, nothing else in the picture."
+  },
+  "clown.png": {
+   "seed": 22,
+   "prompt": "Full body picture of one funny clown with colourful trousers and big shoes, standing upright, seen from the front, facing the viewer, arms hanging a little away from the body, legs slightly apart, head and both feet completely visible. Marker drawing with uneven lines. Plain white background, nothing else in the picture."
+  }
+ }
+}

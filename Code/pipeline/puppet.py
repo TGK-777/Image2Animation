@@ -15,12 +15,13 @@ from scipy import ndimage
 
 # Labels of the body-part map (the same as Code/synth3d/character.py, + 1; 0 is background).
 TORSO, HEAD, UARM_L, FARM_L, UARM_R, FARM_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R = range(1, 13)
+CAPE = 13  # not from the network: parts.cape finds it
 LIMB = {"arm_l": ((UARM_L, FARM_L), ("l_sho", "l_elb", "l_wri")), "arm_r": ((UARM_R, FARM_R), ("r_sho", "r_elb", "r_wri")),
         "leg_l": ((THIGH_L, SHIN_L, FOOT_L), ("l_hip", "l_knee", "l_ank", "l_toe")),
         "leg_r": ((THIGH_R, SHIN_R, FOOT_R), ("r_hip", "r_knee", "r_ank", "r_toe"))}
 # Back to front. In the side view the character faces right, so its right side is the near one.
-ORDER = {"side": ("arm_l", "leg_l", "leg_r", "body", "arm_r"), "mixed": ("arm_l", "leg_l", "leg_r", "body", "arm_r"),
-         "front": ("leg_r", "leg_l", "body", "arm_r", "arm_l")}
+ORDER = {"side": ("arm_l", "cape", "leg_l", "leg_r", "body", "arm_r"), "mixed": ("arm_l", "cape", "leg_l", "leg_r", "body", "arm_r"),
+         "front": ("cape", "leg_r", "leg_l", "body", "arm_r", "arm_l")}
 
 
 @dataclass
@@ -116,6 +117,39 @@ def _trace(colour: np.ndarray, shape: np.ndarray, where: np.ndarray, ink) -> np.
     return colour * (1 - band) + tone.astype(np.float32) * band
 
 
+def _twin(rgb, parts, labels, joints, other_labels, other_joints, reach):
+    """The other arm (or leg) laid over the bones of this one: what it looks like where the picture hides it.
+    Only the limb itself, not what its hand holds. Returns (colours, which bone's piece: 1, 2, ... or 0)."""
+    H, W = parts.shape
+    gy, gx = np.mgrid[0:H, 0:W].astype(np.float32)
+    colour, where = np.zeros((H, W, 3), np.float32), np.zeros((H, W), np.uint8)
+    for k, other in enumerate(other_labels):
+        a, d = joints[k], joints[k + 1] - joints[k]
+        a2, d2 = other_joints[k], other_joints[k + 1] - other_joints[k]
+        l, l2 = max(np.linalg.norm(d), 1e-6), max(np.linalg.norm(d2), 1e-6)
+        u, u2 = d / l, d2 / l2
+        along, across = (gx - a[0]) * u[0] + (gy - a[1]) * u[1], (gy - a[1]) * u[0] - (gx - a[0]) * u[1]
+        qx = (a2[0] + along * l2 / l * u2[0] - across * u2[1]).astype(np.float32)
+        qy = (a2[1] + along * l2 / l * u2[1] + across * u2[0]).astype(np.float32)
+        there = cv2.remap((parts == other).astype(np.uint8), qx, qy, cv2.INTER_NEAREST) > 0
+        there &= (np.abs(across) < reach) & (along < 1.6 * l) & (where == 0)
+        colour[there] = cv2.remap(rgb, qx, qy, cv2.INTER_LINEAR)[there]
+        where[there] = k + 1
+    return colour, where
+
+
+def _pair(rgb: np.ndarray, one: np.ndarray, other: np.ndarray, joints: np.ndarray, reach: float) -> bool:
+    """Are these two arms alike? A glove on one hand only or a sword in it gives a no."""
+    if one.sum() < 40 or other.sum() < 40:
+        return other.sum() >= 40
+    tone = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
+    ys, xs = np.nonzero(one)
+    d = joints[2] - joints[1]
+    t = np.clip(((xs - joints[1][0]) * d[0] + (ys - joints[1][1]) * d[1]) / max(d @ d, 1e-6), 0, 1.5)
+    away = np.hypot(xs - joints[1][0] - t * d[0], ys - joints[1][1] - t * d[1]) > reach
+    return bool(np.linalg.norm(tone[one].mean(0) - tone[other].mean(0)) < 18 and away.mean() < 0.12)
+
+
 def _mesh(mask: np.ndarray, step: float):
     """Triangles of a regular grid that cover the mask."""
     grown = cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8))
@@ -181,11 +215,27 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             for k, r in ((0, r0), (1, r1)):
                 cv2.line(line, tuple(int(v) for v in joints[k]), tuple(int(v) for v in joints[k + 1]), 1, max(1, int(1.8 * r)))
             top = _disc((H, W), joints[0], r0)
-            hidden = (top | ((line > 0) & (parts != HEAD))) & ~own
-            hidden &= (parts > 0) | top  # behind the picture's own pixels only; the round top may reach past them
+            before = ORDER[view][ORDER[view].index(name) + 1:]  # only what is drawn in front of it can hide it
+            cover = np.isin(parts, sum((LIMB[n][0] if n in LIMB else {"cape": (CAPE,)}.get(n, (TORSO,)) for n in before), ()))
+            hidden = (top | ((line > 0) & cover)) & ~own
+            if name.startswith("leg"):
+                hidden &= parts != CAPE
             hidden &= ~((parts == 0) & ~_disc((H, W), joints[0], 0.8 * r0))
+            known, source = _inside(own & solid, rim), rgb
+            if view == "side" and name.endswith("_l"):  # the far arm and leg look like the near ones
+                near = LIMB[name[:-1] + "r"]
+                look, piece = _twin(rgb, parts, labels, joints, near[0], np.stack([sk[c] for c in near[1]]), 2.2 * r0)
+                there = piece > 0
+                if name == "arm_l" and (parts == labels[0]).sum() < 0.6 * (piece == 1).sum() \
+                        and _pair(rgb, (parts == labels[1]) & solid, (parts == near[0][1]) & solid, joints, 2.2 * r0):
+                    own, hidden = np.zeros_like(own), there.copy()  # most of its upper half is hidden: take the near arm whole
+                there &= hidden | cover | (own & grow(cover, rim))  # also the line along which the picture cut this limb
+                source = np.where(there[..., None], look, rgb)
+                hidden |= there
+                own = own & ~there
+                known |= there
             mask = own | hidden
-            colour = np.where(own[..., None], rgb, _spread(rgb, _inside(own & solid, rim), 0.25 * r0))
+            colour = np.where((own | known)[..., None], source, _spread(source, known, 0.25 * r0))
             a = np.where(own, alpha, np.where(hidden, 1.0, 0.0))
         if mask.sum() < 30:
             continue
@@ -237,7 +287,7 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     closed = ndimage.binary_fill_holes(closed > 0)
     near = cv2.dilate((body & solid).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
                       iterations=max(1, int(0.12 * arm_r))) > 0
-    fill = (closed | near) & ~body & solid
+    fill = (closed | near) & ~body & solid & (parts != CAPE)
     colour = np.where(body[..., None], rgb, _spread(rgb, _inside(body & solid, rim), 0.35 * arm_r))
     a = np.where(body, alpha, np.where(fill, 1.0, 0.0)).astype(np.float32)
     # Soften the border between filled and empty, which the picture never showed.
@@ -254,6 +304,23 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     w = np.where(hw + tw > 1e-3, hw / np.maximum(hw + tw, 1e-3), verts[:, 1] < sk["neck"][1])
     tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
     layers["body"] = Layer("body", tex, verts, tris, {"head": _smooth(w)})
+    hangs = parts == CAPE
+    if hangs.sum() > 0.002 * solid.sum():  # a cape goes on behind the legs, from its left edge to its right one
+        goes_on = np.zeros_like(hangs)
+        for y in np.nonzero(hangs.any(1))[0]:
+            x = np.nonzero(hangs[y])[0]
+            goes_on[y, x[0]: x[-1] + 1] = True
+        hull = np.zeros((H, W), np.uint8)  # and never beyond its own outline
+        cv2.fillConvexPoly(hull, cv2.convexHull(cv2.findNonZero(hangs.astype(np.uint8))), 1)
+        goes_on = (goes_on | grow(hangs, 0.05 * height)) & (hull > 0) & solid & ~hangs & ~np.isin(parts, (FOOT_L, FOOT_R))
+        known = _inside(hangs & solid, 0.5 * rim)
+        if known.any():  # goes on in its own colour, not in that of its lines
+            off = np.linalg.norm(rgb - np.median(rgb[known], 0), axis=2)
+            known &= off <= np.percentile(off[known], 70)
+        colour = np.where(hangs[..., None], rgb, _spread(rgb, known, 0.03 * height))
+        a = np.where(hangs, alpha, np.where(goes_on, 1.0, 0.0)).astype(np.float32)
+        verts, tris = _mesh(a > 0.05, step)
+        layers["cape"] = Layer("cape", np.dstack([colour * a[..., None], a]).astype(np.float32), verts, tris, {"head": np.zeros(len(verts))})
     if view == "side":
         for name in ("arm_l", "leg_l"):  # the far side is a little darker, as in game sprites
             if name in layers:
@@ -274,7 +341,7 @@ def bend(layer: Layer, sk: dict, pose: dict) -> np.ndarray:
     """New place of every vertex. pose: joint -> (x, y)."""
     v = layer.verts
     ang = lambda d: np.arctan2(d[1], d[0])
-    if layer.name == "body":
+    if layer.name in ("body", "cape"):
         rest, now = sk["neck"] - sk["pelvis"], pose["neck"] - pose["pelvis"]
         turn = _wrap(ang(now) - ang(rest))
         stretch = np.clip(np.linalg.norm(now) / max(np.linalg.norm(rest), 1e-6), 0.4, 2.5)

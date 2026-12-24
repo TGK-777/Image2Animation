@@ -123,15 +123,19 @@ def train(a):
     net.enable_gradient_checkpointing()
     net.train()
     ahead = K.Ahead(net) if a.file else None
-    opt = torch.optim.AdamW(params, lr=a.lr, betas=(0.9, 0.99), weight_decay=1e-3)
-    step, slow = 0, {n: p.detach().clone() for n, p in named.items()}
+    # the trained numbers, their averages and the optimizer's memory live in main memory; only a working copy is on the card
+    names = list(named)
+    master = [named[n].detach().cpu().clone().requires_grad_() for n in names]
+    opt = torch.optim.AdamW(master, lr=a.lr, betas=(0.9, 0.99), weight_decay=1e-3)
+    step, slow = 0, {n: p.detach().clone() for n, p in zip(names, master)}
     last = run / "last.pt"
     if last.exists():
-        s = torch.load(last, map_location="cuda")
+        s = torch.load(last, map_location="cpu")
         step = s["step"]
-        for n, p in named.items():
+        for n, p in zip(names, master):
             p.data.copy_(s["lora"][n])
-        slow = {n: v.cuda() for n, v in s["slow"].items()}
+            named[n].data.copy_(s["lora"][n])
+        slow = dict(s["slow"])
         opt.load_state_dict(s["opt"])
         print("continuing from step", step, flush=True)
     (run / "settings.json").write_text(json.dumps({**vars(a), "pairs": data.n, "parameters": sum(p.numel() for p in params),
@@ -172,13 +176,20 @@ def train(a):
             (loss / a.accumulate).backward()
             total, seen = total + loss.item(), seen + 1
         torch.nn.utils.clip_grad_norm_(params, 1.0)
+        for n, p in zip(names, master):
+            p.grad = named[n].grad.cpu()
+            named[n].grad = None
         opt.step()
-        opt.zero_grad(set_to_none=True)
         step += 1
         keep = min(0.998, (step + 1) / (step + 10))
         with torch.no_grad():
-            for n, p in named.items():
+            for n, p in zip(names, master):
+                named[n].copy_(p)
                 slow[n].lerp_(p, 1 - keep)
+        if a.cap:
+            torch.cuda.empty_cache()  # under a tight cap: no small free pieces left over from the last step
+        if step <= 3:
+            print(f"step {step}: {torch.cuda.max_memory_allocated() / 1e9:.2f} GB needed, {torch.cuda.max_memory_reserved() / 1e9:.2f} GB taken", flush=True)
         if step % 25 == 0:
             rec = {"step": step, "loss": round(total / seen, 5), "lr": lr, "seconds": round(time.time() - t0, 1),
                    "card_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2)}
@@ -189,8 +200,8 @@ def train(a):
         pause = short or (run / "pause").exists()
         if step % a.save == 0 or step == a.steps or pause:
             K.save_lora({n: v for n, v in slow.items()}, run / f"step{step:05d}.safetensors", {"step": step, "rank": a.rank})
-            torch.save({"step": step, "lora": {n: p.detach().cpu() for n, p in named.items()}, "slow": {n: v.cpu() for n, v in slow.items()},
-                        "opt": opt.state_dict()}, last.with_suffix(".tmp"))
+            torch.save({"step": step, "lora": {n: p.detach() for n, p in zip(names, master)}, "slow": slow, "opt": opt.state_dict()},
+                       last.with_suffix(".tmp"))
             last.with_suffix(".tmp").replace(last)
         if pause:
             print("memory is short, saved" if short else "asked to pause", "at step", step, flush=True)

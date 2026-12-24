@@ -120,22 +120,48 @@ def cut_out(rgb: np.ndarray, net_alpha: np.ndarray | None = None, size: int = 90
     if best is None:
         return None
     c = best[0]
+    rim = np.concatenate([x[:6].reshape(-1, 3), x[-6:].reshape(-1, 3), x[:, :6].reshape(-1, 3), x[:, -6:].reshape(-1, 3)])
+    digital = np.median(rim, 0).min() >= 249  # made on a computer, on plain white
     if net_alpha is not None:
-        both = _agree(c, cv2.resize(net_alpha, (w, h), interpolation=cv2.INTER_AREA) / 255.0)
+        u = cv2.resize(net_alpha, (w, h), interpolation=cv2.INTER_AREA) / 255.0
+        painted = ((i <= t) & (c > 0)).sum() < 0.35 * (c > 0).sum()  # not a line drawing, whose inside is paper
+        both = _agree(c, u)
         c = c if both is None else both
+        if painted and digital:
+            c = _empty(c, abs(x.astype(int) - np.median(rim, 0)).max(2) <= 3, u)
     edge = np.clip((i - 0.5 * t) / (0.8 * t), 0, 1)
     a = np.where(cv2.erode(c, np.ones((3, 3), np.uint8)) > 0, 1.0, np.where(c > 0, np.maximum(edge, 0.5), 0))
     a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 0.6)
-    rim = np.concatenate([x[:6].reshape(-1, 3), x[-6:].reshape(-1, 3), x[:, :6].reshape(-1, 3), x[:, -6:].reshape(-1, 3)])
-    if np.median(rim, 0).min() >= 249:
-        white = x.astype(np.float32) / 255  # made on a computer, on plain white: the colours are right as they are
+    if digital:
+        white = x.astype(np.float32) / 255  # the colours are right as they are
     else:
         white = np.clip((flat - 0.12) / 0.80, 0, 1)  # paper to pure white, ink a little stronger
         drawn = 1 - white
         lines = drawn.max(2)[(c > 0) & (i > t)]
         if len(lines) and (strong := np.percentile(lines, 85)) < 0.6:  # a faint pencil gets the strength of a normal one
             white = 1 - np.clip(drawn * min(2.2, 0.6 / strong), 0, 1)
+    a = np.minimum(a, rim_share(255 * np.linalg.norm(1 - white, axis=2), a > 0.02))
+    white = np.where(a[..., None] > 0, 1 - (1 - white) / np.maximum(a[..., None], 0.05), white)  # its own colour, without the paper in it
     return np.dstack([white * 255, a * 255]).clip(0, 255).round().astype(np.uint8)
+
+
+def rim_share(far: np.ndarray, figure: np.ndarray) -> np.ndarray:
+    """How much of each pixel at the very edge belongs to the figure. far: how far its colour is from the background's.
+
+    An edge pixel is a mixture of the background and the line just inside it. Taken as it is, it would show as a light seam
+    when an arm passes in front of the body."""
+    deep = cv2.distanceTransform(np.pad(figure, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    share = np.ones(far.shape, np.float32)
+    best = far.astype(np.float32)
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            M = np.float32([[1, 0, dx], [0, 1, dy]])
+            f, p = (cv2.warpAffine(v.astype(np.float32), M, far.shape[::-1]) for v in (far, deep))
+            more = (f > best) & (p > deep + 0.4)  # only a line that lies farther inside
+            best = np.where(more, f, best)
+    rim = figure & (deep <= 2.3)
+    share[rim] = (far / np.maximum(best, 1))[rim]
+    return share
 
 
 def _agree(c: np.ndarray, u: np.ndarray) -> np.ndarray:
@@ -153,6 +179,26 @@ def _agree(c: np.ndarray, u: np.ndarray) -> np.ndarray:
         if _touches(st[k], h, w):
             c = np.where(cv2.dilate((lab == k).astype(np.uint8), ball) > 0, np.where(u > 0.3, c, 0), c)
     return _main(c.astype(np.uint8)) if c.any() else c
+
+
+def _empty(c: np.ndarray, plain: np.ndarray, u: np.ndarray) -> np.ndarray:
+    """In a painted figure on a plain background, what has exactly the background's colour between an arm and the body is background:
+    when it is open to the outside, or when it is closed in and the network does not see it as part of the figure either. (White
+    clothes and beards are kept: they have some shade, or the network is sure of them.)"""
+    h, w = c.shape
+    ball = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(0.004 * h)) + 1,) * 2)  # no way in through thin gaps of a line
+    wide = np.pad(cv2.erode(plain.astype(np.uint8), ball), 1, constant_values=1)
+    cv2.floodFill(wide, None, (0, 0), 2)
+    outside = (cv2.dilate((wide[1:-1, 1:-1] == 2).astype(np.uint8), ball) > 0) & plain & (c > 0)
+    out = c.copy()
+    if outside.sum() < 0.1 * (c > 0).sum():
+        out[outside] = 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats((plain & (out > 0)).astype(np.uint8), connectivity=4)
+    for k in range(1, n):
+        piece = lab == k
+        if st[k, cv2.CC_STAT_AREA] > 1.5e-4 * h * w and np.median(u[piece]) < 0.3:
+            out[piece] = 0
+    return cv2.morphologyEx(out, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
 
 
 def _main(solid: np.ndarray) -> np.ndarray | None:

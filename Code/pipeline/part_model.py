@@ -31,10 +31,13 @@ class PartNet(nn.Module):
         self.down = nn.ModuleList([nn.Sequential(r.maxpool, r.layer1), r.layer2, r.layer3, r.layer4])
         self.up = nn.ModuleList([_double(512 + 256, 256), _double(256 + 128, 128), _double(128 + 64, 64), _double(64 + 64, 48)])
         self.last = nn.Sequential(_double(48 + 6, 32), nn.Conv2d(32, CLASSES, 1))
+        self.light = False  # training: compute the large pictures of the last stages twice instead of keeping them (a third less memory)
         self.register_buffer("mean", torch.tensor([0.485, 0.456, 0.406] * 2).view(1, 6, 1, 1), persistent=False)
         self.register_buffer("std", torch.tensor([0.229, 0.224, 0.225] * 2).view(1, 6, 1, 1), persistent=False)
 
     def forward(self, x):
+        from torch.utils.checkpoint import checkpoint
+        run = (lambda part, v: checkpoint(part, v, use_reentrant=False)) if self.light and self.training else (lambda part, v: part(v))
         x = (x - self.mean) / self.std
         skips = [self.stem(x)]
         for d in self.down:
@@ -42,9 +45,9 @@ class PartNet(nn.Module):
         y = skips.pop()
         for u in self.up:
             s = skips.pop()
-            y = u(torch.cat([F.interpolate(y, size=s.shape[-2:], mode="bilinear", align_corners=False), s], 1))
+            y = run(u, torch.cat([F.interpolate(y, size=s.shape[-2:], mode="bilinear", align_corners=False), s], 1))
         y = F.interpolate(y, size=x.shape[-2:], mode="bilinear", align_corners=False)
-        return self.last(torch.cat([y, x], 1))
+        return run(self.last, torch.cat([y, x], 1))
 
 
 def load(path, device="cuda") -> PartNet:

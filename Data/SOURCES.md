@@ -12,6 +12,7 @@ version of the project. None of the data is stored in this repository; the scrip
 | * Open Source Avatars (ToxSam), about 540 rigged 3D characters in VRM format | training pairs front/side, body parts, synthetic test | CC0 (checked again in every file: characters without CC0 in the file are skipped) | github.com/ToxSam/open-source-avatars |
 | Amateur Drawings (Smith et al. 2023, Meta), a part of it | training and test of the joint finder, test on real drawings | Meta's repository says MIT, the label file says CC BY-NC 4.0: we treat it as non-commercial and credit Meta | github.com/facebookresearch/AnimatedDrawings |
 | 4 test characters in `Data/smoke_inputs` | first tests | made by the team | |
+| 12 characters in `Data/cast` | showing only, in no measurement | made by us with FLUX.2 [klein] 4B from the sentences in `Data/cast/prompts.json` | `Code/demo/cast.py` |
 
 CMU asks for this sentence: *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created
 with funding from NSF EIA-0196217.*

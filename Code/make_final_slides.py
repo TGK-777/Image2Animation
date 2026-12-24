@@ -208,12 +208,20 @@ def build() -> FinalDeck:
     d.text(s, "Both checks are automatic tests in the repository.", 0.6, 6.3, 12.13, 0.45, 16, MUTED)
 
     # ------------------------------------------------------------------ 13
+    s = d.slide("A zombie walks like a zombie: the motion suits the character", notes=(
+        "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and its own action, both recorded from people. "
+        "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
+    pic(d, s, "cast.gif", 0.6, 1.45, 12.13, 4.7, "Twelve characters, each with the way of walking that the program chose for it")
+    d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Right on {pct(choice.get('right'))} of {choice.get('pictures')} pictures, guessing gives {pct(choice.get('by_guessing'), 1)}. "
+              "These twelve pictures were made from a sentence, for showing only.", 0.6, 6.25, 12.13, 0.65, 15, MUTED)
+
+    # ------------------------------------------------------------------ 14
     s = d.slide("Eight real drawings, not chosen by us", notes=(
         "These are numbers one to eight of the test list, so you see typical results and not our favourites. The drawings are from Meta's public dataset, made by children and adults, and no model of ours was trained on them."))
     pic(d, s, "real.gif", 0.6, 1.45, 12.13, 5.0, "The first eight drawings of the test list and their animations")
     d.text(s, "The first eight of our 40 test drawings. Above: the drawing. Below: the output of one command. Drawings: Amateur Drawings, Meta.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
 
-    # ------------------------------------------------------------------ 14
+    # ------------------------------------------------------------------ 15
     d.section("Errors and effort")
     f = N.load("motion/failures.json") or {}
     s = d.slide("Where it fails, and why", notes=(f.get("notes") or "Failures are shown as they came out."))
@@ -223,7 +231,7 @@ def build() -> FinalDeck:
         d.text(s, [P(it["what"], size=16, bold=True, color=ORANGE), P(it["why"], size=14)], 0.6 + i * 3.08, 4.6, 2.88, 1.45)
     d.text(s, f.get("count", "Counted by eye on all 40 real test drawings: not done yet."), 0.6, 6.15, 12.13, 0.7, 16, fill="F3F4F8", anchor="middle")
 
-    # ------------------------------------------------------------------ 15
+    # ------------------------------------------------------------------ 16
     s = d.slide("Build, measure, look, fix: what each round changed", notes=(
         "We went around this loop many times. Each row is something we saw in the output, its cause, and the change. The checks run as automatic tests, so an old mistake cannot come back unseen."))
     rounds = [["What we saw", "Cause", "What we changed", "Check"],
@@ -235,7 +243,7 @@ def build() -> FinalDeck:
               ["Pale pencil drawings lost their arms", "the line was as light as the paper", "faint pencil is strengthened first", "automatic test"]]
     d.table(s, rounds, 0.6, 1.6, 12.13, [3.5, 2.8, 3.4, 2.9], 15, 0.66, first_bold=True)
 
-    # ------------------------------------------------------------------ 16
+    # ------------------------------------------------------------------ 17
     d.section("Conclusion")
     s = d.slide("Conclusion: the goal is met, with limits we can name", notes="The conclusion uses only numbers from the slides before. The next steps are concrete, with a size and a measure.")
     for i, (a, c, body) in enumerate((("Achieved", GREEN, f.get("achieved") or ["Every character moves in its own way", "One command, from picture to game file", "A trained side view that beats the untrained model"]),
@@ -246,7 +254,7 @@ def build() -> FinalDeck:
         d.text(s, [P(b, size=17, bullet=True) for b in body], 0.6 + i * 4.11, 2.3, 3.8, 3.2)
     d.text(s, f.get("limits") or "Limits: one figure per picture, two legs, seen from the front. A character hidden behind its own hair or cloak can still tear.", 0.6, 5.75, 12.13, 0.95, 17, fill="F3F4F8", anchor="middle")
 
-    # ------------------------------------------------------------------ 17
+    # ------------------------------------------------------------------ 18
     s = d.slide("Now you steer it", dark=True, notes="Open play.html of any character: arrow keys walk and run, space jumps. Or start the live demo and give it a new picture.")
     d.text(s, [P("Arrow keys walk and run, space jumps", size=20), P("Every run writes a page like this. It works without internet.", size=16, color="8D94A8")], 0.6, 1.45, 11, 0.95)
     pic(d, s, "play.png", 0.6, 2.6, 7.4, 4.2, "The playable page")

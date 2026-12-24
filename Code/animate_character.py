@@ -129,18 +129,22 @@ class Studio:
         else:
             rgba, sk = c["front"], c["front_sk"]
         c[f"{view}_rgba"] = rgba
+        if view in ("side", "front"):  # the drawing model does not hit the asked pose exactly: put the joints where the limbs are
+            sk = PA.settle(self.label(rgba, sk, view, robe=False), sk, view)
         labels = self.label(rgba, sk, view)
-        c[f"{view}_parts"] = labels
+        if view in ("side", "front"):
+            sk = PA.settle(labels, sk, view)
+        c[f"{view}_parts"], c[f"{view}_at"] = labels, sk
         c["puppets"][view] = P.build(rgba, labels, sk, "front" if view == "given" else view)
         return c["puppets"][view]
 
-    def label(self, rgba, sk, view) -> np.ndarray:
+    def label(self, rgba, sk, view, robe=True) -> np.ndarray:
         import part_model
         mask = rgba[..., 3] > 12
         full = {**sk, "nose": sk.get("nose", sk["head_c"])}
         on_white = film.over(rgba, (255, 255, 255))
         found = part_model.predict(self.parts, on_white, skeleton_map.draw(full, rgba.shape[1::-1]), mask)
-        return PA.refine(found, on_white, sk, view)
+        return PA.refine(found, on_white, sk, view, robe)
 
     def perform(self, c: dict, motion: str, view: str | None = None, height: int = SCREEN) -> dict:
         """Fit a recorded motion to this character's own proportions and draw all frames."""
@@ -192,7 +196,7 @@ def newest(run: str, file: str) -> pathlib.Path:
 
 
 COLOURS = np.array([[255, 255, 255], [120, 120, 120], [250, 200, 60], [30, 90, 250], [90, 170, 255], [250, 110, 30], [255, 180, 110],
-                    [20, 160, 60], [110, 220, 130], [190, 255, 190], [180, 30, 120], [240, 100, 190], [255, 190, 230]], np.uint8)
+                    [20, 160, 60], [110, 220, 130], [190, 255, 190], [180, 30, 120], [240, 100, 190], [255, 190, 230], [150, 120, 90]], np.uint8)
 
 
 def steps_picture(c: dict) -> np.ndarray:

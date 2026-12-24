@@ -37,6 +37,20 @@ def rows(split):
     return out
 
 
+def turned(kp: dict, rng, upper: float, lower: float) -> dict:
+    """The same skeleton with every arm and leg turned by some degrees: a drawing model does not hit the asked pose exactly."""
+    out = {k: np.array(v, float) for k, v in kp.items()}
+    for s in "lr":
+        for chain in (("sho", "elb", "wri"), ("hip", "knee", "ank", "toe")):
+            j = [f"{s}_{c}" for c in chain]
+            for i, amount in ((0, upper), (1, lower)):
+                a = np.radians(rng.normal(0, amount))
+                turn = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+                for k in j[i + 1:]:
+                    out[k] = out[j[i]] + turn @ (out[k] - out[j[i]])
+    return out
+
+
 def item(job) -> tuple:
     """(picture and skeleton picture, 6 channels uint8; label map). With train=True: disturbed the way real input is."""
     (split, n, kind, kp, _), train = job
@@ -52,6 +66,8 @@ def item(job) -> tuple:
         # The skeleton will come from a joint finder, which is never exact.
         err = rng.choice([0.003, 0.010, 0.022]) * tall
         kp = {k: v + rng.normal(0, err, 2) for k, v in kp.items()}
+        if rng.random() < 0.45:  # so the picture says where a limb is, and the skeleton only which limb it is
+            kp = turned(kp, rng, 11, 8)
         if rng.random() < 0.12:
             k = rng.choice(["l_elb", "r_elb", "l_wri", "r_wri", "l_knee", "r_knee", "l_ank", "r_ank"])
             kp[k] = kp[k] + rng.normal(0, 0.06 * tall, 2)
@@ -73,9 +89,9 @@ def item(job) -> tuple:
     return np.dstack([rgb, sk]), lab
 
 
-def batches(items, size, epochs, workers):
-    """Prepared batches of all epochs, in a new random order every epoch. At most a few wait in memory."""
-    order = [i for e in range(epochs) for i in np.random.default_rng(e).permutation(len(items))[: len(items) // size * size]]
+def batches(items, size, epochs, workers, start=0):
+    """Prepared batches of all epochs, in a new random order every epoch, from batch number `start` on. At most a few wait in memory."""
+    order = [i for e in range(epochs) for i in np.random.default_rng(e).permutation(len(items))[: len(items) // size * size]][start * size:]
     room = mp.get_context("spawn").BoundedSemaphore(6 * size)
 
     def jobs():
@@ -99,17 +115,26 @@ def train(a):
     import torch
     import torch.nn.functional as F
     import part_model as M
+    if a.cap:  # beside other jobs on the card: stop with an error rather than take their room
+        torch.cuda.set_per_process_memory_fraction(a.cap * 1e9 / torch.cuda.get_device_properties(0).total_memory)
     data = rows("train")
     each = len(data) // a.batch
     net = M.PartNet(pretrained=True).cuda().to(memory_format=torch.channels_last)
+    net.light = a.cap > 0
     total = a.epochs * each
     opt = torch.optim.AdamW(net.parameters(), 6e-4, weight_decay=1e-2)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, 6e-4, total_steps=total, pct_start=0.08)
     weight = torch.ones(M.CLASSES).cuda()
     weight[0] = 0.3
     log, t0, n = open(run / "log.jsonl", "a"), time.time(), 0
+    last, pause = run / "last.pt", run / "pause"
+    if last.exists():
+        s = torch.load(last, map_location="cuda")
+        net.load_state_dict(s["net"]), opt.load_state_dict(s["opt"]), sched.load_state_dict(s["sched"])
+        n = s["step"]
+        print("continuing from step", n, flush=True)
     print(f"{len(data)} pictures, {total} steps", flush=True)
-    for x, y in batches(data, a.batch, a.epochs, a.workers):
+    for x, y in batches(data, a.batch, a.epochs, a.workers, n):
         x = torch.from_numpy(x).cuda().permute(0, 3, 1, 2).float().div_(255).to(memory_format=torch.channels_last)
         y = torch.from_numpy(y).cuda().long()
         with torch.autocast("cuda", torch.bfloat16):
@@ -130,6 +155,13 @@ def train(a):
             log.write(json.dumps(r) + "\n"), log.flush(), print(r, flush=True)
         if n % each == 0:
             torch.save({"net": net.state_dict(), "epoch": n // each, "pictures": len(data)}, run / "best.pt")
+        asked = n % 25 == 0 and pause.exists()
+        if (n % 500 == 0 or asked) and n < total:
+            torch.save({"step": n, "net": net.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict()}, last.with_suffix(".tmp"))
+            last.with_suffix(".tmp").replace(last)
+        if asked:
+            print("asked to pause at step", n, flush=True)
+            sys.exit(0)
     print("finished", flush=True)
 
 
@@ -138,7 +170,8 @@ def test(a):
     import parts as RULE
     net = M.load(RUNS / a.name / "best.pt")
     items = rows("test")[: a.n]
-    inter, union = np.zeros((2, 2, 13)), np.zeros((2, 2, 13))
+    inter, union = np.zeros((3, 2, 13)), np.zeros((3, 2, 13))
+    rng = np.random.default_rng(11)
     for one in items:
         split, n, kind, kp, view = one
         x, y = item((one, False))
@@ -146,14 +179,15 @@ def test(a):
         view = 0 if kind == "src" or view == "front" else 1
         ours = M.predict(net, rgb, sk, y > 0)
         rule = RULE.from_skeleton(np.dstack([rgb, (y > 0).astype(np.uint8) * 255]), (y > 0).astype(np.uint8), {k: np.array(v) for k, v in kp.items()})
-        for m, p in enumerate((rule, ours)):
+        off = M.predict(net, rgb, skeleton_map.draw(turned({k: np.array(v, float) for k, v in kp.items()}, rng, 11, 8), y.shape[::-1]), y > 0)
+        for m, p in enumerate((rule, ours, off)):
             for c in range(1, 13):
                 inter[m, view, c] += ((p == c) & (y == c)).sum()
                 union[m, view, c] += ((p == c) | (y == c)).sum()
     iou = inter / np.maximum(union, 1)
     out = {"pictures": len(items), "split": "characters never seen in training",
            **{f"{who}_{v}": {"mean_iou": round(float(iou[m, k, 1:].mean()), 4), **{NAMES[c - 1]: round(float(iou[m, k, c]), 3) for c in range(1, 13)}}
-              for m, who in enumerate(("rule_without_training", "network")) for k, v in enumerate(("front", "side"))}}
+              for m, who in enumerate(("rule_without_training", "network", "network_limbs_11_degrees_off")) for k, v in enumerate(("front", "side"))}}
     f = ROOT / "Results" / "parts" / f"{a.name}.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(out, indent=1))
@@ -167,6 +201,7 @@ if __name__ == "__main__":
     ap.add_argument("--epochs", type=int, default=4)
     ap.add_argument("--batch", type=int, default=5)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--cap", type=float, default=0, help="never take more than this many GB of the card")
     ap.add_argument("--n", type=int, default=400)
     a = ap.parse_args()
     {"train": train, "test": test}[a.job](a)

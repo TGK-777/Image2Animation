@@ -1,9 +1,10 @@
 """Record characters once, then make every moving figure of the README and the slides from the recordings.
 
   python Code/demo/show.py record --set team            the 4 characters of the team
+  python Code/demo/show.py record --set cast            12 characters made from a sentence, for showing only (cast.py)
   python Code/demo/show.py record --set real --n 16     the first 16 drawings of the real test list, not chosen by us
   python Code/demo/show.py record --set synthetic --n 8 the first 8 of the 3D test characters
-  python Code/demo/show.py figures [names]              hero steps old_new in_out real cheat turn turn_real parts failures play
+  python Code/demo/show.py figures [names]              hero cast steps old_new in_out real cheat turn turn_real parts failures play
 
 Recordings: .work/out/show/<set>/<name>.pkl. Figures: Visuals/final. Nothing in a figure is drawn or corrected by hand.
 """
@@ -28,7 +29,7 @@ from figures import fit, write  # noqa: E402
 
 STORE, OUT = ROOT / ".work" / "out" / "show", ROOT / "Visuals" / "final"
 INK, MUTED, WHITE, SOFT, LINE = (20, 22, 43), (74, 80, 104), (255, 255, 255), (243, 244, 248), (221, 224, 232)
-SETS = {"team": ROOT / "Data" / "smoke_inputs", "real": ROOT / ".work" / "data" / "real_test", "synthetic": ROOT / ".work" / "data" / "test3d", "dev": ROOT / ".work" / "data" / "dev_real"}
+SETS = {"team": ROOT / "Data" / "smoke_inputs", "cast": ROOT / "Data" / "cast", "real": ROOT / ".work" / "data" / "real_test", "synthetic": ROOT / ".work" / "data" / "test3d", "dev": ROOT / ".work" / "data" / "dev_real"}
 FIXED = ("walk", "run", "jump", "wave", "dance")
 
 
@@ -125,7 +126,8 @@ def gif(make, total: int, path: pathlib.Path, step: int = 2, back=WHITE):
     pics = [Image.fromarray(make(t)) for t in range(0, total, step)]
     pal = Image.fromarray(np.vstack([np.asarray(p)[::3, ::3] for p in pics[:: max(1, len(pics) // 8)]])).quantize(255, method=Image.Quantize.MEDIANCUT)
     colours = np.array(pal.getpalette()[:768], np.int32).reshape(-1, 3)
-    colours[np.abs(colours - np.array(back)).sum(1).argmin()] = back
+    off = np.abs(colours - np.array(back)).sum(1)
+    colours[off <= max(18, off.min())] = back  # colours that are almost the background become the background
     pal.putpalette(colours.astype(np.uint8).ravel().tolist())
     pics = [p.quantize(palette=pal, dither=Image.Dither.NONE) for p in pics]
     ends = np.round(np.arange(1, len(pics) + 1) * step * 100 / 30).astype(int)
@@ -178,6 +180,13 @@ def hero():
     items = [(known[n], m) for n, m in pick.get("hero", []) if n in known and known[n].has(m)] or [(c, c.own()[0]) for c in team.values()]
     row_gif(items, OUT / "hero.gif", 250, 330, 262, INK)
     row_gif(items, OUT / "hero_white.gif", 250, 330, 262, WHITE)
+
+
+def cast(across=6):
+    """Characters of many kinds, each with the way of walking that the program chose for it."""
+    chars = recorded("cast")
+    items = [(c, c.own()[0]) for c in chars]
+    row_gif(items, OUT / "cast.gif", 215, 262, 205, WHITE, across=across, labels=[words(m) for _, m in items], color=MUTED)
 
 
 def steps(which="team", name=None):
@@ -332,7 +341,7 @@ def play(name="char01_cartoon_adventurer", folder=ROOT / "out"):
                     f"--screenshot={OUT / 'play.png'}", page.resolve().as_uri() + "#picture"], check=True, capture_output=True, timeout=90)
 
 
-ALL = {"hero": hero, "steps": steps, "old_new": old_new, "in_out": in_out, "real": real, "cheat": cheat, "turn": turn, "turn_real": turn_real, "parts": parts,
+ALL = {"hero": hero, "cast": cast, "steps": steps, "old_new": old_new, "in_out": in_out, "real": real, "cheat": cheat, "turn": turn, "turn_real": turn_real, "parts": parts,
        "failures": failures, "play": play}
 
 if __name__ == "__main__":

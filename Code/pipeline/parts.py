@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+from scipy import ndimage
 from skimage.segmentation import felzenszwalb, watershed
 
-from puppet import FARM_L, FARM_R, FOOT_L, FOOT_R, HEAD, SHIN_L, SHIN_R, THIGH_L, THIGH_R, TORSO, UARM_L, UARM_R
+from puppet import CAPE, FARM_L, FARM_R, FOOT_L, FOOT_R, HEAD, SHIN_L, SHIN_R, THIGH_L, THIGH_R, TORSO, UARM_L, UARM_R
 
 BONES = {UARM_L: ("l_sho", "l_elb"), FARM_L: ("l_elb", "l_wri"), UARM_R: ("r_sho", "r_elb"), FARM_R: ("r_elb", "r_wri"),
          THIGH_L: ("l_hip", "l_knee"), SHIN_L: ("l_knee", "l_ank"), FOOT_L: ("l_ank", "l_toe"),
@@ -134,6 +135,31 @@ def snap(labels: np.ndarray, rgb: np.ndarray) -> np.ndarray:
     return np.where(move[seg, labels] & (labels > 0), best[seg], labels).astype(labels.dtype)
 
 
+def sharpen(labels: np.ndarray, rgb: np.ndarray) -> np.ndarray:
+    """The border between two parts moves to the nearest line or change of colour in the drawing (the hem over a leg)."""
+    if not labels.any():
+        return labels
+    r = max(2, int(round(0.014 * (np.ptp(np.nonzero(labels)[0]) + 1))))
+    ball = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)
+    lab = labels.astype(np.uint8)
+    other = (cv2.dilate(lab, ball) != lab) | (cv2.erode(np.where(lab == 0, 255, lab).astype(np.uint8), ball) != lab)
+    sure = np.where((labels > 0) & ~other, labels, 0).astype(np.int32)
+    for n in range(1, 13):  # a part that is thinner than the uncertain zone stays as it is
+        if (sure == n).sum() < 0.25 * (labels == n).sum():
+            sure[labels == n] = n
+    tone = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB), (0, 0), 0.8).astype(np.float32)
+    edge = np.sqrt(sum(cv2.Sobel(tone[..., i], cv2.CV_32F, 1, 0) ** 2 + cv2.Sobel(tone[..., i], cv2.CV_32F, 0, 1) ** 2 for i in range(3)))
+    out = watershed(edge, sure, mask=labels > 0, compactness=12).astype(labels.dtype)
+    # Where the drawing has no line to follow, the border would run ragged: smooth it.
+    s, best = 0.35 * r, np.zeros(labels.shape, np.float32)
+    soft = out.copy()
+    for n in range(1, 13):
+        v = cv2.GaussianBlur((out == n).astype(np.float32), (0, 0), max(s, 1.0))
+        soft[v > best] = n
+        best = np.maximum(best, v)
+    return np.where(labels > 0, soft, 0).astype(labels.dtype)
+
+
 def loose(labels: np.ndarray, sk: dict) -> np.ndarray:
     """What hangs beside an arm (a scarf, long hair) belongs to the body. What starts at the hand (a sword) stays with it."""
     from puppet import half_width
@@ -166,42 +192,239 @@ def loose(labels: np.ndarray, sk: dict) -> np.ndarray:
     return out
 
 
-def refine(found: np.ndarray, rgb: np.ndarray, sk: dict, view: str) -> np.ndarray:
-    """Everything the drawing itself tells about the parts that the network found."""
+def legs(labels: np.ndarray, rgb: np.ndarray, sk: dict) -> np.ndarray:
+    """Each thigh goes on into its own shin. When the drawn legs do not stand where the skeleton says, the network can give
+    one leg the thigh of the other; the drawing itself shows which thigh ends in which shin."""
+    thighs = np.isin(labels, (THIGH_L, THIGH_R))
+    ring = np.ones((5, 5), np.uint8)
+    start = [(cv2.dilate((labels == shin).astype(np.uint8), ring) > 0) & thighs for shin in (SHIN_L, SHIN_R)]
+    if min(s.sum() for s in start) < 8:
+        return labels
+    middle = [np.array([v.mean() for v in np.nonzero(s)]) for s in start]
+    if abs(middle[0][1] - middle[1][1]) < 0.05 * (np.ptp(np.nonzero(labels)[0]) + 1):  # one behind the other
+        return labels
+    lab = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB), (0, 0), 1.0).astype(np.float32)
+    edge = np.sqrt(sum(cv2.Sobel(lab[..., i], cv2.CV_32F, 1, 0) ** 2 + cv2.Sobel(lab[..., i], cv2.CV_32F, 0, 1) ** 2 for i in range(3)))
+    own = watershed(edge, start[0] * 1 + (start[1] & ~start[0]) * 2, mask=thighs, compactness=4)
+    new = np.where(own == 1, THIGH_L, np.where(own == 2, THIGH_R, labels)).astype(labels.dtype)
+    ys, xs = np.nonzero(new == THIGH_L)  # the near thigh lies over the far one, all the way up to the hip
+    if len(ys):
+        knee, hip = middle[1][::-1], np.asarray(sk["r_hip"], float)
+        near = _to_bone(np.stack([xs, ys], 1).astype(float), hip, knee) < 0.5 * np.ptp(np.nonzero(start[1])[1]) + 1
+        new[ys[near], xs[near]] = THIGH_R
+    wrong = [((labels == a) & (new == b)).sum() / max((new == b).sum(), 1) for a, b in ((THIGH_L, THIGH_R), (THIGH_R, THIGH_L))]
+    return np.where(thighs, new, labels).astype(labels.dtype) if max(wrong) > 0.45 else labels
+
+
+def settle(labels: np.ndarray, sk: dict, view: str = "side") -> dict:
+    """The drawing model does not hit the asked joints exactly. Where two parts of a limb meet in the drawing, there is the joint."""
+    new = {k: np.asarray(v, float).copy() for k, v in sk.items()}
+    if not labels.any():
+        return new
+    tall = np.ptp(np.nonzero(labels)[0]) + 1
+    ring = np.ones((5, 5), np.uint8)
+    dist = lambda a, b: float(np.linalg.norm(a - b))
+    if view == "side":  # the hips: the middle of the line where the legs leave the body; the trunk goes with them
+        up, down = (cv2.dilate(np.isin(labels, q).astype(np.uint8), ring) > 0 for q in ((TORSO,), (THIGH_L, THIGH_R)))
+        x = np.nonzero(up & down)[1]
+        if len(x) > 20 and np.ptp(x) > 0.06 * tall:
+            off = (x.min() + x.max()) / 2 - new["pelvis"][0]
+            if 0.02 * tall < abs(off) < 0.09 * tall:
+                for k in new:
+                    new[k][0] += off
+
+    def meet(a, b, wide):
+        """The middle of the border between two parts, if most of the border can be seen."""
+        A, B = labels == a, labels == b
+        y, x = np.nonzero((cv2.dilate(A.astype(np.uint8), ring) > 0) & B | (cv2.dilate(B.astype(np.uint8), ring) > 0) & A)
+        if len(y) < 8 or np.hypot(np.ptp(x), np.ptp(y)) < 1.3 * wide:
+            return None
+        return np.array([(x.min() + x.max()) / 2 + x.mean(), (y.min() + y.max()) / 2 + y.mean()]) / 2
+
+    from puppet import half_width
+    thick = {n: half_width(labels == n, np.asarray(sk[a], float), np.asarray(sk[b], float), 0.02 * tall) for n, (a, b) in BONES.items()}
+    if view == "side":  # the far limb is as thick as the near one; if it looks thinner it is partly hidden, and so is the border of its parts
+        for far, near in ((FARM_L, FARM_R), (SHIN_L, SHIN_R), (FOOT_L, FOOT_R)):
+            thick[far] = max(thick[far], thick[near])
+    for s in "lr":
+        for kind, chain, own in (("arm", ("sho", "elb", "wri"), (UARM_L, FARM_L) if s == "l" else (UARM_R, FARM_R)),
+                                 ("leg", ("hip", "knee", "ank", "toe"), (THIGH_L, SHIN_L, FOOT_L) if s == "l" else (THIGH_R, SHIN_R, FOOT_R))):
+            j = [f"{s}_{c}" for c in chain]
+            old = [np.asarray(sk[k], float) for k in j]
+            moved = new[j[0]] - old[0] if kind == "leg" else np.zeros(2)
+            for i in range(1, len(own)):  # knee, ankle, elbow
+                at = meet(own[i - 1], own[i], thick[own[i]])
+                asked = dist(old[i - 1], old[i])
+                here = new[j[i - 1]] + old[i] - old[i - 1]  # the asked place, moved with the joint above
+                if i == 1:
+                    here = here - moved  # hips that move do not take the knees along
+                if at is not None and 0.025 * tall < dist(at, here) < 0.13 * tall and 0.6 < dist(at, new[j[i - 1]]) / max(asked, 1e-6) < 1.5:
+                    here = at  # smaller differences are the network's own error
+                new[j[i]] = here
+            if kind == "leg":
+                new[j[3]] = new[j[2]] + old[3] - old[2]
+                continue
+            low = labels == own[1]
+            new[j[2]] = new[j[1]] + old[2] - old[1]
+            if low.sum() > 0.0004 * tall * tall and not holds(labels, new, s):
+                y, x = np.nonzero(low)
+                way = np.array([x.mean(), y.mean()]) - new[j[1]]
+                if np.linalg.norm(way) > 0.25 * dist(old[1], old[2]):
+                    at = new[j[1]] + way / np.linalg.norm(way) * dist(old[1], old[2])
+                    if dist(at, new[j[2]]) > 0.025 * tall:
+                        new[j[2]] = at
+    return new
+
+
+def refine(found: np.ndarray, rgb: np.ndarray, sk: dict, view: str, robe: bool = True) -> np.ndarray:
+    """Everything the drawing itself tells about the parts that the network found. robe: legs under cloth join the body; that
+    needs joints that are really on the legs."""
     x = snap(tidy(found, sk), rgb)
-    x = cloth(loose(x, sk), rgb, sk, view)
-    return tidy(snap(x, rgb), sk)
+    x = loose(x, sk)
+    if robe:
+        x = cloth(x, rgb, sk, view)
+    x = tidy(snap(x, rgb), sk)
+    if view == "side":
+        x = legs(x, rgb, sk)
+    x = tidy(sharpen(x, rgb), sk)
+    return cape(x, rgb, sk) if robe else x
+
+
+def _around_legs(labels: np.ndarray, sk: dict) -> dict | None:
+    """The figure from the hips down: where it opens between the legs (the hem), and by how much its outline jumps inwards there."""
+    p = {k: np.asarray(v, float) for k, v in sk.items()}
+    H, W = labels.shape
+    leg = np.mean([np.linalg.norm(p[f"{s}_hip"] - p[f"{s}_knee"]) + np.linalg.norm(p[f"{s}_knee"] - p[f"{s}_ank"]) for s in "lr"])
+    if leg < 8:
+        return None
+
+    def bone(s, y):
+        return np.interp(y, [p[f"{s}_hip"][1], p[f"{s}_knee"][1], p[f"{s}_ank"][1]], [p[f"{s}_hip"][0], p[f"{s}_knee"][0], p[f"{s}_ank"][0]])
+
+    def outline(y):  # left and right end of the piece that holds the leg bones, without arms and head
+        y = int(np.clip(y, 0, H - 1))
+        on = (labels[y] > 0) & ~np.isin(labels[y], (HEAD, UARM_L, FARM_L, UARM_R, FARM_R))
+        comp, ends = ndimage.label(on)[0], []
+        for s in "lr":
+            x, r = bone(s, y), max(3, 0.12 * leg)
+            here = comp[int(max(0, x - r)): int(x + r) + 1]
+            here = here[here > 0]
+            if len(here):
+                xs = np.nonzero(comp == np.bincount(here).argmax())[0]
+                ends += [xs[0], xs[-1]]
+        return (min(ends), max(ends)) if ends else (0, 0)
+
+    top, ankle = int(max(0, p["pelvis"][1] + 0.1 * leg)), int(min(p["l_ank"][1], p["r_ank"][1], H - 1))
+    hem = None
+    for y in range(top, ankle):
+        a, b = sorted((bone("l", y), bone("r", y)))
+        if b - a > 0.1 * leg and (labels[y, int(max(a, 0)): int(b) + 1] > 0).mean() < 0.97:
+            hem = y
+            break
+    d = 0.07 * leg
+    at = hem if hem is not None else ankle
+    above, below = (np.median([outline(at + side * d * f) for f in (0.6, 1.0, 1.4)], 0) for side in (-1, 1))
+    wide = max(above[1] - above[0], 1.0)
+    return {"leg": leg, "bone": bone, "outline": outline, "top": top, "hem": hem, "ankle": ankle, "wide": wide,
+            "step": float((below[0] - above[0] + above[1] - below[1]) / wide)}
+
+
+def _beside(rgb: np.ndarray, labels: np.ndarray, f: dict) -> tuple:
+    """Above the hem: how much the colour beside the legs, or between them, differs from the colour on them; and that colour (Lab)."""
+    lab = cv2.cvtColor(cv2.GaussianBlur(rgb, (0, 0), 2.0), cv2.COLOR_RGB2LAB).astype(np.float32)
+    r, out, mid = max(2, 0.04 * f["leg"]), [], []
+    strip = lambda y, x: np.median(lab[y, int(max(0, x - r)): int(x + r) + 1], 0)
+    for y in range(int(max(f["top"], f["hem"] - 0.35 * f["leg"])), int(f["hem"] - 0.02 * f["leg"])):
+        ends, (a, b) = f["outline"](y), sorted((f["bone"]("l", y), f["bone"]("r", y)))
+        for x, end in ((a, ends[0]), (b, ends[1])):
+            if abs(end - x) > 0.18 * f["leg"] and (end < x) == (x == a):
+                beside = strip(y, x + 0.7 * (end - x))
+                out.append((np.linalg.norm(beside - strip(y, x)), beside))
+        if b - a > 0.22 * f["leg"] and y > f["hem"] - 0.2 * f["leg"]:  # higher up the body itself is between the legs
+            between = strip(y, (a + b) / 2)
+            mid.append((min(np.linalg.norm(between - strip(y, x)) for x in (a, b)), between))
+    best = (0.0, None)
+    for found in (out, mid):
+        if len(found) > 5 and (far := float(np.median([v[0] for v in found]))) > best[0]:
+            best = far, np.median([v[1] for v in found], 0)
+    return best
 
 
 def cloth(labels: np.ndarray, rgb: np.ndarray, sk: dict, view: str) -> np.ndarray:
-    """A robe, skirt or cape: the legs stand apart, yet the figure is closed between them. It hangs from the body, in one
-    piece. Two legs that only touch each other are not cloth: they touch down to the feet and a line runs between them."""
-    p = {k: np.asarray(v, float) for k, v in sk.items()}
-    leg = np.mean([np.linalg.norm(p[f"{s}_hip"] - p[f"{s}_knee"]) + np.linalg.norm(p[f"{s}_knee"] - p[f"{s}_ank"]) for s in "lr"])
-    apart = (0.35 if view == "side" else 0.24) * leg
-    grey = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (0, 0), 1.0).astype(float)
-
-    def bone_x(s, y):
-        return np.interp(y, [p[f"{s}_hip"][1], p[f"{s}_knee"][1], p[f"{s}_ank"][1]], [p[f"{s}_hip"][0], p[f"{s}_knee"][0], p[f"{s}_ank"][0]])
-
-    ankle = int(min(p["l_ank"][1], p["r_ank"][1], labels.shape[0] - 1))
-    rows, line, hem = [], 0, False
-    for y in range(max(0, int(p["pelvis"][1] + 0.1 * leg)), ankle):
-        a, b = sorted((bone_x("l", y), bone_x("r", y)))
-        if b - a < apart:
-            continue
-        a, b = max(int(a), 0), int(b) + 1
-        if (labels[y, a:b] > 0).mean() < 0.97:
-            hem = ankle - y > 0.06 * leg
-            break
-        rows.append(y)
-        w = grey[y, a:b]
-        line += w[len(w) // 5: len(w) - len(w) // 5].min() < np.median(w) - 40
-    if not rows or rows[-1] - rows[0] < 0.12 * leg or (not hem and line > 0.6 * len(rows)):
+    """A robe or a long skirt goes with the body, and the feet walk under it. Its sign: the figure is closed between the legs
+    down to a hem, and there its outline jumps inwards. Two legs that only touch each other have no such jump."""
+    f = _around_legs(labels, sk)
+    if f is None:
         return labels
+    if f["hem"] is None:  # closed down to the feet: a gown that reaches the floor is wide there and has no line down its middle
+        grey = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (0, 0), 1.0).astype(float)
+        rows = range(int(0.5 * (f["top"] + f["ankle"])), f["ankle"])
+        line, wide = 0, []
+        for y in rows:
+            a, b = sorted((f["bone"]("l", y), f["bone"]("r", y)))
+            ends = f["outline"](y)
+            wide.append((ends[1] - ends[0] - (b - a)) / f["leg"])
+            w = grey[y, int(max(a, 0)): int(b) + 1]
+            line += len(w) > 9 and w[len(w) // 5: len(w) - len(w) // 5].min() < np.median(w) - 40
+        hips = f["outline"](f["top"])
+        if len(rows) < 5 or line > 0.4 * len(rows) or np.median(wide) < 0.45 or f["wide"] < 1.25 * (hips[1] - hips[0]):
+            return labels
+        hem = f["ankle"]
+    elif f["hem"] - f["top"] < 0.08 * f["leg"] or f["step"] < (0.2 if f["hem"] - f["top"] > 0.25 * f["leg"] else 0.25) \
+            or _beside(rgb, labels, f)[0] > 45:
+        return labels
+    else:
+        hem = f["hem"]
     out = labels.copy()
-    top = out[: rows[-1] + 1]
+    top = out[: hem + 1]
     top[np.isin(top, (THIGH_L, SHIN_L, THIGH_R, SHIN_R))] = TORSO
+    return out
+
+
+def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict) -> np.ndarray:
+    """A cape hangs behind the legs: the same hem, but beside the legs the colour is another one than on them. It becomes a part of
+    its own (CAPE), and what the network gave wrongly to cape or leg is sorted out by the lines of the drawing."""
+    f = _around_legs(labels, sk)
+    if f is None or f["hem"] is None or f["hem"] - f["top"] < 0.25 * f["leg"] or f["step"] < 0.12:
+        return labels
+    other, tone = _beside(rgb, labels, f)
+    if other <= 45:
+        return labels
+    leg = f["leg"]
+    lab = cv2.cvtColor(cv2.GaussianBlur(rgb, (0, 0), 1.0), cv2.COLOR_RGB2LAB).astype(np.float32)
+    soft = cv2.cvtColor(cv2.GaussianBlur(rgb, (0, 0), 3.0), cv2.COLOR_RGB2LAB).astype(np.float32)  # without the hatching in it
+    # Its folds are darker and lighter than its middle, so the lightness counts less than the colour.
+    like = np.minimum(*(np.linalg.norm((v - tone) * np.float32([0.4, 1, 1]), axis=-1) for v in (lab, soft))) < min(0.5 * other, 35)
+    zone = (labels > 0) & (labels != HEAD)
+    zone[: int(min(sk["l_sho"][1], sk["r_sho"][1]))] = False
+    zone[int(f["hem"] + 0.12 * leg):] = False
+    ys, xs = np.nonzero(zone)
+    pts = np.stack([xs, ys], 1).astype(float)
+    names = [n for n in BONES if n not in (FOOT_L, FOOT_R)]
+    away = np.stack([_to_bone(pts, sk[BONES[n][0]], np.asarray(sk[BONES[n][0]], float) + (1.35 if n in (FARM_L, FARM_R) else 1.0)
+                              * (np.asarray(sk[BONES[n][1]], float) - np.asarray(sk[BONES[n][0]], float))) for n in names])
+    near = np.full(labels.shape, 1e9)
+    near[ys, xs] = away.min(0)
+    trunk = np.zeros(labels.shape, np.uint8)  # what is certainly body: between shoulders and hips
+    core = np.array([sk["l_sho"], sk["r_sho"], sk["r_hip"], sk["l_hip"]], float)
+    cv2.fillConvexPoly(trunk, ((core - core.mean(0)) * 0.8 + core.mean(0)).round().astype(np.int32), 1)
+    seed = np.zeros(labels.shape, np.int32)
+    ball = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    seed[cv2.morphologyEx((zone & like & (near > 0.05 * leg) & (trunk == 0)).astype(np.uint8), cv2.MORPH_OPEN, ball) > 0] = 1
+    seed[zone & ~like & (near < 0.05 * leg)] = 2
+    seed[zone & (trunk > 0)] = 2
+    legs_seen = np.isin(labels, (THIGH_L, SHIN_L, THIGH_R, SHIN_R, TORSO)) & (seed == 2)
+    if not legs_seen[f["top"]:].any():
+        return labels
+    edge = np.sqrt(sum(cv2.Sobel(lab[..., i], cv2.CV_32F, 1, 0) ** 2 + cv2.Sobel(lab[..., i], cv2.CV_32F, 0, 1) ** 2 for i in range(3)))
+    own = watershed(edge, seed, mask=zone, compactness=10)
+    out = labels.copy()
+    # Leg pixels that had been given to the body go to the nearest bone of a leg.
+    of_leg = np.isin(names, (THIGH_L, SHIN_L, THIGH_R, SHIN_R))
+    closest = np.array(names)[of_leg][away[of_leg].argmin(0)]
+    lost = (own[ys, xs] == 2) & (labels[ys, xs] == TORSO) & (away[of_leg].min(0) < 0.16 * leg) & (ys > f["top"])
+    out[ys[lost], xs[lost]] = closest[lost]
+    out[own == 1] = CAPE
     return out
 
 

@@ -150,6 +150,16 @@ Not measured yet.
 Both facts are also automatic tests (`Code/pipeline/test_chain.py`): the same character with two motions must give two
 results, and two bodies must give two skeletons.
 
+### Does the motion suit the character?
+
+![Twelve characters, each with the way of walking that the program chose for it](Visuals/final/cast.gif)
+
+*Figure 7. The program chose how each one walks. We made these twelve pictures from a sentence (`Code/demo/cast.py`), for
+showing only. No measurement uses them.*
+
+SigLIP 2 compares the picture with 21 kinds of character. Each kind has its own recorded way of walking and its own action.
+How often the choice is right stands in the next table.
+
 ### The other parts
 
 <!-- table:pieces -->
@@ -166,7 +176,7 @@ results, and two bodies must give two skeletons.
 
 ![Failures](Visuals/final/failures.png)
 
-*Figure 7. Failures, as they came out. Causes and counts: [Report.md](Report.md#6-where-it-fails).*
+*Figure 8. Failures, as they came out. Causes and counts: [Report.md](Report.md#6-where-it-fails).*
 
 ## Data
 
@@ -179,10 +189,11 @@ asks for: [Data/SOURCES.md](Data/SOURCES.md).
 | 3D avatars (ToxSam), drawn by us in 11 styles | front and side pairs, body parts, synthetic test | 7,604 pairs of 350 characters; 38 other characters for the test | CC0 |
 | Motion capture (CMU, 100STYLE) | the motions | 52 repeating motions | free with credit; CC BY 4.0 |
 | Generated characters (Stable Diffusion 1.5, DreamShaper 8) | joints only, first version | 2 x 2,000 pictures | OpenRAIL-M |
+| Show characters (FLUX.2 [klein], from a sentence; `Data/cast`) | figures and the live demo, in no measurement | 12 pictures | ours |
 
 ![Training pairs](Visuals/training_pairs.jpg)
 
-*Figure 8. Training pairs. Given: the front picture and the skeleton. To learn: the side picture.*
+*Figure 9. Training pairs. Given: the front picture and the skeleton. To learn: the side picture.*
 
 - **How a pair is made.** There is no public set of the same drawn character from the front and from the side. A 3D
   avatar is posed twice and drawn by our own renderer in one of 11 styles (flat, ink, pencil, crayon, marker, scribble,
