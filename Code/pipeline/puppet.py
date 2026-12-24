@@ -85,6 +85,37 @@ def half_width(mask: np.ndarray, a, b, default: float) -> float:
     return float(np.median(v)) if v else default
 
 
+def outline(rgb: np.ndarray, solid: np.ndarray, height: float):
+    """The line this drawing is made with: (colour, width), or None for pictures without outlines and for stick figures."""
+    dt = cv2.distanceTransform(solid.astype(np.uint8), cv2.DIST_L2, 5)
+    inner = (dt > 0.03 * height) & (dt < 0.08 * height)
+    if inner.sum() < 0.1 * solid.sum():
+        return None
+    grey = (rgb @ np.array([0.3, 0.59, 0.11], np.float32)).astype(np.float32)
+    k = int(0.02 * height) | 1
+    dark = cv2.erode(np.where(solid, grey, 1).astype(np.float32), np.ones((k, k), np.uint8))
+    rim = solid & (dt < 1.5)
+    line, body = np.median(dark[rim]), np.median(grey[inner])
+    if line > body - 0.18:
+        return None
+    is_line = solid & (dt < 0.025 * height) & (grey < line + 0.4 * (body - line))
+    if is_line.sum() < 50:
+        return None
+    return np.median(rgb[is_line], 0), float(np.clip(is_line.sum() / max(rim.sum(), 1), 1.2, 0.018 * height))
+
+
+def _trace(colour: np.ndarray, shape: np.ndarray, where: np.ndarray, ink) -> np.ndarray:
+    """Draw the missing outline along the rim of a shape, only inside `where` and only where there is no line yet."""
+    tone, width = ink
+    dt = cv2.distanceTransform(np.pad(shape, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    grey = np.where(shape, colour @ np.array([0.3, 0.59, 0.11], np.float32), 1).astype(np.float32)
+    k = 2 * int(np.ceil(1.6 * width)) + 1
+    there = cv2.erode(grey, np.ones((k, k), np.uint8)) < tone @ np.array([0.3, 0.59, 0.11]) + 0.15
+    band = np.clip(width + 0.5 - dt, 0, 1) * (where & shape & ~there)
+    band = cv2.GaussianBlur(band.astype(np.float32), (0, 0), 0.6)[..., None]
+    return colour * (1 - band) + tone.astype(np.float32) * band
+
+
 def _mesh(mask: np.ndarray, step: float):
     """Triangles of a regular grid that cover the mask."""
     grown = cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8))
@@ -125,6 +156,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     limbs = np.isin(parts, (UARM_L, FARM_L, UARM_R, FARM_R))
     arm_r = 0.03 * height
     rim = max(2.0, 0.012 * height)
+    ink = outline(rgb, solid, height)
+    grow = lambda m, r: cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(np.ceil(r)) + 1,) * 2)) > 0
 
     for name, (labels, chain) in LIMB.items():
         own = np.isin(parts, labels) & (alpha > 0.05)
@@ -154,6 +187,9 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             a = np.where(own, alpha, np.where(hidden, 1.0, 0.0))
         if mask.sum() < 30:
             continue
+        if ink is not None:  # where the limb was cut from the figure it gets the line that a separate limb would have
+            cut = grow(solid & ~own, ink[1] + 1) & ~_disc((H, W), joints[0], 1.3 * r0)
+            colour = _trace(colour, own & solid, cut, ink)
         a = a.astype(np.float32)
         tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
         verts, tris = _mesh(mask, step)
@@ -205,6 +241,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     # Soften the border between filled and empty, which the picture never showed.
     soft = cv2.GaussianBlur(a, (0, 0), 1.0)
     a = np.where(fill, np.minimum(a, np.clip(soft * 1.6 - 0.3, 0, 1)), a)
+    if ink is not None:
+        colour = _trace(colour, a > 0.5, grow(fill, ink[1] + 1), ink)
     verts, tris = _mesh(a > 0.05, step)
     head_w = cv2.GaussianBlur((parts == HEAD).astype(np.float32), (0, 0), max(1.5, 0.012 * height))
     near_v = np.clip(verts.round().astype(int), 0, [W - 1, H - 1])

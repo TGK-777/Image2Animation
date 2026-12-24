@@ -131,6 +131,10 @@ def cut_out(rgb: np.ndarray, net_alpha: np.ndarray | None = None, size: int = 90
         white = x.astype(np.float32) / 255  # made on a computer, on plain white: the colours are right as they are
     else:
         white = np.clip((flat - 0.12) / 0.80, 0, 1)  # paper to pure white, ink a little stronger
+        drawn = 1 - white
+        lines = drawn.max(2)[(c > 0) & (i > t)]
+        if len(lines) and (strong := np.percentile(lines, 85)) < 0.6:  # a faint pencil gets the strength of a normal one
+            white = 1 - np.clip(drawn * min(2.2, 0.6 / strong), 0, 1)
     return np.dstack([white * 255, a * 255]).clip(0, 255).round().astype(np.uint8)
 
 
