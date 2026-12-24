@@ -121,7 +121,9 @@ class Studio:
             return c["puppets"][view]
         if view in ("side", "front"):
             sk = c["side_sk"] if view == "side" else c["open_sk"]
-            drawn = self.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, seed)[0]
+            drawn = c.get(f"{view}_drawn")
+            if drawn is None:
+                drawn = self.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, seed)[0]
             rgba = TV.cut_out(drawn, c["key"])
             c[f"{view}_drawn"] = drawn
         else:

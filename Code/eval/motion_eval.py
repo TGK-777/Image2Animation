@@ -110,6 +110,8 @@ def make(a):
             t = time.time()
             try:
                 c = studio.read(path)
+                if a.reuse and who in ("new", "untrained"):
+                    TE.drawn_before(c, name, a.set, "ours" if who == "new" else who)
                 if who == "perfect" and a.set == "real":
                     break  # nobody knows the true side view of a drawing
                 if who == "perfect":
@@ -289,6 +291,7 @@ if __name__ == "__main__":
     ap.add_argument("--set", choices=list(SETS), required=True)
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--names", nargs="+", help="make only these characters again")
+    ap.add_argument("--reuse", action="store_true", help="take the drawings of the last run; needs no graphics card, but the seconds are then not real")
     ap.add_argument("--missing", action="store_true", help="skip characters that are already done, to go on after a break")
     ap.add_argument("--lora")
     ap.add_argument("--device", default="cuda")

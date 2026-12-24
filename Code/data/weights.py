@@ -65,6 +65,8 @@ def get(a):
     import grab
     if not (PACK / "list.json").exists():
         r = requests.get(f"{a.url}/list.json", timeout=60)
+        if r.status_code == 404:
+            raise SystemExit(f"Our weights are not on GitHub yet. Copy the folder {PACK} from a team member's computer and start this again.")
         r.raise_for_status()
         PACK.mkdir(parents=True, exist_ok=True)
         (PACK / "list.json").write_bytes(r.content)

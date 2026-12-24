@@ -50,8 +50,9 @@ def cut_out(rgb: np.ndarray, key: tuple, soft: float = 34.0, start: float = 16.0
     border = np.concatenate([rgb[:10].reshape(-1, 3), rgb[:, :10].reshape(-1, 3), rgb[:, -10:].reshape(-1, 3)]).astype(np.float32)
     back = np.median(border, 0)
     even = (np.linalg.norm(border - back, axis=1) < 24).mean()
-    if np.linalg.norm(back - np.array(key)) > 90 and even < 0.7:  # not the wanted colour: accept it only if it is one even colour
-        back = np.array(key, np.float32)
+    asked = np.linalg.norm(back - np.array(key)) <= 90
+    if not asked and even < 0.7:  # not the wanted colour: accept it only if it is one even colour
+        back, asked = np.array(key, np.float32), True
     x = rgb.astype(np.float32)
     d = np.linalg.norm(x - back, axis=2)
     a = np.clip((d - start) / soft, 0, 1)
@@ -61,10 +62,11 @@ def cut_out(rgb: np.ndarray, key: tuple, soft: float = 34.0, start: float = 16.0
         big = stat[1:, cv2.CC_STAT_AREA].max()
         ok = np.isin(lab, [i for i in range(1, n) if stat[i, cv2.CC_STAT_AREA] > 0.004 * big])
         a = np.where(cv2.dilate(ok.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0, a, 0)
-        # Pixels of the background's colour inside the body (an eye, a button) are not holes unless they are large.
+        # Pixels of the background's colour inside the body (an eye, a button) are not holes unless they are large. On a white
+        # background, which the model was not asked for, white inside closed lines is the figure, as in a drawing on paper.
         hole = ((a <= 0.5) & ~_outside(a <= 0.5)).astype(np.uint8)
         m, hl, hs, _ = cv2.connectedComponentsWithStats(hole, connectivity=4)
-        small = np.isin(hl, [i for i in range(1, m) if hs[i, cv2.CC_STAT_AREA] < 0.0012 * big])
+        small = np.isin(hl, [i for i in range(1, m) if hs[i, cv2.CC_STAT_AREA] < (0.0012 if asked else 9) * big])
         a = np.where(small, 1.0, a)
     c = (x - back * (1 - a[..., None])) / np.maximum(a[..., None], 0.05)
     return np.dstack([np.where(a[..., None] > 0, c, x), a * 255]).clip(0, 255).round().astype(np.uint8)

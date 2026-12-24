@@ -166,7 +166,7 @@ results, and two bodies must give two skeletons.
 
 ![Failures](Visuals/final/failures.png)
 
-*Figure 7. Failures, as they came out. Causes and counts: [Report.md](Report.md#where-it-fails).*
+*Figure 7. Failures, as they came out. Causes and counts: [Report.md](Report.md#6-where-it-fails).*
 
 ## Data
 
@@ -240,7 +240,7 @@ Every prompt we ever sent, with seeds: [Results/prompts.json](Results/prompts.js
 | Slides | `python Code/make_final_slides.py` |
 | Tests | `python -m pytest -q Code/eval Code/pipeline` |
 
-The joint finder and its data (first version of the project): [Report.md](Report.md#the-joint-finder).
+The joint finder and its data (first version of the project): [Report.md](Report.md#7-the-joint-finder).
 No key, account or paid service is needed; optional variables are in [.env.example](.env.example).
 
 ## Folders

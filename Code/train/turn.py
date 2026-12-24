@@ -2,6 +2,7 @@
 
   python Code/train/turn.py cache --split train       pictures -> latents, once
   python Code/train/turn.py train --name turn1 --steps 4000
+  python Code/train/turn.py facts --name turn1        steps, hours, memory -> Results/turn/training.json
   python Code/train/turn.py check --name turn1        error on held-out characters at every 500 steps -> Results/turn/heldout_loss.json
   python Code/train/turn.py look  --name turn1        pictures of held-out characters, with the 4-step model
 
@@ -258,6 +259,21 @@ def check(a):
     f.write_text(json.dumps(res, indent=1))
 
 
+def facts(a):
+    """What the training was, read from its own log -> Results/turn/training.json."""
+    run = RUNS / a.name
+    s = json.loads((run / "settings.json").read_text())
+    log = [json.loads(x) for x in open(run / "log.jsonl", encoding="utf-8")]
+    ends = [r for r, n in zip(log, log[1:] + [None]) if n is None or n["seconds"] < r["seconds"]]  # the clock starts again in every session
+    res = {"run": a.name, "steps": log[-1]["step"], "batch": s["batch"], "accumulate": s["accumulate"], "pairs": s["pairs"], "trained_numbers": s["parameters"],
+           "rank": s["rank"], "learning_rate": s["lr"], "hours": round(sum(r["seconds"] for r in ends) / 3600, 2), "sessions": len(ends),
+           "card_gb": max(r["card_gb"] for r in log), "loss": [[r["step"], r["loss"]] for r in log]}
+    f = ROOT / "Results" / "turn" / "training.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(res))
+    print({k: v for k, v in res.items() if k != "loss"})
+
+
 def look(a):
     """Front picture | skeleton | drawn by the model | true picture, for held-out characters."""
     rows = labels("test")[: a.n]
@@ -288,7 +304,7 @@ def look(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("job", choices=["cache", "train", "check", "look", "text"])
+    ap.add_argument("job", choices=["cache", "train", "facts", "check", "look", "text"])
     ap.add_argument("--split", default="train")
     ap.add_argument("--name", default="turn1")
     ap.add_argument("--steps", type=int, default=4000)
@@ -317,4 +333,4 @@ if __name__ == "__main__":
         for k, p in {**K.PROMPTS, "empty": ""}.items():
             print(k, tuple(K.text_embedding(p).shape))
     else:
-        {"train": train, "check": check, "look": look}[a.job](a)
+        {"train": train, "facts": facts, "check": check, "look": look}[a.job](a)

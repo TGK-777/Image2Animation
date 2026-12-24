@@ -91,7 +91,10 @@ def tidy(labels: np.ndarray, sk: dict) -> np.ndarray:
     for n, (a, b) in BONES.items():
         k = lab == n
         if k.any():
-            far = _to_bone(pts[k], sk[a], sk[b]) > (0.13 if n in (UARM_L, FARM_L, UARM_R, FARM_R) else 0.16) * tall
+            a, b = np.asarray(sk[a], float), np.asarray(sk[b], float)
+            if n in (FARM_L, FARM_R):  # the hand goes on after the wrist
+                b = a + 1.5 * (b - a)
+            far = _to_bone(pts[k], a, b) > (0.13 if n in (UARM_L, FARM_L, UARM_R, FARM_R) else 0.16) * tall
             lab[np.nonzero(k)[0][far]] = TORSO
     out[ys, xs] = lab
     ring = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))

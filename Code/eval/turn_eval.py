@@ -65,10 +65,19 @@ def keep(studio, c: dict, name: str, which: str, who: str, seed: int = 5):
         pic = c.get(f"{view}_drawn")
         if pic is None:
             pic = studio.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, seed)[0]
+        cv2.imwrite(str(out / f"{name}_{view}_drawn.png"), pic[..., ::-1])
         cv2.imwrite(str(out / f"{name}_{view}.png"), TV.cut_out(pic, c["key"])[..., [2, 1, 0, 3]])
     (out / f"{name}.json").write_text(json.dumps({"scale": c["scale"], "side": {k: v.tolist() for k, v in c["side_sk"].items()},
                                                   "front": {k: v.tolist() for k, v in c["open_sk"].items()}}))
     cv2.imwrite(str(out / f"{name}_given.png"), c["front"][..., [2, 1, 0, 3]])
+
+
+def drawn_before(c: dict, name: str, which: str, who: str):
+    """Take the drawings that were saved, so that a change in the animation part can be measured without drawing again."""
+    for view in ("side", "front"):
+        f = folder(which, who) / f"{name}_{view}_drawn.png"
+        if f.exists():
+            c[f"{view}_drawn"] = cv2.imread(str(f))[..., ::-1]
 
 
 def draw(a):

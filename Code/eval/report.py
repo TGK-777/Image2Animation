@@ -195,6 +195,14 @@ def pieces():
     return table(["What", "Measure", "Ours", "Compared with", "File in `Results`"], rows)
 
 
+def failures():
+    """What went wrong on the test pictures, looked through by eye: Results/motion/failures.json."""
+    f = load("motion/failures.json")
+    if not f:
+        return "Not looked through yet.\n"
+    return f["count"] + "\n\n" + table(["What is seen", "Why"], [[i["what"], i["why"]] for i in f["items"]])
+
+
 def pages() -> str:
     t = "# Results\n\nWritten by `Code/eval/report.py` from the saved result files. Real drawings and 3D (synthetic) characters are never mixed.\n"
     t += "Numbers in brackets are 95% ranges over resampled characters. ↑ higher is better, ↓ lower is better.\n\n"
@@ -243,6 +251,9 @@ def values() -> dict:
                 out[f"turn.{who}.{view}.pck"] = pct(turn_value(who, view, "pck@0.1"))
             if turn_value(who, view, "pose_pck@0.1", "real") is not None:
                 out[f"turnreal.{who}.{view}.pck"], out[f"turnreal.{who}.{view}.same"] = pct(turn_value(who, view, "pose_pck@0.1", "real")), pct(turn_value(who, view, "own_picture_found_first", "real"))
+    f = load("motion/failures.json")
+    if f:
+        out["failures"], out["failures_he"] = f["count"], f.get("count_he", "")
     return out
 
 
@@ -252,8 +263,8 @@ def fill(path: pathlib.Path):
         return
     s = path.read_text(encoding="utf-8")
     tables = {"motion-real": lambda: movement("real") + "\n" + movement_words("real"), "motion-synthetic": lambda: movement("synthetic") + "\n" + movement_words("synthetic"),
-              "turn-synthetic": turning_synthetic, "turn-real": turning_real, "pieces": pieces}
-    s = re.sub(r"(<!-- table:([\w-]+) -->\n).*?(<!-- end -->)", lambda m: m.group(1) + "\n" + tables[m.group(2)]() + "\n" + m.group(3), s, flags=re.S)
+              "turn-synthetic": turning_synthetic, "turn-real": turning_real, "pieces": pieces, "failures": failures}
+    s = re.sub(r"(<!-- table:([\w-]+) -->\n).*?(<!-- end -->)", lambda m: m.group(1) + "\n" + tables[m.group(2)]() + "\n" + m.group(3) if m.group(2) in tables else m.group(0), s, flags=re.S)
     v = values()
     s = re.sub(r"(<!-- n:([\w.-]+) -->).*?(<!-- end -->)", lambda m: m.group(1) + v.get(m.group(2), "not measured yet") + m.group(3), s, flags=re.S)
     path.write_text(s, encoding="utf-8")
@@ -262,7 +273,7 @@ def fill(path: pathlib.Path):
 def main():
     t = pages()
     (R / "comparison.md").write_text(t, encoding="utf-8")
-    for f in ("README.md", "Report.md", "Explained.md", "Project Notes/explained_final_he.html"):
+    for f in ("README.md", "Report.md", "Explained.md", "Project Notes/explained_final_he.html", "Project Notes/presentation_guide_final_he.html"):
         fill(ROOT / f)
     print("written: Results/comparison.md")
 

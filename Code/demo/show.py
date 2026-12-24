@@ -3,7 +3,7 @@
   python Code/demo/show.py record --set team            the 4 characters of the team
   python Code/demo/show.py record --set real --n 16     the first 16 drawings of the real test list, not chosen by us
   python Code/demo/show.py record --set synthetic --n 8 the first 8 of the 3D test characters
-  python Code/demo/show.py figures [names]              hero steps old_new real cheat turn turn_real
+  python Code/demo/show.py figures [names]              hero steps old_new in_out real cheat turn turn_real parts failures play
 
 Recordings: .work/out/show/<set>/<name>.pkl. Figures: Visuals/final. Nothing in a figure is drawn or corrected by hand.
 """
@@ -162,12 +162,18 @@ def words(m):
     return library.load()[1][m]["words"]
 
 
+def chosen() -> dict:
+    """Which characters are shown in the figures that show a choice: Code/demo/choice.json."""
+    f = ROOT / "Code" / "demo" / "choice.json"
+    return json.loads(f.read_text()) if f.exists() else {}
+
+
 # ---------------------------------------------------------------- the figures
 def hero():
     """Title slide: characters of all kinds, each moving in its own way."""
     team = {c.name: c for c in recorded("team")}
     real, syn = recorded("real"), recorded("synthetic")
-    pick = json.loads((ROOT / "Code" / "demo" / "choice.json").read_text()) if (ROOT / "Code" / "demo" / "choice.json").exists() else {}
+    pick = chosen()
     known = {**team, **{c.name: c for c in real}, **{c.name: c for c in syn}}
     items = [(known[n], m) for n, m in pick.get("hero", []) if n in known and known[n].has(m)] or [(c, c.own()[0]) for c in team.values()]
     row_gif(items, OUT / "hero.gif", 250, 330, 262, INK)
@@ -270,7 +276,64 @@ def turn_real(n=8):
     cv2.imwrite(str(OUT / "turn_real.png"), np.vstack([np.hstack([fit(p, 170, 208) for p in r]) for r in rows])[..., ::-1])
 
 
-ALL = {"hero": hero, "steps": steps, "old_new": old_new, "real": real, "cheat": cheat, "turn": turn, "turn_real": turn_real}
+def in_out():
+    """One real drawing and four motions made from it. The drawing is named in choice.json, else the first of the test list."""
+    known = {c.name: c for c in recorded("real")}
+    c = known.get(chosen().get("in_out")) or next(iter(known.values()))
+    w, h, left, total = 300, 330, 330, 90
+    given = np.pad(fit(c.picture, left - 40, 2 * h - 120), ((60, 60), (20, 20), (0, 0)), constant_values=255)
+    given = write(given, [("one picture in", left / 2, 2 * h - 44, 21, False, MUTED)])
+    ms = ("walk", "run", "jump", "wave")
+
+    def make(t):
+        im = [cell(c, m, (t * turns(len(c.frames(m)), total) / total) % 1.0, w, h - 34, 232, WHITE) for m in ms]
+        im = [write(np.pad(x, ((0, 34), (0, 0), (0, 0)), constant_values=255), [(words(m), w / 2, h - 32, 21, False, MUTED)]) for x, m in zip(im, ms)]
+        return np.hstack([given, np.vstack([np.hstack(im[:2]), np.hstack(im[2:])])])
+    gif(make, total, OUT / "in_out.gif")
+
+
+def failures(n=4):
+    """The failures that were found by eye: the picture and three moments of the motion that went wrong."""
+    f = json.loads((ROOT / "Results" / "motion" / "failures.json").read_text(encoding="utf-8"))
+    cells = []
+    for it in f["items"][:n]:
+        c, m = Character(it["set"], it["name"]), it["motion"]
+        cells.append(np.hstack([fit(c.picture, 130, 300), *(cell(c, m, t, 118, 300, 205, WHITE) for t in it.get("moments", (0.1, 0.4, 0.7)))]))
+    gap = np.full((300, 20, 3), 255, np.uint8)
+    cv2.imwrite(str(OUT / "failures.png"), np.hstack([x for c in cells for x in (c, gap)][:-1])[..., ::-1])
+
+
+def parts(n=4, seed=2):
+    """Body parts on 3D test characters taken at random: picture, true parts, parts found by our network."""
+    import animate_character as A
+    import turn_eval as TE
+    names = json.loads((TE.TEST / "list.json").read_text())
+    names = [names[i] for i in sorted(np.random.default_rng(seed).choice(len(names), n, False))]
+    studio, w, h, out = A.Studio(None, None, device="cpu"), 190, 330, []
+    for x in names:
+        rgba = TE.read(TE.TEST / x / "side.png")
+        sk = {k: np.array(v, float) for k, v in json.loads((TE.TEST / x / "truth.json").read_text())["joints"]["side"].items()}
+        true = cv2.imread(str(TE.TEST / x / "side_parts.png"), 0)
+        ys, xs = np.nonzero(rgba[..., 3] > 12)
+        box = slice(max(ys.min() - 6, 0), ys.max() + 6), slice(max(xs.min() - 6, 0), xs.max() + 6)
+        out.append(np.hstack([fit(p[box], w, h) for p in (film.over(rgba, WHITE), A.COLOURS[true], A.COLOURS[studio.label(rgba, sk, "side")])]))
+    head = write(np.full((40, 6 * w + 30, 3), 255, np.uint8), [(t, (k + 0.5) * w + (30 if k > 2 else 0), 6, 22, False, MUTED) for k, t in enumerate(("picture", "true parts", "our network") * 2)])
+    gap = np.full((h, 30, 3), 255, np.uint8)
+    rows = [np.hstack([out[i], gap, out[i + 1]]) for i in range(0, n, 2)]
+    cv2.imwrite(str(OUT / "parts.png"), np.vstack([head, rows[0], np.full((14, rows[0].shape[1], 3), 255, np.uint8), rows[1]])[..., ::-1])
+
+
+def play(name="char01_cartoon_adventurer", folder=ROOT / "out"):
+    """A picture of the playable page, taken by the browser that every Windows has."""
+    import subprocess
+    page = folder / name / "play.html"
+    edge = next(p for p in (pathlib.Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"), pathlib.Path("C:/Program Files/Microsoft/Edge/Application/msedge.exe")) if p.exists())
+    subprocess.run([str(edge), "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={ROOT / '.work' / 'cache' / 'edge'}", "--window-size=1290,850", "--virtual-time-budget=4000",
+                    f"--screenshot={OUT / 'play.png'}", page.resolve().as_uri() + "#picture"], check=True, capture_output=True, timeout=90)
+
+
+ALL = {"hero": hero, "steps": steps, "old_new": old_new, "in_out": in_out, "real": real, "cheat": cheat, "turn": turn, "turn_real": turn_real, "parts": parts,
+       "failures": failures, "play": play}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

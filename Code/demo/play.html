@@ -150,7 +150,11 @@ if (jump) button("Jump", "space", () => press(" "));
 actions.forEach((n, i) => button(M[n].label || n, i + 1, () => press(String(i + 1))));
 let before = 0;
 function loop(now) { const dt = Math.min(0.05, (now - before) / 1000 || 0); before = now; step(dt); draw(); requestAnimationFrame(loop); }
-sheet.onload = () => requestAnimationFrame(loop);
+sheet.onload = () => {
+  if (location.hash !== "#picture") return requestAnimationFrame(loop);
+  keys.add("ArrowRight"); for (let i = 0; i < 175; i++) { if (i === 118) press(" "); step(1 / 60); draw(); }   // a still picture for slides
+  (function still() { draw(); requestAnimationFrame(still); })();
+};
 window.demo = { me, keys, press, step, draw, stars, boxes };
 </script>
 </body>

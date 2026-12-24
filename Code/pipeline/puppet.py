@@ -175,9 +175,11 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             colour = rgb
             a = np.where(own, alpha, np.where(mask, 1.0, 0.0))
         else:
-            # This limb goes on under the body: a round top at the hip or shoulder, coloured like the limb.
+            # This limb goes on under the body: a round top at the hip or shoulder, coloured like the limb. The rest of its
+            # bones too, where something covers them: a shin behind a cape comes out when the leg swings.
             line = np.zeros((H, W), np.uint8)
-            cv2.line(line, tuple(int(v) for v in joints[0]), tuple(int(v) for v in joints[1]), 1, max(1, int(1.8 * r0)))
+            for k, r in ((0, r0), (1, r1)):
+                cv2.line(line, tuple(int(v) for v in joints[k]), tuple(int(v) for v in joints[k + 1]), 1, max(1, int(1.8 * r)))
             top = _disc((H, W), joints[0], r0)
             hidden = (top | ((line > 0) & (parts != HEAD))) & ~own
             hidden &= (parts > 0) | top  # behind the picture's own pixels only; the round top may reach past them
