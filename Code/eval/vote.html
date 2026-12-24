@@ -45,7 +45,7 @@ function ask() {
   const pick = who => { votes.push({ picture: d.name, set: d.set, choice: who, left: sides[0], seconds: +((performance.now() - shown) / 1000).toFixed(1) }); at++; ask(); };
   const clip = (who, label) => el("button", { className: "pick", onclick: () => pick(who) }, el("img", { src: d[who], alt: label }), el("span", { textContent: label }));
   m.replaceChildren(
-    el("p", { className: "count", textContent: `${at + 1} / ${order.length}` }),
+    el("p", { className: "count" }, el("bdi", { dir: "ltr", textContent: `${at + 1} / ${order.length}` })),
     el("div", { className: "given" }, el("img", { src: d.picture, alt: T.given }), el("div", {}, el("h1", { textContent: T.question }), el("p", { textContent: T.hint }))),
     el("div", { className: "row" }, clip(sides[0], T.left), clip(sides[1], T.right)),
     el("button", { className: "plain", textContent: T.same, onclick: () => pick("same") }));

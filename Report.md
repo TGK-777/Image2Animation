@@ -27,7 +27,7 @@ this character. The hard part is what the picture does not show: the side of the
 |---|---|---|
 | one walk, the same formula for everybody | 52 motions recorded from people, fitted to each body | section 5, "two motions" |
 | the front picture bends, legs slide up and down | the character is drawn once from the side, by a model we trained | section 5, "the side view alone" |
-| one sheet of triangles, an arm is glued to the body | 6 layers with hidden parts filled in, found by a network we trained | `Results/parts` |
+| one sheet of triangles, an arm is glued to the body | separate layers for the body, each arm, each leg and a cape, hidden parts filled in; a network we trained finds them | `Results/parts` |
 | the motion does not depend on the character | the program recognises the kind of character and chooses | `Results/motion/choice.json` |
 | nobody measured the animation itself | finished frames are measured against the recording and against true frames | `Code/eval/motion_eval.py` |
 
@@ -60,8 +60,10 @@ own puppet so that only the missing side view differs.
 4. **The side view.** FLUX.2 [klein] 4B gets the front picture, a picture of the wanted skeleton and one fixed sentence, and
    draws the character in an open pose: arms and legs apart, so that every part can be cut out.
 5. **Body parts.** A U-Net on ResNet-34 sees the picture and the skeleton and gives each pixel one of 12 parts. Rules then
-   repair what a network gets wrong on drawings: no islands, robes stay in one piece, a staff belongs to the hand.
-6. **Puppet.** Arms, legs and body become layers with their own meshes. What was hidden is filled in, and a missing outline
+   repair what a network gets wrong on drawings: no islands, robes stay in one piece, a staff belongs to the hand, a cape
+   hangs behind the legs on its own. The drawing model does not hit the asked pose exactly, so the joints are then moved
+   to where the drawn limbs really meet.
+6. **Puppet.** Body, arms, legs and a cape become layers with their own meshes. What was hidden is filled in, and a missing outline
    is completed. Limbs bend with interpolated angles, so they keep their thickness.
 7. **Motion.** The angles come from the recording, the lengths from the character. Standing feet are held in place. Left and
    right limbs get the same length, so an uneven drawing does not limp.
@@ -208,6 +210,9 @@ mistake cannot come back unseen.
 | An arm that touched the body stayed glued to it | one sheet of triangles | layers, hidden parts filled in |
 | Feet slid while the character waved | motion copied as angles only | standing feet are held in place |
 | Robes tore, a staff bent like rubber | parts were judged pixel by pixel | rules for cloth and for things in the hand |
+| Limbs bent beside their real joints | the drawing model follows the asked pose only roughly | the joints are moved onto the drawn limbs; the parts network practises with turned skeletons |
+| A cape was carried around by the arm | it was counted as arm, leg or body | a cape is a layer of its own, behind the legs |
+| White paper stayed closed in between arm and body | the cut-out looked at the outer outline only | closed-in spots of exactly the background colour are removed |
 | The outline was open where an arm lifted off | the line belonged to both parts | the missing line is completed |
 | Pale pencil drawings lost their arms | the line was as light as the paper | faint pencil is strengthened first |
 | One drawing made the program stop | hand and elbow found on the same spot | every bone has a least length, a stretch has a limit |
