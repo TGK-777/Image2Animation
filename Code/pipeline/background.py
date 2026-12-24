@@ -30,11 +30,21 @@ def network_alpha(rgb: np.ndarray) -> np.ndarray:
     return np.asarray(remove(Image.fromarray(rgb), session=_session, only_mask=True))
 
 
+def _rim(rgb: np.ndarray) -> np.ndarray:
+    return np.concatenate([rgb[:6].reshape(-1, 3), rgb[-6:].reshape(-1, 3), rgb[:, :6].reshape(-1, 3), rgb[:, -6:].reshape(-1, 3)])
+
+
 def on_paper(rgb: np.ndarray) -> bool:
     """A photo or scan of something drawn by hand on paper (not a clean picture on a white background)."""
     import paper
-    rim = np.concatenate([rgb[:6].reshape(-1, 3), rgb[-6:].reshape(-1, 3), rgb[:, :6].reshape(-1, 3), rgb[:, -6:].reshape(-1, 3)])
-    return paper.is_paper(rgb) and bool(np.median(rim, 0).min() < 249)
+    return paper.is_paper(rgb) and bool(np.median(_rim(rgb), 0).min() < 249)
+
+
+def plain_colour(rgb: np.ndarray):
+    """The colour of the background when it is one even colour, or None."""
+    rim = _rim(rgb).astype(float)
+    colour = np.median(rim, 0)
+    return colour if (abs(rim - colour).max(1) <= 12).mean() > 0.9 else None
 
 
 def cut_out(rgb: np.ndarray, size: int = 1200) -> np.ndarray:

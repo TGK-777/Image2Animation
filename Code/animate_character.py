@@ -81,6 +81,7 @@ class Studio:
     def read(self, path, keypoints=None) -> dict:
         """Cut the character out and find its joints."""
         import background
+        import paper
         path = pathlib.Path(path)
         on_paper = False
         if background.has_transparency(path):
@@ -102,8 +103,12 @@ class Studio:
             kp, score = np.asarray(keypoints, float), np.ones(19)
         rgba = bgra[..., [2, 1, 0, 3]].copy()
         rgba[..., 3] = rgba[..., 3] * (cv2.dilate(mask, np.ones((3, 3), np.uint8)) > 0)
-        return self.stage({"name": path.stem, "rgba": rgba, "sk": PA.skeleton_from_keypoints(kp, mask), "keypoints": kp, "scores": score, "picture": picture,
-                           "on_paper": on_paper})
+        sk, back = PA.skeleton_from_keypoints(kp, mask), background.plain_colour(picture)
+        if on_paper:
+            rgba = paper.open_gaps(rgba, sk, (255, 255, 255), 24)
+        elif back is not None and not background.has_transparency(path):
+            rgba = paper.open_gaps(rgba, sk, back)
+        return self.stage({"name": path.stem, "rgba": rgba, "sk": sk, "keypoints": kp, "scores": score, "picture": picture, "on_paper": on_paper})
 
     def stage(self, c: dict, height: float = 560) -> dict:
         """Put the picture on the model's canvas and work out the skeleton of the side view."""
@@ -153,8 +158,8 @@ class Studio:
         mask = rgba[..., 3] > 12
         full = {**sk, "nose": sk.get("nose", sk["head_c"])}
         on_white = film.over(rgba, (255, 255, 255))
-        found = part_model.predict(self.parts, on_white, skeleton_map.draw(full, rgba.shape[1::-1]), mask)
-        return PA.refine(found, on_white, sk, view, robe)
+        found, odds = part_model.predict(self.parts, on_white, skeleton_map.draw(full, rgba.shape[1::-1]), mask, odds=True)
+        return PA.refine(found, on_white, sk, view, robe, odds)
 
     def perform(self, c: dict, motion: str, view: str | None = None, height: int = SCREEN) -> dict:
         """Fit a recorded motion to this character's own proportions and draw all frames."""

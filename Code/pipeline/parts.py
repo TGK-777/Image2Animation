@@ -120,9 +120,12 @@ def tidy(labels: np.ndarray, sk: dict) -> np.ndarray:
     return out
 
 
-def snap(labels: np.ndarray, rgb: np.ndarray) -> np.ndarray:
+def snap(labels: np.ndarray, rgb: np.ndarray, odds: np.ndarray | None = None) -> np.ndarray:
     """Borders between parts follow the lines of the drawing: when most of an evenly coloured area belongs to one part,
-    small leftovers of other parts in that area join it (the hem of a shirt that was given to the leg)."""
+    small leftovers of other parts in that area join it (the hem of a shirt that was given to the leg).
+
+    odds: how likely the network finds each part (13, H, W). Where it rules the other part out, nothing changes: a sleeve and
+    a jacket of one colour are one area, too."""
     seg = felzenszwalb(rgb, scale=120, sigma=0.7, min_size=40)
     seg = np.where(labels > 0, seg + 1, 0)
     n = int(seg.max()) + 1
@@ -132,7 +135,10 @@ def snap(labels: np.ndarray, rgb: np.ndarray) -> np.ndarray:
     best, total = count[:, 1:].argmax(1) + 1, count[:, 1:].sum(1)
     clear = count[np.arange(n), best] > 0.6 * np.maximum(total, 1)
     move = clear[:, None] & (count < 0.3 * np.maximum(area, 1)[None])  # never most of an arm or leg
-    return np.where(move[seg, labels] & (labels > 0), best[seg], labels).astype(labels.dtype)
+    to, change = best[seg], move[seg, labels] & (labels > 0)
+    if odds is not None:
+        change &= np.take_along_axis(odds, to[None].astype(np.int64), 0)[0] > 0.1
+    return np.where(change, to, labels).astype(labels.dtype)
 
 
 def sharpen(labels: np.ndarray, rgb: np.ndarray) -> np.ndarray:
@@ -276,14 +282,14 @@ def settle(labels: np.ndarray, sk: dict, view: str = "side") -> dict:
     return new
 
 
-def refine(found: np.ndarray, rgb: np.ndarray, sk: dict, view: str, robe: bool = True) -> np.ndarray:
+def refine(found: np.ndarray, rgb: np.ndarray, sk: dict, view: str, robe: bool = True, odds: np.ndarray | None = None) -> np.ndarray:
     """Everything the drawing itself tells about the parts that the network found. robe: legs under cloth join the body; that
-    needs joints that are really on the legs."""
-    x = snap(tidy(found, sk), rgb)
+    needs joints that are really on the legs. odds: see snap."""
+    x = snap(tidy(found, sk), rgb, odds)
     x = loose(x, sk)
     if robe:
-        x = cloth(x, rgb, sk, view)
-    x = tidy(snap(x, rgb), sk)
+        x = cloth(trousers(x, sk), rgb, sk, view)
+    x = tidy(snap(x, rgb, odds), sk)
     if view == "side":
         x = legs(x, rgb, sk)
     x = tidy(sharpen(x, rgb), sk)
@@ -348,6 +354,38 @@ def _beside(rgb: np.ndarray, labels: np.ndarray, f: dict) -> tuple:
         if len(found) > 5 and (far := float(np.median([v[0] for v in found]))) > best[0]:
             best = far, np.median([v[1] for v in found], 0)
     return best
+
+
+def trousers(labels: np.ndarray, sk: dict) -> np.ndarray:
+    """Where one can see through between the legs, what lies around a leg's bone is that leg, also in wide or striped trousers
+    that the network took for a skirt."""
+    f = _around_legs(labels, sk)
+    if f is None or f["hem"] is None:
+        return labels
+    H, W = labels.shape
+    leg, hem, out = f["leg"], f["hem"], labels.copy()
+    knee = {s: float(sk[f"{s}_knee"][1]) for s in "lr"}
+    hips = float(np.clip((sk["l_hip"][1] + sk["r_hip"][1]) / 2, 0, H - 1))
+    middle = (f["bone"]("l", hem) + f["bone"]("r", hem)) / 2
+    rows = np.arange(hem + 2, f["ankle"])
+    for s, thigh, shin in (("l", THIGH_L, SHIN_L), ("r", THIGH_R, SHIN_R)):
+        on = [labels[y, int(np.clip(f["bone"](s, y), 0, W - 1))] == TORSO for y in rows[rows < knee[s] + 0.2 * leg]]
+        if len(on) < 0.12 * leg or np.mean(on) < 0.5:
+            continue
+        for y in rows:
+            x = int(np.clip(f["bone"](s, y), 0, W - 1))
+            if labels[y, x] != TORSO:
+                continue
+            comp = ndimage.label(np.isin(labels[y], (TORSO, thigh, shin)))[0]
+            piece = (comp == comp[x]) & (abs(np.arange(W) - x) < 0.22 * leg) & (labels[y] == TORSO)
+            out[y, piece] = thigh if y < knee[s] else shin
+        side = np.sign(f["bone"](s, hem) - middle) or 1
+        for y in range(int(hips), hem + 2):  # above the opening the usual slant of a hip, from the crotch up to the outer side
+            ends = f["outline"](y)
+            edge = np.interp(y, [hips, hem], [ends[1] if side > 0 else ends[0], middle])
+            piece = ((np.arange(W) - edge) * side > 0) & (labels[y] == TORSO)
+            out[y, piece] = thigh
+    return out
 
 
 def cloth(labels: np.ndarray, rgb: np.ndarray, sk: dict, view: str) -> np.ndarray:

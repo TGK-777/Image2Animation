@@ -218,8 +218,11 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             before = ORDER[view][ORDER[view].index(name) + 1:]  # only what is drawn in front of it can hide it
             cover = np.isin(parts, sum((LIMB[n][0] if n in LIMB else {"cape": (CAPE,)}.get(n, (TORSO,)) for n in before), ()))
             hidden = (top | ((line > 0) & cover)) & ~own
-            if name.startswith("leg"):
-                hidden &= parts != CAPE
+            seam = np.zeros((H, W), bool)
+            if name.startswith("leg"):  # also a strip under the edge of the body, or a gap opens there when the leg turns
+                strip = grow(own & solid, 0.45 * r0) & (parts == TORSO)
+                hidden = (hidden | strip) & (parts != CAPE)
+                seam = strip & grow(~solid, 0.4 * r0)  # at the rim of the figure: the picture itself, with its line
             hidden &= ~((parts == 0) & ~_disc((H, W), joints[0], 0.8 * r0))
             known, source = _inside(own & solid, rim), rgb
             if view == "side" and name.endswith("_l"):  # the far arm and leg look like the near ones
@@ -235,12 +238,13 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
                 own = own & ~there
                 known |= there
             mask = own | hidden
-            colour = np.where((own | known)[..., None], source, _spread(source, known, 0.25 * r0))
-            a = np.where(own, alpha, np.where(hidden, 1.0, 0.0))
+            colour = np.where((own | known | seam)[..., None], source, _spread(source, known, 0.25 * r0))
+            a = np.where(own | seam, alpha, np.where(hidden, 1.0, 0.0))
         if mask.sum() < 30:
             continue
         if ink is not None:  # where the limb was cut from the figure it gets the line that a separate limb would have
-            cut = grow(solid & ~own, ink[1] + 1) & ~_disc((H, W), joints[0], 1.3 * r0)
+            rest = solid & ~own & ~(name.startswith("leg") & (parts == TORSO))  # a leg goes over into the body without a line
+            cut = grow(rest, ink[1] + 1) & ~_disc((H, W), joints[0], 1.3 * r0)
             colour = _trace(colour, own & solid, cut, ink)
         a = a.astype(np.float32)
         tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
@@ -287,7 +291,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     closed = ndimage.binary_fill_holes(closed > 0)
     near = cv2.dilate((body & solid).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
                       iterations=max(1, int(0.12 * arm_r))) > 0
-    fill = (closed | near) & ~body & solid & (parts != CAPE)
+    legs = np.isin(parts, LIMB["leg_l"][0] + LIMB["leg_r"][0])  # these go on under the body themselves
+    fill = (closed | near) & ~body & solid & (parts != CAPE) & ~legs
     colour = np.where(body[..., None], rgb, _spread(rgb, _inside(body & solid, rim), 0.35 * arm_r))
     a = np.where(body, alpha, np.where(fill, 1.0, 0.0)).astype(np.float32)
     # Soften the border between filled and empty, which the picture never showed.
@@ -317,7 +322,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
         if known.any():  # goes on in its own colour, not in that of its lines
             off = np.linalg.norm(rgb - np.median(rgb[known], 0), axis=2)
             known &= off <= np.percentile(off[known], 70)
-        colour = np.where(hangs[..., None], rgb, _spread(rgb, known, 0.03 * height))
+        hand = grow(np.isin(parts, (FARM_L, FARM_R)), 0.015 * height)  # the rim of a hand that lies on it stays with the hand
+        colour = np.where((hangs & ~hand)[..., None], rgb, _spread(rgb, known & ~hand, 0.03 * height))
         a = np.where(hangs, alpha, np.where(goes_on, 1.0, 0.0)).astype(np.float32)
         verts, tris = _mesh(a > 0.05, step)
         layers["cape"] = Layer("cape", np.dstack([colour * a[..., None], a]).astype(np.float32), verts, tris, {"head": np.zeros(len(verts))})

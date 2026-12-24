@@ -66,12 +66,15 @@ def load(path, device="cuda") -> PartNet:
 
 
 @torch.no_grad()
-def predict(net: PartNet, rgb: np.ndarray, skeleton: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """rgb, skeleton: (H, W, 3) uint8; mask: bool. Every pixel of the mask gets one of the 12 parts."""
+def predict(net: PartNet, rgb: np.ndarray, skeleton: np.ndarray, mask: np.ndarray, odds: bool = False):
+    """rgb, skeleton: (H, W, 3) uint8; mask: bool. Every pixel of the mask gets one of the 12 parts.
+
+    odds: also return how likely the network finds each part, as (13, H, W)."""
     H, W = mask.shape
     dev = next(net.parameters()).device
     x = torch.from_numpy(np.concatenate([rgb, skeleton], 2).copy()).permute(2, 0, 1)[None].float().to(dev) / 255
     pad = (0, -W % 32, 0, -H % 32)
     y = net(F.pad(x, pad, mode="replicate"))[0, :, :H, :W].float()
     y[0] = -1e4
-    return np.where(mask, y.argmax(0).cpu().numpy(), 0).astype(np.uint8)
+    labels = np.where(mask, y.argmax(0).cpu().numpy(), 0).astype(np.uint8)
+    return (labels, y.softmax(0).cpu().numpy()) if odds else labels

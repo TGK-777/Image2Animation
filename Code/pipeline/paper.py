@@ -98,7 +98,10 @@ def cut_out(rgb: np.ndarray, net_alpha: np.ndarray | None = None, size: int = 90
     flat = flatten(x)
     i = cv2.GaussianBlur(ink(flat), (0, 0), 0.8)
     t = _threshold(i)
-    m = _drop_ruling((i > t).astype(np.uint8), i)
+    rim = np.concatenate([x[:6].reshape(-1, 3), x[-6:].reshape(-1, 3), x[:, :6].reshape(-1, 3), x[:, -6:].reshape(-1, 3)])
+    m = (i > t).astype(np.uint8)
+    if (abs(rim - np.median(rim, 0)).max(1) <= 8).mean() < 0.97:  # the lines of ruled paper would run through the rim, too
+        m = _drop_ruling(m, i)
     n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
     m = np.isin(lab, [k for k in range(1, n) if st[k, cv2.CC_STAT_AREA] > 2e-5 * h * w + 6]).astype(np.uint8)
     best = None
@@ -120,7 +123,6 @@ def cut_out(rgb: np.ndarray, net_alpha: np.ndarray | None = None, size: int = 90
     if best is None:
         return None
     c = best[0]
-    rim = np.concatenate([x[:6].reshape(-1, 3), x[-6:].reshape(-1, 3), x[:, :6].reshape(-1, 3), x[:, -6:].reshape(-1, 3)])
     digital = np.median(rim, 0).min() >= 249  # made on a computer, on plain white
     if net_alpha is not None:
         u = cv2.resize(net_alpha, (w, h), interpolation=cv2.INTER_AREA) / 255.0
@@ -162,6 +164,67 @@ def rim_share(far: np.ndarray, figure: np.ndarray) -> np.ndarray:
     rim = figure & (deep <= 2.3)
     share[rim] = (far / np.maximum(best, 1))[rim]
     return share
+
+
+def open_gaps(rgba: np.ndarray, sk: dict, back, near: int = 10) -> np.ndarray:
+    """A hand that touches the hip closes a ring, and the background that shows inside the ring is not the character.
+
+    Such a piece has the background's colour and a drawn line all around it. It lies outside the trunk, no bone runs through it,
+    and right beside it, on its outer side, is the arm. sk: joints in the pixels of rgba; back: the background's colour."""
+    a, h, w = rgba[..., 3], *rgba.shape[:2]
+    figure = a > 127
+    rgb, back = rgba[..., :3].astype(np.float32), np.asarray(back, np.float32)
+    away = abs(rgb - back).max(2)
+    plain = figure & (away <= near)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(plain.astype(np.uint8), connectivity=4)
+    p = {k: np.asarray(v, float) for k, v in sk.items()}
+    core = np.array([p["l_sho"], p["r_sho"], p["r_hip"], p["l_hip"]])
+    trunk = np.zeros((h, w), np.uint8)
+    cv2.fillConvexPoly(trunk, cv2.convexHull(((core - core.mean(0)) * 0.8 + core.mean(0)).round().astype(np.int32)), 1)
+    line = lambda *q: np.concatenate([u + np.linspace(0, 1, 90)[:, None] * (v - u) for u, v in zip(q, q[1:])])
+    inside = lambda at, q: at[np.clip(q[:, 1].round().astype(int), 0, h - 1), np.clip(q[:, 0].round().astype(int), 0, w - 1)].mean()
+    tip = {s: p[f"{s}_wri"] + 0.35 * (p[f"{s}_wri"] - p[f"{s}_elb"]) for s in "lr"}
+    arm = {s: line(p[f"{s}_sho"], p[f"{s}_elb"], p[f"{s}_wri"], tip[s]) for s in "lr"}
+    bones = [*arm.values(), *(line(p[f"{s}_hip"], p[f"{s}_knee"], p[f"{s}_ank"]) for s in "lr")]
+    tall = np.ptp(np.nonzero(figure)[0]) + 1
+    drawn = cv2.dilate(away, np.ones((9, 9), np.uint8)) > 60
+
+    def beside(piece, rows, limb, out):
+        """Is this arm right beside the piece, on its side `out`? Its inner half is then about as thick as its outer half."""
+        inner, outer = [], []
+        for y in rows:
+            xs = np.nonzero(piece[y])[0]
+            edge = xs.max() if out > 0 else xs.min()
+            x = limb[abs(limb[:, 1] - y) < 1.5, 0]
+            x = x[(x - edge) * out > 0]
+            if len(x):
+                x = x[abs(x - edge).argmin()]
+                on = figure[y, int(x):] if out > 0 else figure[y, : int(x) + 1][::-1]
+                inner.append(abs(x - edge)), outer.append(len(on) if on.all() else on.argmin())
+        return len(inner) > 0.6 * len(rows) and np.median(inner) < 1.8 * np.median(outer) + 0.01 * tall
+
+    gone = np.zeros((h, w), bool)
+    for k in range(1, n):
+        x0, y0, ww, hh, area = st[k]
+        if not 3e-4 * h * w < area < 0.08 * figure.sum() or hh < 0.04 * tall:
+            continue
+        piece = lab == k
+        if trunk[piece].mean() > 0.15 or max(inside(piece, q) for q in bones) > 0.05:
+            continue
+        edge = piece & (cv2.erode(piece.astype(np.uint8), np.ones((3, 3), np.uint8)) == 0)
+        if drawn[edge].mean() < 0.85:  # a highlight on the body has no line around it
+            continue
+        for s in "lr":  # what goes on below the hand is a cape or a skirt
+            if y0 + hh <= max(p[f"{s}_elb"][1], tip[s][1]) + 0.04 * tall \
+                    and beside(piece, range(y0, y0 + hh), arm[s], np.sign(p[f"{s}_sho"][0] - p["neck"][0]) or 1):
+                gone |= piece
+    if not gone.any():
+        return rgba
+    alpha = np.where(gone, 0, a).astype(np.float32) / 255
+    seam = cv2.dilate(gone.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=3) > 0
+    alpha = np.where(seam, np.minimum(alpha, rim_share(np.linalg.norm(rgb - back, axis=2), alpha > 0.02)), alpha)
+    own = back + (rgb - back) / np.maximum(alpha[..., None], 0.05)
+    return np.dstack([np.where((seam & (alpha > 0))[..., None], own, rgb), alpha * 255]).clip(0, 255).round().astype(np.uint8)
 
 
 def _agree(c: np.ndarray, u: np.ndarray) -> np.ndarray:
