@@ -2,6 +2,7 @@
 
   python Code/demo/figures.py pairs            training pairs (3D characters, CC0)
   python Code/demo/figures.py motions          some of the recorded motions
+  python Code/demo/figures.py prompts          every prompt that was sent, taken from the saved runs -> Results/prompts.json
 """
 from __future__ import annotations
 
@@ -113,6 +114,27 @@ def motions(names=("walk", "run", "jump", "wave", "march", "zombie", "penguin", 
     cv2.imwrite(str(OUT / "recorded_motions.png"), cv2.resize(write(im, text), None, fx=0.8, fy=0.8, interpolation=cv2.INTER_AREA)[..., ::-1])
 
 
+def prompts():
+    """The prompts as they were saved with the pictures of the first version, and those of the drawing model."""
+    import re
+    src = (ROOT / "Code" / "synth" / "generate.py").read_text(encoding="utf-8")
+    old = {}
+    for name in ("sd15", "dreamshaper"):
+        rows = [json.loads(x) for x in open(ROOT / ".work" / "data" / "synthetic" / name / "labels.jsonl", encoding="utf-8")]
+        rows.sort(key=lambda r: r["file"])
+        old[name] = {"pictures": len(rows), "withheld_by_the_safety_checker": sum(r["blocked"] for r in rows), "different_prompts": len({r["prompt"] for r in rows}),
+                     "examples": [{k: r[k] for k in ("file", "seed", "prompt")} for r in rows[:3]]}
+    joined = lambda pattern: "".join(re.findall(r'"([^"]*)"', re.search(pattern, src, re.S).group(1)))
+    klein = (ROOT / "Code" / "pipeline" / "klein.py").read_text(encoding="utf-8")
+    scope = {}
+    exec(re.search(r"^PROMPTS = \{.*?^\}", klein, re.S | re.M).group(0), scope)
+    res = {"first_version": {"used_for": "training pictures for the joint finder; the animation itself used no prompt", "template": joined(r"prompt = \((.*?)\)\n"), "negative_prompt": joined(r"NEGATIVE = \((.*?)\)\n"),
+                             "settings": "20 steps, guidance 7.0, OpenPose ControlNet", "sets": old},
+           "side_view": {"used_for": "drawing the side and front view, the same text for every picture", "model": "FLUX.2 [klein] 4B with our LoRA", **scope["PROMPTS"]}}
+    (ROOT / "Results" / "prompts.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(res, indent=1)[:1500])
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
-        {"pairs": pairs, "motions": motions}[name]()
+        {"pairs": pairs, "motions": motions, "prompts": prompts}[name]()

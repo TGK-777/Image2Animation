@@ -2,6 +2,7 @@
 
   python Code/train/turn.py cache --split train       pictures -> latents, once
   python Code/train/turn.py train --name turn1 --steps 4000
+  python Code/train/turn.py check --name turn1        error on held-out characters at every 500 steps -> Results/turn/heldout_loss.json
   python Code/train/turn.py look  --name turn1        pictures of held-out characters, with the 4-step model
 
 Training pairs: Code/synth3d/pairs.py. Characters of the test split are never in the training pairs.
@@ -214,6 +215,49 @@ def newest(name):
     return sorted((RUNS / name).glob("step*.safetensors"))[-1]
 
 
+@torch.no_grad()
+def check(a):
+    """Does it learn or does it memorise? The same pairs and the same noise for every saved step: held-out characters against
+    characters from the training pairs. Nothing is chosen with these numbers: the last step is the one that is used."""
+    text = {k: K.text_embedding(p).to("cuda") for k, p in K.PROMPTS.items()}
+    net = K.load_net_from_file(K.BASE) if a.file else K.load_net(K.BASE, small=a.small)
+    K.add_lora(net, a.rank)
+    named = {n: p for n, p in net.named_parameters() if n.endswith((".down", ".up"))}
+    ahead = K.Ahead(net, ring=True) if a.file else None
+    img_ids, txt_ids = K.places()
+    tokens, mu = h * w, K.shift_mu(h * w, 28)
+    sets = {}
+    for split in ("test", "train"):
+        data = Data(split)
+        idx = np.random.default_rng(0).choice(data.n, min(a.n, data.n), replace=False)
+        g = torch.Generator().manual_seed(0)
+        sets[split] = [(*data.get([i]), noise_level(1, mu, g), torch.randn((1, tokens, 128), generator=g)) for i in idx]
+    files = {int(f.stem[4:]): f for f in (RUNS / a.name).glob("step*.safetensors")}
+    steps = [0] + [s for s in sorted(files) if s % a.every == 0 or s == max(files)]
+    res = {"pairs": a.n, "steps": steps, "held_out": [], "training": [], "what": "mean squared error of the predicted flow, figure counted 4 times the background"}
+    for st in steps:
+        lora = K.load_lora(files[st]) if st else None
+        for n, p in named.items():
+            p.copy_(lora[n]) if lora else p.zero_()
+        for split, key in (("test", "held_out"), ("train", "training")):
+            e = []
+            for src, tgt, pose, on, view, sig, eps in sets[split]:
+                src, tgt, pose, on, sig, eps = (x.cuda() for x in (src, tgt, pose, on, sig, eps))
+                x0 = K.pack(tgt)
+                xt = (1 - sig[:, None, None]) * x0 + sig[:, None, None] * eps
+                if ahead:
+                    ahead.way = 1
+                v = net(hidden_states=torch.cat([xt, K.pack(src), K.pack(pose)], 1).to(torch.bfloat16), timestep=sig.to(torch.bfloat16), guidance=None,
+                        encoder_hidden_states=text[view[0]], txt_ids=txt_ids, img_ids=img_ids, return_dict=False)[0][:, :tokens].float()
+                weight = 0.25 + 0.75 * on
+                e.append((((v - (eps - x0)) ** 2).mean(-1) * weight).sum().item() / weight.sum().item())
+            res[key].append(round(float(np.mean(e)), 5))
+        print(st, res["held_out"][-1], res["training"][-1], flush=True)
+    f = ROOT / "Results" / "turn" / "heldout_loss.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(res, indent=1))
+
+
 def look(a):
     """Front picture | skeleton | drawn by the model | true picture, for held-out characters."""
     rows = labels("test")[: a.n]
@@ -244,7 +288,7 @@ def look(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("job", choices=["cache", "train", "look", "text"])
+    ap.add_argument("job", choices=["cache", "train", "check", "look", "text"])
     ap.add_argument("--split", default="train")
     ap.add_argument("--name", default="turn1")
     ap.add_argument("--steps", type=int, default=4000)
@@ -260,6 +304,7 @@ if __name__ == "__main__":
     ap.add_argument("--cap", type=float, default=0, help="never take more than this many GB of the card")
     ap.add_argument("--base", action="store_true")
     ap.add_argument("--n", type=int, default=12)
+    ap.add_argument("--every", type=int, default=500)
     ap.add_argument("--seed", type=int, default=5)
     ap.add_argument("--steps_draw", type=int, default=4)
     ap.add_argument("--strength", type=float, default=1.0)
@@ -272,4 +317,4 @@ if __name__ == "__main__":
         for k, p in {**K.PROMPTS, "empty": ""}.items():
             print(k, tuple(K.text_embedding(p).shape))
     else:
-        {"train": train, "look": look}[a.job](a)
+        {"train": train, "check": check, "look": look}[a.job](a)

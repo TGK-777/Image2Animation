@@ -4,8 +4,10 @@
   python Code/eval/motion_eval.py make  --set real          (40 real drawings, Code/eval/real_set.py)
   python Code/eval/motion_eval.py score --set synthetic|real
 
-Both systems get the same picture and nothing else. Two more versions show where the quality comes from:
-  flat      the new system without its side view: the recorded motions move the front picture itself
+Both systems get the same picture and nothing else. Three more versions show where the quality comes from:
+  flat      the new system without its side view: the recorded motions move the front picture itself, which is the idea of
+            Smith et al. 2023 (Animated Drawings)
+  untrained the new system with FLUX.2 [klein] as it was published, without our training (run it alone: --who untrained)
   perfect   (synthetic only) the new system with the true side picture instead of the one our model draws: the best the
             animation part could reach if the drawing were perfect
 All numbers are taken from the drawn frames, not from our own skeleton: a joint finder looks at each frame, for every
@@ -91,6 +93,9 @@ def true_views(c, d, studio):
 def make(a):
     import animate_character as A
     studio = A.Studio(a.lora, device=a.device)
+    if "untrained" in a.who:
+        assert "new" not in a.who, "run the untrained drawing model alone: --who untrained"
+        studio._turner = A.TV.Turner(None)
     done, t0 = 0, time.time()
     for name, path in list(pictures(a.set).items())[: a.n]:
         d = OUT / a.set / name
@@ -98,10 +103,12 @@ def make(a):
         info = json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
         if "old" in a.who and "old" not in info:
             old_system(path, d, studio, info)
-        for who in [w for w in ("new", "flat", "perfect") if w in a.who]:
+        for who in [w for w in ("new", "flat", "untrained", "perfect") if w in a.who]:
             t = time.time()
             try:
                 c = studio.read(path)
+                if who == "perfect" and a.set == "real":
+                    break  # nobody knows the true side view of a drawing
                 if who == "perfect":
                     c["puppets"] = {}
                     true_views(c, SETS[a.set] / name, studio)
@@ -227,7 +234,7 @@ def score(a):
                                 "movement": swing(seen) / swing(side)}
             if a.set == "synthetic":
                 r["old"]["walk"] |= against_true(fr, split(SETS[a.set] / name / "walk_side.png"), sim)
-        for who in ("new", "flat", "perfect"):
+        for who in ("new", "flat", "untrained", "perfect"):
             if who not in r or r[who]:
                 continue
             seen = {}
@@ -248,7 +255,7 @@ def score(a):
         rows[name] = r
         print(name, json.dumps({k: {m: {q: round(x, 2) for q, x in v.items()} if isinstance(v, dict) else v for m, v in s.items()} for k, s in r.items()}), flush=True)
     summary = {}
-    for who in ("old", "new", "flat", "perfect", "true"):
+    for who in ("old", "new", "flat", "untrained", "perfect", "true"):
         have = [r[who] for r in rows.values() if who in r]
         if not have:
             continue
@@ -272,6 +279,6 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--lora")
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--who", nargs="+", choices=["old", "new", "flat", "perfect"], default=["old", "new", "flat", "perfect"])
+    ap.add_argument("--who", nargs="+", choices=["old", "new", "flat", "untrained", "perfect"], default=["old", "new", "flat", "perfect"])
     a = ap.parse_args()
     {"make": make, "score": score}[a.job](a)

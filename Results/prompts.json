@@ -1,0 +1,60 @@
+{
+ "first_version": {
+  "used_for": "training pictures for the joint finder; the animation itself used no prompt",
+  "template": "full body {style} of one {role}, fully clothed, {colour} outfit, {VIEW_TEXT[view]}, plain white background, centered",
+  "negative_prompt": "photo, multiple characters, character sheet, cropped, cut off, close-up, text, watermark, busy background, scenery, deformed, nudity, revealing clothes",
+  "settings": "20 steps, guidance 7.0, OpenPose ControlNet",
+  "sets": {
+   "sd15": {
+    "pictures": 2000,
+    "withheld_by_the_safety_checker": 240,
+    "different_prompts": 1472,
+    "examples": [
+     {
+      "file": "00000.jpg",
+      "seed": 700021,
+      "prompt": "full body children's crayon drawing of one witch, fully clothed, brown outfit, side view, walking, plain white background, centered"
+     },
+     {
+      "file": "00001.jpg",
+      "seed": 700022,
+      "prompt": "full body anime cel shading of one ninja, fully clothed, green outfit, front view, standing, plain white background, centered"
+     },
+     {
+      "file": "00002.jpg",
+      "seed": 700023,
+      "prompt": "full body chibi illustration of one skeleton warrior, fully clothed, black outfit, front view, standing, plain white background, centered"
+     }
+    ]
+   },
+   "dreamshaper": {
+    "pictures": 2000,
+    "withheld_by_the_safety_checker": 356,
+    "different_prompts": 1472,
+    "examples": [
+     {
+      "file": "00000.jpg",
+      "seed": 700021,
+      "prompt": "full body children's crayon drawing of one witch, fully clothed, brown outfit, side view, walking, plain white background, centered"
+     },
+     {
+      "file": "00001.jpg",
+      "seed": 700022,
+      "prompt": "full body anime cel shading of one ninja, fully clothed, green outfit, front view, standing, plain white background, centered"
+     },
+     {
+      "file": "00002.jpg",
+      "seed": 700023,
+      "prompt": "full body chibi illustration of one skeleton warrior, fully clothed, black outfit, front view, standing, plain white background, centered"
+     }
+    ]
+   }
+  }
+ },
+ "side_view": {
+  "used_for": "drawing the side and front view, the same text for every picture",
+  "model": "FLUX.2 [klein] 4B with our LoRA",
+  "side": "Redraw the character of image 1 from the side, facing right, in the pose of the skeleton in image 2. The same character: same clothes, same colours, same proportions, same drawing style. Plain empty background.",
+  "front": "Redraw the character of image 1 from the front, facing the viewer, in the pose of the skeleton in image 2. The same character: same clothes, same colours, same proportions, same drawing style. Plain empty background."
+ }
+}
