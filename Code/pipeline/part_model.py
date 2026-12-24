@@ -16,6 +16,12 @@ def _double(a, b):
                          nn.Conv2d(b, b, 3, padding=1, bias=False), nn.BatchNorm2d(b), nn.ReLU(True))
 
 
+def _join(stage, y, beside):
+    """One step up: enlarge what came from below, put what the way down saw at this size beside it."""
+    y = F.interpolate(y, size=beside.shape[-2:], mode="bilinear", align_corners=False)
+    return stage(torch.cat([y, beside.to(y.dtype)], 1))
+
+
 class PartNet(nn.Module):
     """U-Net on a ResNet-34. Input: picture and skeleton picture, 6 channels, 0..1; sides divisible by 32."""
 
@@ -31,23 +37,26 @@ class PartNet(nn.Module):
         self.down = nn.ModuleList([nn.Sequential(r.maxpool, r.layer1), r.layer2, r.layer3, r.layer4])
         self.up = nn.ModuleList([_double(512 + 256, 256), _double(256 + 128, 128), _double(128 + 64, 64), _double(64 + 64, 48)])
         self.last = nn.Sequential(_double(48 + 6, 32), nn.Conv2d(32, CLASSES, 1))
-        self.light = False  # training: compute the large pictures of the last stages twice instead of keeping them (a third less memory)
+        self.light = False  # training: compute the steps up twice instead of keeping all their numbers (half the memory)
         self.register_buffer("mean", torch.tensor([0.485, 0.456, 0.406] * 2).view(1, 6, 1, 1), persistent=False)
         self.register_buffer("std", torch.tensor([0.229, 0.224, 0.225] * 2).view(1, 6, 1, 1), persistent=False)
 
+    def save_memory(self):
+        self.light = True
+        for m in [*self.up.modules(), *self.last.modules()]:
+            if isinstance(m, nn.BatchNorm2d):  # sees every batch twice now: two half steps make the usual one
+                m.momentum = 1 - (1 - m.momentum) ** 0.5
+
     def forward(self, x):
         from torch.utils.checkpoint import checkpoint
-        run = (lambda part, v: checkpoint(part, v, use_reentrant=False)) if self.light and self.training else (lambda part, v: part(v))
         x = (x - self.mean) / self.std
         skips = [self.stem(x)]
         for d in self.down:
             skips.append(d(skips[-1]))
         y = skips.pop()
-        for u in self.up:
-            s = skips.pop()
-            y = run(u, torch.cat([F.interpolate(y, size=s.shape[-2:], mode="bilinear", align_corners=False), s], 1))
-        y = F.interpolate(y, size=x.shape[-2:], mode="bilinear", align_corners=False)
-        return run(self.last, torch.cat([y, x], 1))
+        for u, s in zip([*self.up, self.last], [*skips[::-1], x]):
+            y = checkpoint(_join, u, y, s, use_reentrant=False) if self.light and self.training else _join(u, y, s)
+        return y
 
 
 def load(path, device="cuda") -> PartNet:

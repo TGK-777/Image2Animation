@@ -11,6 +11,7 @@ import multiprocessing as mp
 import os
 import pathlib
 import sys
+import threading
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -92,21 +93,36 @@ def item(job) -> tuple:
 def batches(items, size, epochs, workers, start=0):
     """Prepared batches of all epochs, in a new random order every epoch, from batch number `start` on. At most a few wait in memory."""
     order = [i for e in range(epochs) for i in np.random.default_rng(e).permutation(len(items))[: len(items) // size * size]][start * size:]
-    room = mp.get_context("spawn").BoundedSemaphore(6 * size)
+    room, over = threading.Semaphore(6 * size), []
 
     def jobs():
         for i in order:
             room.acquire()
+            if over:
+                return
             yield items[i], True
 
     with mp.get_context("spawn").Pool(workers) as pool:
-        x, y = [], []
-        for a, b in pool.imap_unordered(item, jobs()):
+        try:
+            x, y = [], []
+            for a, b in pool.imap_unordered(item, jobs()):
+                room.release()
+                x.append(a), y.append(b)
+                if len(x) == size:
+                    yield np.stack(x), np.stack(y)
+                    x, y = [], []
+        finally:  # also after an error in the training: the thread that hands out work must not wait for ever
+            over.append(True)
             room.release()
-            x.append(a), y.append(b)
-            if len(x) == size:
-                yield np.stack(x), np.stack(y)
-                x, y = [], []
+
+
+def overlap_loss(p, y):
+    """1 - the mean overlap (Dice) of the 12 body parts. p: (B, C, H, W) numbers of the network; y: (B, H, W) the true parts."""
+    import torch
+    q, y = p.softmax(1), y.flatten()
+    right = torch.zeros(p.shape[1], device=p.device).index_add(0, y, q.gather(1, y.view(len(p), 1, *p.shape[2:])).flatten())
+    size = torch.bincount(y, minlength=p.shape[1]).float()
+    return 1 - ((2 * right + 1) / (q.sum((0, 2, 3)) + size + 1))[1:].mean()
 
 
 def train(a):
@@ -120,7 +136,8 @@ def train(a):
     data = rows("train")
     each = len(data) // a.batch
     net = M.PartNet(pretrained=True).cuda().to(memory_format=torch.channels_last)
-    net.light = a.cap > 0
+    if a.cap:
+        net.save_memory()
     total = a.epochs * each
     opt = torch.optim.AdamW(net.parameters(), 6e-4, weight_decay=1e-2)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, 6e-4, total_steps=total, pct_start=0.08)
@@ -141,9 +158,7 @@ def train(a):
             p = net(x)
         p = p.float()
         ce = F.cross_entropy(p, y, weight=weight, label_smoothing=0.02)
-        q, t = p.softmax(1), F.one_hot(y, M.CLASSES).permute(0, 3, 1, 2).float()
-        dice = 1 - ((2 * (q * t).sum((0, 2, 3)) + 1) / ((q + t).sum((0, 2, 3)) + 1))[1:].mean()
-        loss = ce + 0.5 * dice
+        loss = ce + 0.5 * overlap_loss(p, y)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
