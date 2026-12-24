@@ -68,6 +68,16 @@ class Studio:
             self._parts = part_model.load(self.part_weights or newest("parts*", "best.pt"), self.device)
         return self._parts
 
+    def warm(self):
+        """Load every model now instead of with the first picture."""
+        import background
+        import pick_motion
+        blank = np.full((256, 192, 3), 255, np.uint8)
+        blank[60:220, 70:120] = 90
+        background.cut_out(blank[..., ::-1].copy())
+        pick_motion.scores(np.dstack([blank, np.full(blank.shape[:2], 255, np.uint8)]))
+        self.joints, self.parts, self.turner
+
     def read(self, path, keypoints=None) -> dict:
         """Cut the character out and find its joints."""
         import background
@@ -176,7 +186,10 @@ class Studio:
         shows = []
         for m in dict.fromkeys(motions):
             v = view or ("front" if m in FRONT_MOTIONS else "side")
-            say(f"Drawing it from the {v}" if v not in c.get("puppets", {}) else f"Moving it: {self.info[m]['words']}")
+            if v not in c.get("puppets", {}):
+                say("Drawing it from the side" if v == "side" else "Getting its front view ready")
+                self.puppet(c, v)
+            say(f"Moving it: {self.info[m]['words']}")
             shows.append(self.perform(c, m, view))
         return c, shows, walk
 
@@ -225,7 +238,7 @@ def save(c: dict, shows: list, out: pathlib.Path, seconds: float, walk: str = "w
         film.gif(s["frames"], d / f"{n}.gif", back=(255, 255, 255))
         film.mp4(film.scene(s["frames"], s, repeat=max(1, round(4 * 30 / len(s["frames"])))), d / f"{n}.mp4")
     film.sheet({s["motion"]: s for s in shows}, d / "sheet.png")
-    film.game(shows, d / "play.html", c["name"].replace("_", " "), c["picture"], walk, c["on_paper"], words)
+    film.game(shows, d / "play.html", c.get("title", c["name"].replace("_", " ")), c["picture"], walk, c["on_paper"], words)
     cv2.imwrite(str(d / "steps.png"), steps_picture(c)[..., ::-1])
     info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "warning": c.get("warning"), "looks_like": c.get("picked"),
             "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},

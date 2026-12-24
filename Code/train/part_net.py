@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import multiprocessing as mp
 import os
@@ -151,7 +152,9 @@ def train(a):
         n = s["step"]
         print("continuing from step", n, flush=True)
     print(f"{len(data)} pictures, {total} steps", flush=True)
-    for x, y in batches(data, a.batch, a.epochs, a.workers, n):
+
+    def learn(x, y):
+        opt.zero_grad(set_to_none=True)
         x = torch.from_numpy(x).cuda().permute(0, 3, 1, 2).float().div_(255).to(memory_format=torch.channels_last)
         y = torch.from_numpy(y).cuda().long()
         with torch.autocast("cuda", torch.bfloat16):
@@ -159,8 +162,20 @@ def train(a):
         p = p.float()
         ce = F.cross_entropy(p, y, weight=weight, label_smoothing=0.02)
         loss = ce + 0.5 * overlap_loss(p, y)
-        opt.zero_grad(set_to_none=True)
         loss.backward()
+        return loss.detach(), ce.detach()
+
+    for x, y in batches(data, a.batch, a.epochs, a.workers, n):
+        done = None
+        try:
+            done = learn(x, y)
+        except torch.OutOfMemoryError:
+            pass  # what the failed step holds is only let go after this block
+        if done is None:  # under a tight limit the free room can be in pieces: give it all back and do the step again
+            print("tidying the card's memory at step", n, flush=True)
+            opt.zero_grad(set_to_none=True), gc.collect(), torch.cuda.empty_cache()
+            done = learn(x, y)
+        loss, ce = done
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step(), sched.step()
         n += 1
@@ -171,7 +186,7 @@ def train(a):
         if n % each == 0:
             torch.save({"net": net.state_dict(), "epoch": n // each, "pictures": len(data)}, run / "best.pt")
         asked = n % 25 == 0 and pause.exists()
-        if (n % 500 == 0 or asked) and n < total:
+        if (n % 250 == 0 or asked) and n < total:
             torch.save({"step": n, "net": net.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict()}, last.with_suffix(".tmp"))
             last.with_suffix(".tmp").replace(last)
         if asked:

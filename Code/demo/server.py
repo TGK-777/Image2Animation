@@ -29,21 +29,26 @@ LIMIT = 25 * 1024 * 1024
 
 jobs: dict = {}
 todo: queue.Queue = queue.Queue()
+ready = threading.Event()
 
 
 def worker(a):
-    """One picture at a time: there is one graphics card."""
-    studio = None
+    """One picture at a time: there is one graphics card. The models are loaded at the start, so the first picture is quick too."""
+    import animate_character as A
+    studio = A.Studio(a.lora, a.parts)
+    try:
+        studio.warm()
+        print("the models are loaded", flush=True)
+    except Exception:  # the reason is shown again on the page with the first picture
+        traceback.print_exc()
+    ready.set()
     while True:
         key = todo.get()
         job = jobs[key]
         try:
-            import animate_character as A
-            if studio is None:
-                job["steps"].append("Loading the models (only the first time)")
-                studio = A.Studio(a.lora, a.parts)
             t = time.time()
             c, shows, walk = studio.run(job["file"], say=job["steps"].append)
+            c["title"] = re.sub(r"_\d{6}$", "", c["name"]).replace("_", " ")
             job["steps"].append("Writing the videos and the game")
             info = A.save(c, shows, OUT, time.time() - t, walk)
             job.update(done=True, name=c["name"], info=info)
@@ -54,7 +59,8 @@ def worker(a):
 
 def gallery() -> list:
     found = sorted(OUT.glob("*/info.json"), key=lambda p: -p.stat().st_mtime)
-    return [{"name": p.parent.name, "info": json.loads(p.read_text())} for p in found[:40]]
+    given = {p.stem: p.name for p in (OUT / "given").glob("*")}
+    return [{"name": p.parent.name, "info": json.loads(p.read_text()), "given": given.get(p.parent.name)} for p in found[:40]]
 
 
 class Page(BaseHTTPRequestHandler):
@@ -97,7 +103,8 @@ class Page(BaseHTTPRequestHandler):
         f = OUT / "given" / f"{name}{kind}"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(data)
-        jobs[name] = {"file": f, "steps": ["Waiting for its turn"] if not todo.empty() else [], "done": False}
+        wait = [] if ready.is_set() else ["Loading the models (only once, at the start)"]
+        jobs[name] = {"file": f, "steps": wait or (["Waiting for its turn"] if not todo.empty() else []), "done": False}
         todo.put(name)
         self.answer({"id": name})
 

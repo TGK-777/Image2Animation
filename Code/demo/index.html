@@ -33,9 +33,10 @@
   a.play { margin-inline-start: auto; text-decoration: none; color: var(--ink); font-weight: 700; background: var(--sun); border: 2.5px solid var(--ink); border-radius: 10px; padding: 8px 16px; box-shadow: 0 3px 0 var(--ink); }
   a.play:active { transform: translateY(3px); box-shadow: none; }
   a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-  .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+  .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
   figure { margin: 0; overflow: hidden; }
-  figure video { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+  figure video, figure img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+  figure img { object-fit: contain; padding: 10px; background: #fff; }
   figcaption { padding: 6px 10px; border-top: 2.5px solid var(--ink); font-size: 16px; }
   details { margin-top: 12px; } summary { cursor: pointer; font-weight: 700; }
   details img { width: 100%; margin-top: 8px; border: 2px solid var(--ink); border-radius: 8px; }
@@ -75,13 +76,17 @@ async function send(file) {
 }
 async function show(jump) {
   const all = await (await fetch("/gallery")).json();
-  $("list").replaceChildren(...all.map(({ name, info }) => {
+  $("list").replaceChildren(...all.map(({ name, info, given }) => {
     const el = document.createElement("section"), like = info.looks_like; el.id = "g-" + name;
     const base = "/out/" + encodeURIComponent(name) + "/";
     el.innerHTML = `<div class="head"><h2></h2><span class="note"></span><a class="play" target="_blank" href="${base}play.html">Play with it</a></div><div class="clips"></div>
       <details><summary>What happened on the way</summary><img loading="lazy" alt="the given picture, its joints, the wanted skeleton, the new view and its body parts" src="${base}steps.png"></details>`;
     el.querySelector("h2").textContent = name.replace(/_\d{6}$/, "").replaceAll("_", " ");
     if (like) el.querySelector(".note").textContent = `Looks like: ${like.type}`;
+    if (given) {
+      const f = document.createElement("figure"); f.className = "box";
+      f.innerHTML = `<img alt="the picture that was given" src="/out/given/${encodeURIComponent(given)}"><figcaption>the given picture</figcaption>`; el.querySelector(".clips").append(f);
+    }
     for (const [m, i] of Object.entries(info.motions)) if (m !== "idle") {
       const f = document.createElement("figure"); f.className = "box";
       f.innerHTML = `<video autoplay loop muted playsinline src="${base}${m}.mp4"></video><figcaption></figcaption>`; f.querySelector("figcaption").textContent = i.what; el.querySelector(".clips").append(f);
