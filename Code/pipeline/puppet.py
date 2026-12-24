@@ -275,7 +275,7 @@ def bend(layer: Layer, sk: dict, pose: dict) -> np.ndarray:
     if layer.name == "body":
         rest, now = sk["neck"] - sk["pelvis"], pose["neck"] - pose["pelvis"]
         turn = _wrap(ang(now) - ang(rest))
-        stretch = np.linalg.norm(now) / max(np.linalg.norm(rest), 1e-6)
+        stretch = np.clip(np.linalg.norm(now) / max(np.linalg.norm(rest), 1e-6), 0.4, 2.5)
         # What hangs below the hips (skirt, robe) does not tilt with the back but follows the legs a little.
         leg = max(np.linalg.norm(sk["l_ank"] - sk["l_hip"]), np.linalg.norm(sk["r_ank"] - sk["r_hip"]), 1.0)
         below = _smooth((v[:, 1] - sk["pelvis"][1]) / (0.5 * leg))
@@ -294,7 +294,7 @@ def bend(layer: Layer, sk: dict, pose: dict) -> np.ndarray:
     n = len(chain) - 1
     a0 = np.array([ang(J0[i + 1] - J0[i]) for i in range(n)])
     a1 = np.array([ang(J1[i + 1] - J1[i]) for i in range(n)])
-    s = np.array([np.linalg.norm(J1[i + 1] - J1[i]) / max(np.linalg.norm(J0[i + 1] - J0[i]), 1e-6) for i in range(n)])
+    s = np.array([np.clip(np.linalg.norm(J1[i + 1] - J1[i]) / max(np.linalg.norm(J0[i + 1] - J0[i]), 1e-6), 0.3, 3.0) for i in range(n)])
     out = None
     for k in range(1, n):  # around joint k: from bone k-1 to bone k
         w = layer.data["weights"][k - 1]

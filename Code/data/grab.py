@@ -1,7 +1,7 @@
 """Download big files in pieces over many connections, continue after a break, and check the result.
 
-  python Code/data/grab.py flux        FLUX.2 [klein] 4B: text encoder, VAE, base and distilled transformer (24 GB)
-  python Code/data/grab.py siglip      SigLIP 2, looks at a picture and says what it shows (1.5 GB)
+  python Code/data/grab.py use         what animating needs: FLUX.2 [klein] 4B and SigLIP 2 (9.5 GB)
+  python Code/data/grab.py train       what training needs on top: the base model and the text model (16 GB)
 """
 from __future__ import annotations
 
@@ -100,16 +100,20 @@ def hub(repo: str, folder: pathlib.Path, wanted) -> None:
             dst.write_bytes(q.content)
 
 
-def flux():
-    base = ROOT / "models" / "flux2-klein-base-4b"
-    fast = ROOT / "models" / "flux2-klein-4b"
-    hub("black-forest-labs/FLUX.2-klein-4B", fast, ("model_index.json", "README", "LICENSE", "scheduler/", "tokenizer/", "vae/", "text_encoder/", "transformer/"))
-    hub("black-forest-labs/FLUX.2-klein-base-4B", base, ("model_index.json", "README", "LICENSE", "scheduler/", "transformer/"))
+FAST, BASE = ROOT / "models" / "flux2-klein-4b", ROOT / "models" / "flux2-klein-base-4b"
 
 
-def siglip():
+def use():
+    """The 4-step drawing model, and the model that says what a picture shows."""
+    hub("black-forest-labs/FLUX.2-klein-4B", FAST, ("model_index.json", "README", "LICENSE", "scheduler/", "vae/", "transformer/"))
     hub("google/siglip2-base-patch16-224", ROOT / "models" / "siglip2-base", ("",))
 
 
+def train():
+    """The undistilled drawing model for training, and the text model that reads a new sentence."""
+    hub("black-forest-labs/FLUX.2-klein-4B", FAST, ("tokenizer/", "text_encoder/"))
+    hub("black-forest-labs/FLUX.2-klein-base-4B", BASE, ("model_index.json", "README", "LICENSE", "scheduler/", "transformer/"))
+
+
 if __name__ == "__main__":
-    {"flux": flux, "siglip": siglip}[sys.argv[1]]()
+    {"use": use, "train": train}[sys.argv[1]]()

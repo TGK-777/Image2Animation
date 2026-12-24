@@ -1,6 +1,7 @@
 """Draw a character from another side: the picture and a skeleton go in, a clean cut-out picture comes out."""
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 
@@ -79,10 +80,13 @@ class Turner:
     """The drawing model with our training folded in."""
 
     def __init__(self, lora=None, small: bool = True, base: bool = False, strength: float = 1.0, room: float | None = None):
-        """room: GB of the card that may be used. Under 7 the weights stay in a file and visit the card block by block."""
+        """room: GB of the card that may be used (also: the variable CARD_GB). Under 7 the weights stay in a file and visit
+        the card block by block."""
         import torch
         import klein as K
-        room = torch.cuda.mem_get_info()[0] / 1e9 if room is None else room
+        room = float(os.environ.get("CARD_GB", 0)) or room or torch.cuda.mem_get_info()[0] / 1e9
+        if "CARD_GB" in os.environ:  # a promise to other programs on the card: fail rather than take more
+            torch.cuda.set_per_process_memory_fraction(room * 1e9 / torch.cuda.get_device_properties(0).total_memory)
         self.tight = room < 7
         self.K, self.empty = K, torch.cuda.empty_cache
         self.text = {k: K.text_embedding(p) for k, p in K.PROMPTS.items()}

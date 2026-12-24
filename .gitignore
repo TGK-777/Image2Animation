@@ -1,3 +1,5 @@
 ﻿.work/
 Project Notes/
 __pycache__/
+out/
+.env

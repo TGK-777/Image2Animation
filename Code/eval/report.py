@@ -230,6 +230,19 @@ def values() -> dict:
             out[f"{w}.seconds"] = f"{M.seconds():.0f}"
         if M.legs():
             out[f"{w}.legs"] = f"{100 * min(M.legs()):.0f}% to {100 * max(M.legs()):.0f}%"
+        for m in ("run", "jump"):
+            if M.other("new", m) is not None:
+                out[f"{w}.other.{m}"] = num(M.other("new", m))
+        b = M.better("new", "old")
+        if b:
+            out[f"{w}.wins"] = f"{b[3]} of {b[4]}"
+    for who in ("untrained", "ours"):
+        for view in ("side", "front"):
+            if turn_value(who, view, "silhouette_iou") is not None:
+                out[f"turn.{who}.{view}.iou"], out[f"turn.{who}.{view}.lpips"] = num(turn_value(who, view, "silhouette_iou"), 2), num(turn_value(who, view, "lpips"), 3)
+                out[f"turn.{who}.{view}.pck"] = pct(turn_value(who, view, "pck@0.1"))
+            if turn_value(who, view, "pose_pck@0.1", "real") is not None:
+                out[f"turnreal.{who}.{view}.pck"], out[f"turnreal.{who}.{view}.same"] = pct(turn_value(who, view, "pose_pck@0.1", "real")), pct(turn_value(who, view, "own_picture_found_first", "real"))
     return out
 
 
@@ -249,7 +262,7 @@ def fill(path: pathlib.Path):
 def main():
     t = pages()
     (R / "comparison.md").write_text(t, encoding="utf-8")
-    for f in ("README.md", "Report.md", "Explained.md"):
+    for f in ("README.md", "Report.md", "Explained.md", "Project Notes/explained_final_he.html"):
         fill(ROOT / f)
     print("written: Results/comparison.md")
 

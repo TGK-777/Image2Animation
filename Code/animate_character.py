@@ -37,6 +37,7 @@ RUNS = ROOT / ".work" / "runs"
 JOINT_MODEL = RUNS / "vit_real_synth" / "best"
 FRONT_MOTIONS = {"wave", "dance", "macarena", "chicken_dance", "jumping_jacks"}  # clearer from the front
 SCREEN = 512  # height of the standing figure's frame
+UNSURE = 0.5  # mean certainty of the joint finder; none of the 24 drawings used for tuning was below it
 
 
 class Studio:
@@ -156,6 +157,9 @@ class Studio:
         """From a picture file to finished motions: (character, motions, the motion used for walking)."""
         say("Cutting out the character and finding its joints")
         c = self.read(path)
+        if np.mean(c["scores"]) < UNSURE:
+            c["warning"] = "The program is not sure where the figure is in this picture, the result may be wrong. See steps.png"
+            say(c["warning"])
         walk = "walk"
         if list(motions) == ["auto"]:
             import pick_motion
@@ -217,7 +221,7 @@ def save(c: dict, shows: list, out: pathlib.Path, seconds: float, walk: str = "w
     film.sheet({s["motion"]: s for s in shows}, d / "sheet.png")
     film.game(shows, d / "play.html", c["name"].replace("_", " "), c["picture"], walk, c["on_paper"], words)
     cv2.imwrite(str(d / "steps.png"), steps_picture(c)[..., ::-1])
-    info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "looks_like": c.get("picked"),
+    info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "warning": c.get("warning"), "looks_like": c.get("picked"),
             "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},
             "front_view": "the picture itself" if c.get("front_free") else "drawn with free arms",
             "motions": {s["motion"]: {"what": words[s["motion"]], "view": s["view"], "frames": len(s["frames"]), "recording": library.load()[1][s["motion"]]["clip"]}
@@ -234,6 +238,7 @@ def main():
     ap.add_argument("--view", choices=["side", "front", "given", "mixed"])
     ap.add_argument("--lora")
     ap.add_argument("--parts")
+    ap.add_argument("--show", action="store_true", help="open the playable page of the last character when done")
     a = ap.parse_args()
     src = pathlib.Path(a.picture)
     files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else [src]
@@ -244,6 +249,11 @@ def main():
         info = save(c, shows, out, time.time() - t, walk)
         looks = f"looks like: {c['picked']['type']} ({c['picked']['sure']:.0%} sure); " if "picked" in c else ""
         print(f"{f.name}: {looks}{', '.join(s['motion'] for s in shows)} -> {out / c['name']} ({info['seconds']} s)", flush=True)
+        if "warning" in c:
+            print("  " + c["warning"], flush=True)
+    if a.show and files:
+        import webbrowser
+        webbrowser.open((out / c["name"] / "play.html").resolve().as_uri())
 
 
 if __name__ == "__main__":

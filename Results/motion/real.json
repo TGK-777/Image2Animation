@@ -1,0 +1,1261 @@
+{
+ "set": "real",
+ "summary": {
+  "old": {
+   "characters": 40,
+   "failed": 0,
+   "walk": {
+    "angle_error_front": 38.361,
+    "angle_error_side": 36.729,
+    "movement": 0.499
+   }
+  },
+  "flat": {
+   "characters": 40,
+   "failed": 1,
+   "walk": {
+    "angle_error_side": 21.529,
+    "movement": 1.016
+   },
+   "run": {
+    "angle_error_side": 31.987,
+    "movement": 0.924
+   },
+   "jump": {
+    "angle_error_side": 39.162,
+    "movement": 0.826
+   },
+   "wave": {
+    "angle_error_front": 22.604,
+    "movement": 0.873
+   },
+   "two_motions": {
+    "walk/jump": 25.567,
+    "walk/run": 21.371
+   }
+  }
+ },
+ "characters": {
+  "real00": {
+   "old": {
+    "walk": {
+     "angle_error_side": 23.88120781123628,
+     "angle_error_front": 23.42631383032314,
+     "movement": 0.1285830970525283
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 11.665873649658684,
+     "movement": 0.6807554083351236
+    },
+    "run": {
+     "angle_error_side": 23.180895367745922,
+     "movement": 0.7838322138200573
+    },
+    "jump": {
+     "angle_error_side": 31.292453659542755,
+     "movement": 0.8518546141163952
+    },
+    "wave": {
+     "angle_error_front": 7.387406320067207,
+     "movement": 0.9189725476086889
+    },
+    "two_motions": {
+     "walk/run": 18.390102579886662,
+     "walk/jump": 24.56429640581284
+    }
+   }
+  },
+  "real01": {
+   "old": {
+    "walk": {
+     "angle_error_side": 32.71653753909778,
+     "angle_error_front": 30.107285339983424,
+     "movement": 0.6552052378214409
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 29.912099625365613,
+     "movement": 1.4595449860498368
+    },
+    "run": {
+     "angle_error_side": 45.7709469630125,
+     "movement": 1.1568143092228742
+    },
+    "jump": {
+     "angle_error_side": 48.898350733987776,
+     "movement": 0.7421729087009734
+    },
+    "wave": {
+     "angle_error_front": 44.98017480355443,
+     "movement": 0.6386811710020832
+    },
+    "two_motions": {
+     "walk/run": 21.71300518784514,
+     "walk/jump": 22.640088479927368
+    }
+   }
+  },
+  "real02": {
+   "old": {
+    "walk": {
+     "angle_error_side": 49.12567740289734,
+     "angle_error_front": 55.91461963701945,
+     "movement": 1.1292906833863885
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 13.84495001190953,
+     "movement": 0.6461074727359686
+    },
+    "run": {
+     "angle_error_side": 31.14518122083888,
+     "movement": 0.739667373066268
+    },
+    "jump": {
+     "angle_error_side": 38.12038706734952,
+     "movement": 0.5786899353192039
+    },
+    "wave": {
+     "angle_error_front": 9.60586528551247,
+     "movement": 0.8740040367578454
+    },
+    "two_motions": {
+     "walk/run": 15.54769938854683,
+     "walk/jump": 21.684294428049625
+    }
+   }
+  },
+  "real03": {
+   "old": {
+    "walk": {
+     "angle_error_side": 19.491913858409784,
+     "angle_error_front": 17.234061551183114,
+     "movement": 0.11657020566992951
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 24.3114743658854,
+     "movement": 0.6525198032626972
+    },
+    "run": {
+     "angle_error_side": 26.5030801140587,
+     "movement": 0.6318113291392432
+    },
+    "jump": {
+     "angle_error_side": 39.040992734752415,
+     "movement": 0.6433105693134316
+    },
+    "wave": {
+     "angle_error_front": 9.211148985612724,
+     "movement": 0.8377767366217199
+    },
+    "two_motions": {
+     "walk/run": 16.540048430621844,
+     "walk/jump": 23.01813128940744
+    }
+   }
+  },
+  "real04": {
+   "old": {
+    "walk": {
+     "angle_error_side": 28.980480939558348,
+     "angle_error_front": 29.84367897590916,
+     "movement": 0.18898983233017919
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 9.334957347408045,
+     "movement": 0.7878372473486207
+    },
+    "run": {
+     "angle_error_side": 22.998461010063465,
+     "movement": 0.804091873551696
+    },
+    "jump": {
+     "angle_error_side": 29.52384039535707,
+     "movement": 0.7658013664581956
+    },
+    "wave": {
+     "angle_error_front": 8.518857474741738,
+     "movement": 0.9472410073345712
+    },
+    "two_motions": {
+     "walk/run": 17.24088667460098,
+     "walk/jump": 23.223781735643087
+    }
+   }
+  },
+  "real05": {
+   "old": {
+    "walk": {
+     "angle_error_side": 65.0638065091909,
+     "angle_error_front": 74.76931408700769,
+     "movement": 0.8705675467787609
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 12.563498688968979,
+     "movement": 0.8567267527541407
+    },
+    "run": {
+     "angle_error_side": 24.960536741079295,
+     "movement": 0.9669507512373111
+    },
+    "jump": {
+     "angle_error_side": 34.65328897232106,
+     "movement": 0.962421384362665
+    },
+    "wave": {
+     "angle_error_front": 23.62014903456043,
+     "movement": 0.6718210930292252
+    },
+    "two_motions": {
+     "walk/run": 21.79529788797666,
+     "walk/jump": 33.01288980565146
+    }
+   }
+  },
+  "real06": {
+   "old": {
+    "walk": {
+     "angle_error_side": 27.43397751087745,
+     "angle_error_front": 38.72571772884103,
+     "movement": 0.6640530662442978
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 12.300787751256479,
+     "movement": 0.9285041719921624
+    },
+    "run": {
+     "angle_error_side": 30.607391234496877,
+     "movement": 1.0047967575911099
+    },
+    "jump": {
+     "angle_error_side": 26.126684289501767,
+     "movement": 0.9200458571456125
+    },
+    "wave": {
+     "angle_error_front": 31.664113187075504,
+     "movement": 0.7821505421270444
+    },
+    "two_motions": {
+     "walk/run": 35.20491048808203,
+     "walk/jump": 29.09342763309326
+    }
+   }
+  },
+  "real07": {
+   "old": {
+    "walk": {
+     "angle_error_side": 51.26806325921557,
+     "angle_error_front": 64.3196769781559,
+     "movement": 0.2671846188229923
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 22.461030962021866,
+     "movement": 1.1300874768650708
+    },
+    "run": {
+     "angle_error_side": 41.38244644204737,
+     "movement": 1.1734002530426366
+    },
+    "jump": {
+     "angle_error_side": 39.28146253172918,
+     "movement": 0.9654393074994659
+    },
+    "wave": {
+     "angle_error_front": 32.844131882716326,
+     "movement": 0.961124509976182
+    },
+    "two_motions": {
+     "walk/run": 35.40514922747836,
+     "walk/jump": 32.78277064320696
+    }
+   }
+  },
+  "real08": {
+   "old": {
+    "walk": {
+     "angle_error_side": 41.4132822033873,
+     "angle_error_front": 45.6398104538189,
+     "movement": 0.30040641816645625
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 23.3599610628536,
+     "movement": 1.0759224935411873
+    },
+    "run": {
+     "angle_error_side": 39.77471469577088,
+     "movement": 0.7773506437838285
+    },
+    "jump": {
+     "angle_error_side": 42.966713645737876,
+     "movement": 0.9034054773097976
+    },
+    "wave": {
+     "angle_error_front": 24.78684701287243,
+     "movement": 0.5397292683771212
+    },
+    "two_motions": {
+     "walk/run": 19.82634749776464,
+     "walk/jump": 24.097284477040237
+    }
+   }
+  },
+  "real09": {
+   "old": {
+    "walk": {
+     "angle_error_side": 19.864808822446296,
+     "angle_error_front": 20.447784994127964,
+     "movement": 0.11935409266109806
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 8.721454405700362,
+     "movement": 1.0113952047888952
+    },
+    "run": {
+     "angle_error_side": 10.983785852513522,
+     "movement": 0.9260573996805361
+    },
+    "jump": {
+     "angle_error_side": 29.746423667410596,
+     "movement": 1.1985576199864048
+    },
+    "wave": {
+     "angle_error_front": 6.623755242805646,
+     "movement": 0.9422075377954366
+    },
+    "two_motions": {
+     "walk/run": 19.492479308458734,
+     "walk/jump": 36.161729822306945
+    }
+   }
+  },
+  "real10": {
+   "old": {
+    "walk": {
+     "angle_error_side": 54.5846343433501,
+     "angle_error_front": 54.311768332622684,
+     "movement": 0.7999827783996379
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 35.00334684259189,
+     "movement": 1.4445139847339217
+    },
+    "run": {
+     "angle_error_side": 37.05443444231397,
+     "movement": 0.8210140553893384
+    },
+    "jump": {
+     "angle_error_side": 42.520585877462985,
+     "movement": 0.793825683516285
+    },
+    "wave": {
+     "angle_error_front": 20.478606062079056,
+     "movement": 0.7850392014144483
+    },
+    "two_motions": {
+     "walk/run": 25.805891422004404,
+     "walk/jump": 29.865665775701554
+    }
+   }
+  },
+  "real11": {
+   "old": {
+    "walk": {
+     "angle_error_side": 29.480737382511823,
+     "angle_error_front": 33.00274511541538,
+     "movement": 0.397601652709671
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 21.472853396774173,
+     "movement": 0.33221092301214505
+    },
+    "run": {
+     "angle_error_side": 38.4405512379055,
+     "movement": 0.6714766597804078
+    },
+    "jump": {
+     "angle_error_side": 48.56110606527892,
+     "movement": 0.5432615147178067
+    },
+    "wave": {
+     "angle_error_front": 30.60081174328729,
+     "movement": 0.4542557059854075
+    },
+    "two_motions": {
+     "walk/run": 12.538582668467875,
+     "walk/jump": 12.932562018806422
+    }
+   }
+  },
+  "real12": {
+   "old": {
+    "walk": {
+     "angle_error_side": 19.445837228769395,
+     "angle_error_front": 8.702708954760185,
+     "movement": 0.14978685904980318
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 12.588781321821777,
+     "movement": 0.5451990904392109
+    },
+    "run": {
+     "angle_error_side": 24.801997244840063,
+     "movement": 0.4953937657101047
+    },
+    "jump": {
+     "angle_error_side": 39.7044329254943,
+     "movement": 0.6287931179267175
+    },
+    "wave": {
+     "angle_error_front": 11.590192763233311,
+     "movement": 0.8276122037209855
+    },
+    "two_motions": {
+     "walk/run": 13.907236992513795,
+     "walk/jump": 21.844387721153037
+    }
+   }
+  },
+  "real13": {
+   "old": {
+    "walk": {
+     "angle_error_side": 19.195633710719278,
+     "angle_error_front": 19.801602959491223,
+     "movement": 0.44872707765760594
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 20.705719414928637,
+     "movement": 0.7323565418515546
+    },
+    "run": {
+     "angle_error_side": 31.55364567866957,
+     "movement": 0.5202924493402609
+    },
+    "jump": {
+     "angle_error_side": 36.80112787974391,
+     "movement": 0.4893927337519893
+    },
+    "wave": {
+     "angle_error_front": 26.56230171716454,
+     "movement": 0.5085888875471092
+    },
+    "two_motions": {
+     "walk/run": 12.81426788216271,
+     "walk/jump": 15.472867693673706
+    }
+   }
+  },
+  "real14": {
+   "old": {
+    "walk": {
+     "angle_error_side": 21.418100776464442,
+     "angle_error_front": 30.03173748394205,
+     "movement": 0.8218494244532211
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 19.957382296603228,
+     "movement": 1.0539446625219266
+    },
+    "run": {
+     "angle_error_side": 26.169232171195063,
+     "movement": 0.6632055156426536
+    },
+    "jump": {
+     "angle_error_side": 33.60373282939969,
+     "movement": 0.7524126219106007
+    },
+    "wave": {
+     "angle_error_front": 21.548255855935093,
+     "movement": 0.6924773207474868
+    },
+    "two_motions": {
+     "walk/run": 16.592699398177732,
+     "walk/jump": 24.001967015652912
+    }
+   }
+  },
+  "real15": {
+   "old": {
+    "walk": {
+     "angle_error_side": 25.010061770610747,
+     "angle_error_front": 24.227035173611508,
+     "movement": 0.11329217528210328
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 12.836492992872275,
+     "movement": 1.034245478888572
+    },
+    "run": {
+     "angle_error_side": 18.37790439444746,
+     "movement": 0.9151354553978338
+    },
+    "jump": {
+     "angle_error_side": 29.969124333308688,
+     "movement": 0.9138426534799141
+    },
+    "wave": {
+     "angle_error_front": 6.362500164652907,
+     "movement": 0.9076978515688665
+    },
+    "two_motions": {
+     "walk/run": 21.477671826378,
+     "walk/jump": 33.997080015893225
+    }
+   }
+  },
+  "real16": {
+   "old": {
+    "walk": {
+     "angle_error_side": 35.77847201537219,
+     "angle_error_front": 35.33659947644457,
+     "movement": 0.2999093562887232
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 31.97049636464874,
+     "movement": 1.4406190168104034
+    },
+    "run": {
+     "angle_error_side": 35.396950229822316,
+     "movement": 1.0892688421469716
+    },
+    "jump": {
+     "angle_error_side": 45.35357291723802,
+     "movement": 0.6931441158179171
+    },
+    "wave": {
+     "angle_error_front": 36.50088671254425,
+     "movement": 1.5066647253893608
+    },
+    "two_motions": {
+     "walk/run": 25.535523764859175,
+     "walk/jump": 22.982798796377807
+    }
+   }
+  },
+  "real17": {
+   "old": {
+    "walk": {
+     "angle_error_side": 17.06138061241808,
+     "angle_error_front": 10.537156185738747,
+     "movement": 0.15941031462348362
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 13.656683568687114,
+     "movement": 0.6552266634609926
+    },
+    "run": {
+     "angle_error_side": 28.9576818595466,
+     "movement": 0.7021826599567164
+    },
+    "jump": {
+     "angle_error_side": 43.73772055162328,
+     "movement": 0.7137985088029376
+    },
+    "wave": {
+     "angle_error_front": 18.024319327061843,
+     "movement": 0.6634843367565667
+    },
+    "two_motions": {
+     "walk/run": 18.85134423997207,
+     "walk/jump": 26.649941583910547
+    }
+   }
+  },
+  "real18": {
+   "old": {
+    "walk": {
+     "angle_error_side": 29.795827571298343,
+     "angle_error_front": 41.157609529765175,
+     "movement": 0.8114979287938726
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 30.849189707174855,
+     "movement": 0.796660655733746
+    },
+    "run": {
+     "angle_error_side": 37.33877239576997,
+     "movement": 0.74136120630892
+    },
+    "jump": {
+     "angle_error_side": 51.835785665031786,
+     "movement": 0.8803570063069779
+    },
+    "wave": {
+     "angle_error_front": 44.35757295526518,
+     "movement": 0.9652908039503155
+    },
+    "two_motions": {
+     "walk/run": 15.79239500437179,
+     "walk/jump": 20.27151298669375
+    }
+   }
+  },
+  "real19": {
+   "old": {
+    "walk": {
+     "angle_error_side": 40.464047514320804,
+     "angle_error_front": 41.47897970559534,
+     "movement": 0.341148658150363
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 13.714079723724504,
+     "movement": 0.8550796342136647
+    },
+    "run": {
+     "angle_error_side": 21.67933144990143,
+     "movement": 0.9284963839348764
+    },
+    "jump": {
+     "angle_error_side": 33.01825056304393,
+     "movement": 0.6450574098488889
+    },
+    "wave": {
+     "angle_error_front": 11.020630474172137,
+     "movement": 0.7841383387480962
+    },
+    "two_motions": {
+     "walk/run": 18.641413449135985,
+     "walk/jump": 25.34119538584876
+    }
+   }
+  },
+  "real20": {
+   "old": {
+    "walk": {
+     "angle_error_side": 30.023833153841654,
+     "angle_error_front": 36.32940277002471,
+     "movement": 0.1928519562759692
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 11.55514130723766,
+     "movement": 0.7549058480828928
+    },
+    "run": {
+     "angle_error_side": 20.508016119850783,
+     "movement": 1.006842380285404
+    },
+    "jump": {
+     "angle_error_side": 30.14416787727285,
+     "movement": 0.6022793975175995
+    },
+    "wave": {
+     "angle_error_front": 10.713354695235239,
+     "movement": 0.9201877959178871
+    },
+    "two_motions": {
+     "walk/run": 21.04741677530333,
+     "walk/jump": 21.967633850010216
+    }
+   }
+  },
+  "real21": {
+   "old": {
+    "walk": {
+     "angle_error_side": 39.00374569699175,
+     "angle_error_front": 41.49657211525783,
+     "movement": 1.8248710800700971
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 46.98577374809855,
+     "movement": 1.8276272227551589
+    },
+    "run": {
+     "angle_error_side": 48.58658688303154,
+     "movement": 1.4344758715382735
+    },
+    "jump": {
+     "angle_error_side": 47.949542671391384,
+     "movement": 1.3208113894227556
+    },
+    "wave": {
+     "angle_error_front": 35.619721043738366,
+     "movement": 1.2070263472955716
+    },
+    "two_motions": {
+     "walk/run": 32.47233107768688,
+     "walk/jump": 35.70116029095041
+    }
+   }
+  },
+  "real22": {
+   "old": {
+    "walk": {
+     "angle_error_side": 23.848758470828,
+     "angle_error_front": 31.206376238694066,
+     "movement": 0.1515744221043119
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 14.462954788320673,
+     "movement": 0.8666417921770041
+    },
+    "run": {
+     "angle_error_side": 25.74913821353202,
+     "movement": 0.5620423410333399
+    },
+    "jump": {
+     "angle_error_side": 36.31609752691694,
+     "movement": 0.5594382853871962
+    },
+    "wave": {
+     "angle_error_front": 15.698392212680906,
+     "movement": 0.8298171511930194
+    },
+    "two_motions": {
+     "walk/run": 18.205870508665743,
+     "walk/jump": 19.316591764200762
+    }
+   }
+  },
+  "real23": {
+   "old": {
+    "walk": {
+     "angle_error_side": 34.346981890305415,
+     "angle_error_front": 45.685653660919684,
+     "movement": 0.1359607554441209
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 12.381644241264384,
+     "movement": 0.8979216158407951
+    },
+    "run": {
+     "angle_error_side": 29.17353525595126,
+     "movement": 1.1156999535273953
+    },
+    "jump": {
+     "angle_error_side": 33.5171109651238,
+     "movement": 0.9775618989146293
+    },
+    "wave": {
+     "angle_error_front": 25.15538916444417,
+     "movement": 0.862576764503071
+    },
+    "two_motions": {
+     "walk/run": 28.573178708471122,
+     "walk/jump": 28.56203060427814
+    }
+   }
+  },
+  "real24": {
+   "old": {
+    "walk": {
+     "angle_error_side": 68.19923934549836,
+     "angle_error_front": 66.484595699722,
+     "movement": 0.6430088114342797
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 33.282601349622986,
+     "movement": 1.1530233290435372
+    },
+    "run": {
+     "angle_error_side": 40.15904194596599,
+     "movement": 1.1195822081322253
+    },
+    "jump": {
+     "angle_error_side": 54.46709230833011,
+     "movement": 0.9715155129183211
+    },
+    "wave": {
+     "angle_error_front": 28.436110304086665,
+     "movement": 1.0788582261056532
+    },
+    "two_motions": {
+     "walk/run": 23.25350482579118,
+     "walk/jump": 24.34229015342437
+    }
+   }
+  },
+  "real25": {
+   "old": {
+    "walk": {
+     "angle_error_side": 23.59447440117143,
+     "angle_error_front": 17.60953056921007,
+     "movement": 0.8036416830766947
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 54.045162115638455,
+     "movement": 1.8157209009136237
+    },
+    "run": {
+     "angle_error_side": 63.3946844335419,
+     "movement": 1.282173465295704
+    },
+    "jump": {
+     "angle_error_side": 59.0486744374388,
+     "movement": 1.9128138726722081
+    },
+    "wave": {
+     "angle_error_front": 55.564188536608604,
+     "movement": 1.2471023873404044
+    },
+    "two_motions": {
+     "walk/run": 36.45691604480408,
+     "walk/jump": 41.528515351886035
+    }
+   }
+  },
+  "real26": {
+   "old": {
+    "walk": {
+     "angle_error_side": 29.50495443107181,
+     "angle_error_front": 28.79429650130113,
+     "movement": 0.09811848683623393
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 6.830480430582931,
+     "movement": 0.9404170022789888
+    },
+    "run": {
+     "angle_error_side": 11.70817337252324,
+     "movement": 1.0057087823827862
+    },
+    "jump": {
+     "angle_error_side": 22.336062360209166,
+     "movement": 0.8407396604297286
+    },
+    "wave": {
+     "angle_error_front": 5.542467301344554,
+     "movement": 0.9628610910324249
+    },
+    "two_motions": {
+     "walk/run": 19.87647538152799,
+     "walk/jump": 26.334216949571175
+    }
+   }
+  },
+  "real27": {
+   "old": {
+    "walk": {
+     "angle_error_side": 70.11612459961168,
+     "angle_error_front": 74.25860418438803,
+     "movement": 1.3336001014216314
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 17.28387399768894,
+     "movement": 1.1263056778392262
+    },
+    "run": {
+     "angle_error_side": 29.6805872373224,
+     "movement": 0.7368128657402108
+    },
+    "jump": {
+     "angle_error_side": 32.41741213342083,
+     "movement": 0.6286370103004064
+    },
+    "wave": {
+     "angle_error_front": 23.233628541205558,
+     "movement": 0.5040849566179434
+    },
+    "two_motions": {
+     "walk/run": 18.430009559822675,
+     "walk/jump": 19.70983676339858
+    }
+   }
+  },
+  "real28": {
+   "old": {
+    "walk": {
+     "angle_error_side": 20.500420853498387,
+     "angle_error_front": 9.34318902856087,
+     "movement": 0.47825165233936523
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 43.9834786737626,
+     "movement": 1.768024655837787
+    },
+    "run": {
+     "angle_error_side": 50.95571190148502,
+     "movement": 1.8460833826802594
+    },
+    "jump": {
+     "angle_error_side": 53.61080761213926,
+     "movement": 1.349787721609458
+    },
+    "wave": {
+     "angle_error_front": 47.84336553113454,
+     "movement": 1.8624246381349683
+    },
+    "two_motions": {
+     "walk/run": 30.9839063445372,
+     "walk/jump": 36.34033667684529
+    }
+   }
+  },
+  "real29": {
+   "old": {
+    "walk": {
+     "angle_error_side": 22.26016743874442,
+     "angle_error_front": 18.153720076194197,
+     "movement": 0.10855953640538361
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 8.67019166223182,
+     "movement": 0.8997685449244334
+    },
+    "run": {
+     "angle_error_side": 22.07627882642315,
+     "movement": 0.7462115546180927
+    },
+    "jump": {
+     "angle_error_side": 28.097898798732533,
+     "movement": 0.7122692787516273
+    },
+    "wave": {
+     "angle_error_front": 5.931383630674649,
+     "movement": 0.9257383398436202
+    },
+    "two_motions": {
+     "walk/run": 13.589985576925628,
+     "walk/jump": 23.420358143192264
+    }
+   }
+  },
+  "real30": {
+   "old": {
+    "walk": {
+     "angle_error_side": 22.60693917753028,
+     "angle_error_front": 21.97275538792323,
+     "movement": 0.7241987614349291
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 17.185348116841748,
+     "movement": 0.6702056793477187
+    },
+    "run": {
+     "angle_error_side": 31.94427876204249,
+     "movement": 0.8290621819604049
+    },
+    "jump": {
+     "angle_error_side": 34.8366434172701,
+     "movement": 0.7515080273804448
+    },
+    "wave": {
+     "angle_error_front": 20.511705168600052,
+     "movement": 0.7362862039970324
+    },
+    "two_motions": {
+     "walk/run": 20.114007056124844,
+     "walk/jump": 21.962314342029163
+    }
+   }
+  },
+  "real31": {
+   "old": {
+    "walk": {
+     "angle_error_side": 68.22359337526665,
+     "angle_error_front": 82.91566033091873,
+     "movement": 0.9717020504943871
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 24.838068958978297,
+     "movement": 0.7615114737301251
+    },
+    "run": {
+     "angle_error_side": 36.367403191735626,
+     "movement": 0.5730594843298524
+    },
+    "jump": {
+     "angle_error_side": 36.879923944966485,
+     "movement": 0.451689553654886
+    },
+    "wave": {
+     "angle_error_front": 22.267295987966804,
+     "movement": 0.39762140980607796
+    },
+    "two_motions": {
+     "walk/run": 14.106758587491319,
+     "walk/jump": 15.166547562523094
+    }
+   }
+  },
+  "real32": {
+   "old": {
+    "walk": {
+     "angle_error_side": 44.731581791241446,
+     "angle_error_front": 34.744616956858685,
+     "movement": 0.13692580824601255
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 23.439547676597936,
+     "movement": 1.49159446119977
+    },
+    "run": {
+     "angle_error_side": 31.755975071485654,
+     "movement": 0.9715598664673011
+    },
+    "jump": {
+     "angle_error_side": 35.20524988784536,
+     "movement": 0.7627186649185012
+    },
+    "wave": {
+     "angle_error_front": 7.968986752009806,
+     "movement": 0.9116735297264732
+    },
+    "two_motions": {
+     "walk/run": 29.606707911661246,
+     "walk/jump": 26.676938629912303
+    }
+   }
+  },
+  "real33": {
+   "old": {
+    "walk": {
+     "angle_error_side": 24.775206616309106,
+     "angle_error_front": 16.496444917695193,
+     "movement": 0.11881215035909809
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 14.43898723775438,
+     "movement": 0.8044009625675123
+    },
+    "run": {
+     "angle_error_side": 25.600806316421142,
+     "movement": 0.6176989798960332
+    },
+    "jump": {
+     "angle_error_side": 43.681372224191165,
+     "movement": 0.7213654648946753
+    },
+    "wave": {
+     "angle_error_front": 13.060721718336401,
+     "movement": 0.6848619495676078
+    },
+    "two_motions": {
+     "walk/run": 15.630975090296898,
+     "walk/jump": 27.132265255989882
+    }
+   }
+  },
+  "real34": {
+   "old": {
+    "walk": {
+     "angle_error_side": 32.43968634234601,
+     "angle_error_front": 35.543189951690316,
+     "movement": 0.9158558285545564
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 51.0933517238565,
+     "movement": 1.64524856805471
+    },
+    "run": {
+     "angle_error_side": 53.91393172801139,
+     "movement": 1.7139903395336231
+    },
+    "jump": {
+     "angle_error_side": 59.3880860603924,
+     "movement": 1.2574225622427622
+    },
+    "wave": {
+     "angle_error_front": 51.55874332218432,
+     "movement": 1.7240186296827555
+    },
+    "two_motions": {
+     "walk/run": 30.94273662758707,
+     "walk/jump": 32.65426830218131
+    }
+   }
+  },
+  "real35": {
+   "old": {
+    "walk": {
+     "angle_error_side": 49.31476755920522,
+     "angle_error_front": 42.96287361012349,
+     "movement": 1.6053487387498913
+    }
+   },
+   "flat": {
+    "failed": "MemoryError: Unable to allocate 1.77 EiB for an array with shape (402151860, 316534628, 4) and data type float32"
+   }
+  },
+  "real36": {
+   "old": {
+    "walk": {
+     "angle_error_side": 54.82362591986122,
+     "angle_error_front": 56.87677297725789,
+     "movement": 0.2581687221879527
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 26.36689886829873,
+     "movement": 0.8553894866130588
+    },
+    "run": {
+     "angle_error_side": 40.901439495734905,
+     "movement": 0.7337544369222035
+    },
+    "jump": {
+     "angle_error_side": 44.07387958912409,
+     "movement": 0.4471046874294672
+    },
+    "wave": {
+     "angle_error_front": 24.06005852852689,
+     "movement": 0.5159401706848372
+    },
+    "two_motions": {
+     "walk/run": 15.870145031398787,
+     "walk/jump": 18.31100869587688
+    }
+   }
+  },
+  "real37": {
+   "old": {
+    "walk": {
+     "angle_error_side": 65.13368053299546,
+     "angle_error_front": 65.1997820141226,
+     "movement": 0.12786807614442078
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 22.555503908686727,
+     "movement": 1.3492238529151137
+    },
+    "run": {
+     "angle_error_side": 34.412942928664165,
+     "movement": 1.4128227597054117
+    },
+    "jump": {
+     "angle_error_side": 42.31385246841643,
+     "movement": 0.9071393240762233
+    },
+    "wave": {
+     "angle_error_front": 17.649327983118685,
+     "movement": 0.6339764447415249
+    },
+    "two_motions": {
+     "walk/run": 21.904070736705478,
+     "walk/jump": 24.506580498126
+    }
+   }
+  },
+  "real38": {
+   "old": {
+    "walk": {
+     "angle_error_side": 55.89475992227653,
+     "angle_error_front": 59.785699147873665,
+     "movement": 0.36354454264175395
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 17.906973242937088,
+     "movement": 0.8409249247151706
+    },
+    "run": {
+     "angle_error_side": 35.25352354034051,
+     "movement": 0.8948752135125777
+    },
+    "jump": {
+     "angle_error_side": 42.78971371788513,
+     "movement": 0.6477840495740207
+    },
+    "wave": {
+     "angle_error_front": 25.819764271603574,
+     "movement": 0.9091480074117824
+    },
+    "two_motions": {
+     "walk/run": 16.28133743832785,
+     "walk/jump": 21.205147607979367
+    }
+   }
+  },
+  "real39": {
+   "old": {
+    "walk": {
+     "angle_error_side": 38.360156502159604,
+     "angle_error_front": 49.547557409494566,
+     "movement": 0.1983504728031603
+    }
+   },
+   "flat": {
+    "walk": {
+     "angle_error_side": 11.113153909157496,
+     "movement": 1.0330309879218393
+    },
+    "run": {
+     "angle_error_side": 18.28602043075206,
+     "movement": 0.910057708089994
+    },
+    "jump": {
+     "angle_error_side": 25.48342659157967,
+     "movement": 0.8225055180831565
+    },
+    "wave": {
+     "angle_error_front": 18.64884005024777,
+     "movement": 0.9213568528864035
+    },
+    "two_motions": {
+     "walk/run": 22.995696362007568,
+     "walk/jump": 28.6497119193335
+    }
+   }
+  }
+ }
+}

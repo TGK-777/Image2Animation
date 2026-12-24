@@ -24,6 +24,7 @@ import json
 import os
 import pathlib
 import sys
+import threading
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -35,6 +36,7 @@ import numpy as np  # noqa: E402
 
 TEST, REAL, DRAWN = ROOT / ".work" / "data" / "test3d", ROOT / ".work" / "data" / "real_test", ROOT / ".work" / "out" / "turn_eval"
 LIMBS = ("l_sho", "l_elb", "l_wri", "r_sho", "r_elb", "r_wri", "l_hip", "l_knee", "l_ank", "r_hip", "r_knee", "r_ank")
+MODEL = threading.Lock()  # several threads prepare pictures, one at a time uses a network
 COCO = dict(zip(LIMBS, (5, 7, 9, 6, 8, 10, 11, 13, 15, 12, 14, 16)))
 
 
@@ -53,26 +55,32 @@ def folder(which: str, who: str) -> pathlib.Path:
     return DRAWN / (who if which == "synthetic" else f"real_{who}")
 
 
+def keep(studio, c: dict, name: str, which: str, who: str, seed: int = 5):
+    """Save the side view and the front view that the drawing model makes of one character, with the skeletons it was given."""
+    import turn_view as TV
+    out = folder(which, who)
+    out.mkdir(parents=True, exist_ok=True)
+    for view in ("side", "front"):
+        sk = c["side_sk"] if view == "side" else c["open_sk"]
+        pic = c.get(f"{view}_drawn")
+        if pic is None:
+            pic = studio.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, seed)[0]
+        cv2.imwrite(str(out / f"{name}_{view}.png"), TV.cut_out(pic, c["key"])[..., [2, 1, 0, 3]])
+    (out / f"{name}.json").write_text(json.dumps({"scale": c["scale"], "side": {k: v.tolist() for k, v in c["side_sk"].items()},
+                                                  "front": {k: v.tolist() for k, v in c["open_sk"].items()}}))
+    cv2.imwrite(str(out / f"{name}_given.png"), c["front"][..., [2, 1, 0, 3]])
+
+
 def draw(a):
     import animate_character as A
     names = dict(list(pictures(a.set).items())[: a.n])
-    out = folder(a.set, a.who)
-    out.mkdir(parents=True, exist_ok=True)
     studio = A.Studio(a.lora)
     if a.who == "untrained":
         import turn_view as TV
         studio._turner = TV.Turner(None)
     t0 = time.time()
     for n, path in names.items():
-        c = studio.read(path)
-        for view in ("side", "front"):
-            sk = c["side_sk"] if view == "side" else c["open_sk"]
-            pic = studio.turner.draw(A.TV.on_key(c["front"], c["key"]), [sk], view, a.seed)[0]
-            rgba = A.TV.cut_out(pic, c["key"])
-            cv2.imwrite(str(out / f"{n}_{view}.png"), rgba[..., [2, 1, 0, 3]])
-        (out / f"{n}.json").write_text(json.dumps({"scale": c["scale"], "side": {k: v.tolist() for k, v in c["side_sk"].items()},
-                                                   "front": {k: v.tolist() for k, v in c["open_sk"].items()}}))
-        cv2.imwrite(str(out / f"{n}_given.png"), c["front"][..., [2, 1, 0, 3]])
+        keep(studio, studio.read(path), n, a.set, a.who, a.seed)
     print(f"{a.who}: {len(names)} characters, {(time.time() - t0) / len(names):.1f} s each")
 
 
@@ -95,12 +103,12 @@ def align(rgba, true):
 
 
 class Lpips:
-    def __init__(self):
+    def __init__(self, device="cpu"):
         import warnings
         warnings.filterwarnings("ignore")
         import lpips
         import torch
-        self.torch, self.net = torch, lpips.LPIPS(net="alex", verbose=False)
+        self.torch, self.device, self.net = torch, device, lpips.LPIPS(net="alex", verbose=False).to(device)
 
     def __call__(self, a, b):
         """Two RGBA pictures on grey, cut to the true figure."""
@@ -112,8 +120,9 @@ class Lpips:
             x = (im[..., :3] * al + 190 * (1 - al))[box]
             x = cv2.resize(x, None, fx=0.6, fy=0.6, interpolation=cv2.INTER_AREA)
             return self.torch.from_numpy(x.transpose(2, 0, 1)[None] / 127.5 - 1).float()
-        with self.torch.no_grad():
-            return float(self.net(t(a), t(b)))
+        a, b = t(a), t(b)
+        with MODEL, self.torch.no_grad():
+            return float(self.net(a.to(self.device), b.to(self.device)))
 
 
 def find_joints(model, rgba):
@@ -124,6 +133,29 @@ def find_joints(model, rgba):
     mask = R.make_mask(bgra)
     kp, _ = model(R.on_white(bgra, mask), R.mask_bbox(mask))
     return {k: kp[i] for k, i in COCO.items()}
+
+
+def find_joints_many(model, pics: list, batch: int = 32) -> list:
+    """find_joints for many pictures at once: the same numbers in a fraction of the time."""
+    import rig as R
+    import torch
+    C, out, todo = model.C, [{k: np.zeros(2) for k in COCO} for _ in pics], []
+    for i, rgba in enumerate(pics):
+        if (rgba[..., 3] > 127).sum() < 50:
+            continue
+        bgra = rgba[..., [2, 1, 0, 3]]
+        mask = R.make_mask(bgra)
+        M = C.crop_matrix(R.mask_bbox(mask))
+        crop = cv2.warpAffine(R.on_white(bgra, mask), M, (C.IN_W, C.IN_H), flags=cv2.INTER_LINEAR, borderValue=(255, 255, 255))
+        todo.append((i, M, C.to_tensor(crop)))
+    for s in range(0, len(todo), batch):
+        part = todo[s:s + batch]
+        with MODEL, torch.no_grad():
+            maps = model.model(pixel_values=torch.stack([t for _, _, t in part]).to(model.device)).heatmaps.float().cpu().numpy()
+        for (i, M, _), h in zip(part, maps):
+            kp, _ = C.decode(h, M)
+            out[i] = {k: kp[j] for k, j in COCO.items()}
+    return out
 
 
 def pck(pred, true, thr=0.1):

@@ -21,6 +21,15 @@ def skeleton_from_keypoints(kp: np.ndarray, mask: np.ndarray) -> dict:
     names = {"l_sho": 5, "r_sho": 6, "l_elb": 7, "r_elb": 8, "l_wri": 9, "r_wri": 10, "l_hip": 11, "r_hip": 12,
              "l_knee": 13, "r_knee": 14, "l_ank": 15, "r_ank": 16, "l_toe": 17, "r_toe": 18}
     sk = {k: kp[i] for k, i in names.items()}
+    rows = np.nonzero(mask.any(1))[0]
+    least = 0.02 * max(np.ptp(rows) if len(rows) else 0, 50)
+    for s in "lr":  # two joints on the same spot would be a bone without a direction
+        for a, b, c in (("sho", "elb", "wri"), ("hip", "knee", "ank"), ("knee", "ank", "toe")):
+            for p, q, before in ((a, b, None), (b, c, a)):
+                if np.linalg.norm(sk[f"{s}_{q}"] - sk[f"{s}_{p}"]) < least:
+                    way = sk[f"{s}_{p}"] - sk[f"{s}_{before}"] if before else np.zeros(2)
+                    way = way / np.linalg.norm(way) if np.linalg.norm(way) > 1e-6 else np.array([0.0, 1.0])
+                    sk[f"{s}_{q}"] = sk[f"{s}_{p}"] + least * way
     sk["pelvis"], sk["neck"] = (sk["l_hip"] + sk["r_hip"]) / 2, (sk["l_sho"] + sk["r_sho"]) / 2
     face = kp[:5].mean(0)
     x = int(np.clip(face[0], 0, mask.shape[1] - 1))

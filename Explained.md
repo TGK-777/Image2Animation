@@ -1,0 +1,87 @@
+# What we ran, in plain words
+
+One page for the team. Every number comes from a saved file in `Results/`.
+
+## What it does
+
+One picture of a character goes in. A moving character comes out: walking, running, jumping, waving, and motions that
+suit it. Each character gets its own skeleton and a motion that was recorded from a real person.
+
+## What was wrong before
+
+Everybody got the same small step. It was one formula with the same angles for every character
+(`front_walk` in `Code/pipeline/motion.py`), and no prompt or model took part in the motion. The joints were not the
+problem: 94.2% of them were found in the right place on 1,176 real drawings. The problem was that a front picture does not
+show the side of the body, so the legs could only slide up and down.
+
+## What happens now, step by step
+
+1. **Cut out.** The character is separated from the background.
+2. **Joints.** A model marks 19 points: shoulders, elbows, knees and so on. We trained it on real drawings and on
+   generated characters.
+3. **Side skeleton.** From these points a small rule works out how the skeleton looks from the side.
+4. **Side picture.** A drawing model gets the front picture and that skeleton, and draws the same character from the side.
+   This is the step we trained now.
+5. **Body parts.** A small network marks which pixel is an arm, a leg, the head or the body. We trained it too.
+6. **Motion.** The parts become a paper puppet. A motion recorded from a person moves it, fitted to the character's own
+   arm and leg lengths.
+
+For waving and dancing the character is seen from the front, and its own picture moves without being redrawn.
+
+## The exact prompt
+
+The drawing model (FLUX.2 [klein] 4B, with our training) always gets the same sentence, plus the two pictures:
+
+> Redraw the character of image 1 from the side, facing right, in the pose of the skeleton in image 2. The same character:
+> same clothes, same colours, same proportions, same drawing style. Plain empty background.
+
+For a front view the first line says "from the front, facing the viewer". The sentence never describes the character; the
+picture does that.
+
+**The prompt of the first version** was only used to make training pictures for the joint finder, never for the animation.
+It was saved with every picture, 2,000 per model (Stable Diffusion 1.5 and DreamShaper 8):
+
+> full body {style} of one {role}, fully clothed, {colour} outfit, {view}, plain white background, centered
+
+Example, saved with seed 700021: "full body children's crayon drawing of one witch, fully clothed, brown outfit, side view,
+walking, plain white background, centered". All of it: `Results/prompts.json`.
+
+## On which data
+
+| What | From where | Real or synthetic |
+|---|---|---|
+| Front and side pairs, to learn the turn | 7,604 pairs of 350 free 3D characters, drawn by our own program in 11 styles | synthetic |
+| Joints | 6,059 drawings by children and adults (Meta) and 2,693 generated pictures | both |
+| Motions | 52 recordings of people (CMU, 100STYLE) | real |
+| **Test 1** | 40 drawings, taken at random, never trained on | real |
+| **Test 2** | 38 other 3D characters, never trained on, where the true answer is known | synthetic |
+
+## What came out
+
+| Walking | Old | New |
+|---|---|---|
+| Real drawings: degrees away from the recorded person (lower is better) | <!-- n:real.old.walk.angle -->34.9<!-- end --> | <!-- n:real.new.walk.angle -->–<!-- end --> |
+| 3D characters: degrees away from the recorded person (lower is better) | <!-- n:synthetic.old.walk.angle -->21.4<!-- end --> | <!-- n:synthetic.new.walk.angle -->–<!-- end --> |
+| 3D characters: overlap with the true frames (1 is perfect) | <!-- n:synthetic.old.walk.iou -->0.42<!-- end --> | <!-- n:synthetic.new.walk.iou -->–<!-- end --> |
+
+- **Did our training help?** On the 38 new 3D characters the drawn side view overlaps the true one by
+  <!-- n:turn.ours.side.iou -->not measured yet<!-- end -->, without our training by <!-- n:turn.untrained.side.iou -->not measured yet<!-- end -->. Joints in the
+  right place: <!-- n:turn.ours.side.pck -->not measured yet<!-- end --> against <!-- n:turn.untrained.side.pck -->not measured yet<!-- end -->.
+- **Is it one fixed motion again?** No. For the same real drawing, walking and running differ by
+  <!-- n:real.other.run -->not measured yet<!-- end --> degrees on average. In the old system the difference is 0.
+- **Does everybody get the same skeleton?** No. The legs are <!-- n:real.legs -->not measured yet<!-- end --> of the body height, each
+  character its own.
+
+## If the professor asks
+
+- **"What prompt did you send?"** The sentence above, always the same. The picture and the skeleton carry the information.
+- **"What did you train and what is ready-made?"** Trained by us: the turn to the side (a small addition to FLUX.2), the
+  body parts, the joints. Ready-made: FLUX.2 itself, the background remover, SigLIP 2 (which recognises the kind of
+  character), and the recorded motions.
+- **"How do you know it did not learn the test by heart?"** No test character is in the training data. The split goes by
+  character, not by picture. Tuning was done on 24 other drawings.
+- **"Are the synthetic numbers misleading again?"** They are always shown apart from the real ones.
+- **"What were the 2% or 4%?"** No result file holds such a score. The nearest numbers in our files are gains of the joint
+  finder: +1.7 points (DreamShaper against Stable Diffusion) and +3.2 points (generated labels against no training). That
+  is our best guess, not a fact.
+- **"Where does it fail?"** <!-- n:failures -->not measured yet<!-- end -->

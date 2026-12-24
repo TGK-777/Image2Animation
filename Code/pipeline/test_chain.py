@@ -175,6 +175,21 @@ def test_puppet_at_rest_is_the_picture():
     assert np.abs(im[both][:, :3].astype(int) - out[both][:, :3]).mean() < 6
 
 
+def test_two_joints_on_one_spot_do_no_harm():
+    """A drawing whose hand was found exactly on the elbow once made the frames grow without end."""
+    sk, im, lab = person()
+    kp = np.array([sk["nose"]] * 5 + [sk[f"{s}_{j}"] for j in ("sho", "elb", "wri", "hip", "knee", "ank", "toe") for s in "lr"])
+    kp[9], kp[15] = kp[7], kp[13]  # left hand on the elbow, left foot on the knee
+    found = PA.skeleton_from_keypoints(kp, lab > 0)
+    assert min(RT.lengths(found).values()) > 5
+    p = P.build(im, lab, found, "front")
+    motions, _ = library.load()
+    for sk_ in (found, found | {"l_wri": found["l_elb"].copy()}):  # and also when such a skeleton comes from elsewhere
+        p.sk = sk_
+        frames, _ = P.animate(p, RT.retarget(motions["wave"], sk_, "front", p.ground, p.foot_height, RT.even_out(RT.lengths(sk_))), height=128)
+        assert max(frames[0].shape[:2]) < 1000 and all((f[..., 3] > 127).any() for f in frames)
+
+
 def test_a_moved_arm_comes_off_the_body():
     sk, im, lab = person()
     p = P.build(im, lab, sk, "front")

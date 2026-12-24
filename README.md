@@ -1,215 +1,279 @@
 # Image2Animation
 
-One background-free image of a humanoid character in, a walk animation out.
+**One picture of a character in, animations that suit that character out.**
+
+![Characters of different styles, each moving in its own way](Visuals/final/hero_white.gif)
+
+*Figure 1. Every character here was one still picture. Each one has its own skeleton and its own recorded motion.*
 
 HIT, Deep Generative Models (Visual), Dr. Alexander Apartsin.
 Team: Gilad Kogan, Ofir Buchshtab, George Azrov.
 
-![Input image, rig and walk frames](Visuals/visual_abstract.png)
-*Figure 1. One image, the rig built from it, and four frames of the walk.*
+- [Final slides (PPTX)](Slides/Final/Image2Animation.pptx), [PDF](Slides/Final/Image2Animation.pdf)
+- [What we ran, in one page of plain words, with the exact prompts](Explained.md)
+- [All results](Results/comparison.md), [full report](Report.md), [data and licences](Data/SOURCES.md)
 
-![Four characters walking](Results/walk/all_four.gif)
-*Figure 2. The four test characters (cartoon, pixel art, anime, chibi), each animated from one picture.*
+## Run it
+
+Windows, Python 3.14, an NVIDIA card (made on an RTX 4080; it also runs in about 2 GB of a card, slower).
+
+```powershell
+.\setup.bat                       # once: packages, published models (9.5 GB), our trained weights (0.3 GB)
+.\animate.bat hero.png            # one picture in, a folder of animations out
+```
+
+You can also drop a picture on `animate.bat`, or run `demo.bat` and drop it into a web page. Nothing is sent anywhere.
+
+The folder `out\hero` then holds a GIF and an MP4 of every motion, `sheet.png` with `sheet.json` for a game engine,
+`play.html` (walk around with the arrow keys, works without internet), `steps.png` (what happened on the way) and
+`info.json`. Without further words the program looks at the character and chooses fitting motions. To choose yourself:
+
+```powershell
+.\animate.bat hero.png --motions walk run jump wave
+```
 
 ## Why
 
-Animating a character for a game or a video usually means cutting it into parts and rigging it by hand.
-This project does that step automatically, for humanoid characters and a walk.
+A drawn character stands still until someone cuts it into parts and places bones, or draws every frame by hand. That is
+slow work for a small game studio, a teacher or a child. The need is real: Meta's demo that animates children's drawings
+was used by millions of people (Smith et al. 2023).
 
-| | |
-|---|---|
-| Input | One image of a humanoid character (PNG or JPG). A background is cut out automatically with U-2-Net; a PNG that is already transparent is used as it is |
-| Output | `<name>_walk.gif`, `<name>_sheet.png` (24 transparent frames), `<name>_rig.json`, `<name>_rig.png`, `<name>_process.gif` (every step, for checking by eye) |
-| Learning task | Find 17 body joints (COCO order) on drawn characters |
-| Research question | How far can joint labels made by a generative model take a pose model on drawings it has not seen? |
+**Problem.** Our first version gave every character the same small step. A front drawing does not show the side of the
+body, so there was nothing to walk with, and the motion was one formula for everybody.
 
-## Pipeline
+**Goal.** Characters must differ from each other, and one character must be able to do different things. Scope: one
+two-legged figure per picture, seen from the front, in any drawing style.
 
-![Pipeline](Visuals/pipeline.png)
-*Figure 3. Top: training data is generated and a Transformer pose model is fine-tuned on it. Bottom: using it.*
+## How it works
 
-1. **Background.** U-2-Net (through `rembg`) cuts the character out of a plain image.
-2. **Joints.** RTMW whole-body by default; `--vitpose <checkpoint>` uses a fine-tuned ViTPose instead. The
-   animations in this repository use our model trained on real and generated data.
-3. **Mesh.** Delaunay triangles over the silhouette.
-4. **Weights.** Biharmonic weights, one set per bone; head, hands and feet move rigidly.
-5. **Motion.** A front-view walk cycle of 24 frames. A side view is not possible from one front drawing by
-   bending it, because the drawing does not contain the side of the body.
+![The six steps, on one real run](Visuals/final/pipeline.png)
 
-### Checking the skeleton by hand
+*Figure 2. The six steps, with the pictures of one run.*
 
-The joints are the one step that can go wrong without any error message, so every run also writes
-`<name>_process.gif`: the input, the cut-out, the joints one group at a time, the mesh, and the walk with the
-skeleton on it. Blue is the character's left, orange the right, and a red ring marks a joint the model is
-unsure of (confidence below 0.5).
-
-![Every step for one character, with the skeleton](Results/walk/char01_cartoon_adventurer_process.gif)
-*Figure 4. The steps for one input. The same video for the other test characters:
-[pixel art](Results/walk/char02_pixel_knight_process.gif), [anime](Results/walk/char03_anime_swordsman_process.gif),
-[chibi](Results/walk/char04_chibi_wizard_process.gif); all four as [one MP4](Results/walk/skeleton_check.mp4).*
-
-If a joint is in the wrong place, correct its `[x, y]` in `<name>_rig.json` (pixels of the input picture) and run
-that picture again with the file:
-
-```powershell
-.work\venv\Scripts\python.exe Code\pipeline\animate.py hero.png .work\out\fixed --keypoints .work\out\walk\hero_rig.json
-```
-
-The order of the 19 points is the 17 COCO joints followed by the left and right toe tips.
-
-## Data
-
-| Set | What | Labels | Licence |
-|---|---|---|---|
-| [Amateur Drawings](https://github.com/facebookresearch/AnimatedDrawings) (a slice) | Children's and amateur drawings of people | 17 joints, annotated by people | Meta's repository says MIT, the label file says CC BY-NC 4.0; we treat it as non-commercial and credit Meta |
-| Synthetic A | Stable Diffusion 1.5 + OpenPose ControlNet | From the input skeleton | CreativeML OpenRAIL-M |
-| Synthetic B | DreamShaper 8 + OpenPose ControlNet | From the input skeleton | CreativeML OpenRAIL-M |
-| `Data/smoke_inputs` | 4 test characters | none | made by the team |
-
-Synthetic A and B use the same skeletons, prompts, seeds and 80/10/10 split, so only the image model differs.
-Images whose pose does not match the skeleton (checked with RTMPose) are dropped from train and validation,
-never from test. Images the model's safety checker withheld are not used.
-
-Mixamo is not used: Adobe's terms forbid using it for machine learning.
-
-Sizes after filtering ([data report](Results/eda/eda.json); no missing files, no duplicate images):
-
-| Set | Train | Validation | Test | Withheld by the safety checker | Pose agreement with the skeleton |
-|---|---|---|---|---|---|
-| Amateur Drawings | 6,059 | 566 | 1,176 | n/a | n/a |
-| Synthetic A | 1,376 | 187 | 157 | 240 of 2,000 | 91% |
-| Synthetic B | 1,317 | 174 | 147 | 356 of 2,000 | 97% |
-
-Pose agreement is the share of joints an independent detector (RTMPose) finds within 20% of the diagonal.
-The hardest style for Synthetic A was pixel art (17% of those images were dropped).
-
-![Distributions](Results/eda/distributions.png)
-*Figure 5. Images per set, and body builds and styles in Synthetic A.*
-
-![Synthetic B examples](Results/eda/examples_dreamshaper.jpg)
-*Figure 6. Random Synthetic B images.*
-
-## Models
-
-| Model | Type | Trained on |
+| Step | What does it | Ours or reused |
 |---|---|---|
-| RTMPose-m | CNN | nothing new (zero-shot baseline) |
-| ViTPose-B | Transformer | nothing new (zero-shot baseline) |
-| ViTPose-B fine-tuned | Transformer | synthetic A, synthetic B, A+B, real drawings, real + synthetic |
+| 1. Cut the character out | U-2-Net, and our own method for drawings on paper | reused + ours |
+| 2. Find 19 joints | ViTPose-B, fine-tuned on real drawings and generated characters | trained by us |
+| 3. Predict the skeleton from the side | a linear rule, fitted on 3,442 pairs of 3D characters | ours |
+| 4. Draw the character from the side, in a pose made for animation | FLUX.2 [klein] 4B with our LoRA | trained by us |
+| 5. Say which pixel belongs to which of 12 body parts | U-Net with a ResNet-34 encoder, then rules for cloth and held things | trained by us |
+| 6. Build a layered puppet and move it with a recorded human motion | own bone lengths, planted feet, 52 motions | ours; recordings from CMU and 100STYLE |
 
-Metric: PCK, the share of joints within 5%, 10% or 20% of the figure's diagonal from the label.
+- **Nothing is redrawn between frames.** The side view is drawn once and then moved, so colours and details cannot flicker.
+- **Waving and dancing** are seen from the front. If the arms are free, the character's own picture moves, untouched.
+- **Which motion?** SigLIP 2 compares the picture with 21 kinds of character. A knight marches, a ninja sneaks.
 
 ## Results
 
-1,176 real drawings that no model was trained or tuned on. PCK is the share of joints within 5%, 10% or 20% of
-the figure's diagonal. All tables, per-joint and per-set: [Results/pose_eval/table.md](Results/pose_eval/table.md).
+Real drawings and 3D characters (synthetic) are always reported apart. All numbers are measured on the finished frames by
+the same joint finder for every system. In brackets: 95% range over resampled characters.
 
-| Model | PCK@0.05 | PCK@0.1 | PCK@0.2 |
+### 40 real drawings, picked at random, never used in training
+
+<!-- table:motion-real -->
+
+|  | Old system | Recorded motion on the front picture |
+|---|---|---|
+| Characters that gave an animation | 40 of 40 | 39 of 40 |
+| Walking: degrees away from the recorded person ↓ | 34.9 (29.7–40.3) | 21.5 (17.9–25.5) |
+| Running: degrees away from the recorded person ↓ | cannot do it | 32.0 (28.6–35.5) |
+| Jumping: degrees away from the recorded person ↓ | cannot do it | 39.2 (36.4–42.1) |
+| Waving: degrees away from the recorded person ↓ | cannot do it | 22.6 (18.5–26.9) |
+| Walking: how much the limbs move (person = 1) | 0.50 | 1.02 |
+| Same character, walking against running: degrees apart | 0, it has one motion | 21.4 |
+| Same character, walking against jumping: degrees apart | 0, it has one motion | 25.6 |
+
+
+<!-- end -->
+
+![The first eight drawings of the test list](Visuals/final/real.gif)
+
+*Figure 3. Numbers 1 to 8 of the test list, not chosen by us. Drawings: Amateur Drawings, Meta.*
+
+### 38 three-dimensional characters, never used in training (the true frames are known)
+
+<!-- table:motion-synthetic -->
+
+|  | Old system | Recorded motion on the front picture | New, with the true side view | True frames |
+|---|---|---|---|---|
+| Characters that gave an animation | 37 of 38 | 38 of 38 | 38 of 38 | – |
+| Walking: degrees away from the recorded person ↓ | 21.4 (19.9–22.9) | 12.1 (9.9–14.4) | 10.0 (7.9–12.6) | 9.7 (7.8–12.0) |
+| Running: degrees away from the recorded person ↓ | cannot do it | 20.8 (17.8–23.9) | 18.3 (14.9–22.0) | 17.2 (13.7–21.1) |
+| Jumping: degrees away from the recorded person ↓ | cannot do it | 28.4 (25.7–31.3) | 21.2 (17.0–25.6) | 20.1 (15.7–24.9) |
+| Waving: degrees away from the recorded person ↓ | cannot do it | 10.7 (9.4–12.1) | 10.8 (9.8–12.0) | 5.2 (4.2–6.4) |
+| Walking: how much the limbs move (person = 1) | 0.11 | 1.07 | 0.94 | 1.00 |
+| Walking: overlap with the true frames ↑ | 0.42 | 0.45 | 0.81 | 1.00 |
+| Running: overlap with the true frames ↑ | cannot do it | 0.40 | 0.74 | 1.00 |
+| Jumping: overlap with the true frames ↑ | cannot do it | 0.29 | 0.52 | 1.00 |
+| Waving: overlap with the true frames ↑ | cannot do it | 0.64 | 0.67 | 1.00 |
+| Walking: difference in look from the true frames (LPIPS) ↓ | 0.487 | 0.471 | 0.136 | 0 |
+| Same character, walking against running: degrees apart | 0, it has one motion | 20.2 | 24.9 | – |
+| Same character, walking against jumping: degrees apart | 0, it has one motion | 27.6 | 35.4 | – |
+
+
+<!-- end -->
+
+The old walk was compared from the side and from the front, and the better one counts. "True frames" are pictures of the
+3D character itself: what is left there is the error of the measuring tool.
+
+### The side view alone
+
+<!-- table:turn-synthetic -->
+
+Not measured yet.
+
+<!-- end -->
+
+![Front picture, untrained model, ours, truth](Visuals/final/turn.png)
+
+*Figure 4. Five random test characters. Rows: given front picture, FLUX.2 [klein] without training, with our training, truth.*
+
+On real drawings nobody knows the true side view, so two other questions are asked: is the pose the one that was asked
+for, and can a model that knows nothing about our work (SigLIP 2) still find the original among all 40?
+
+<!-- table:turn-real -->
+
+Not measured yet.
+
+<!-- end -->
+
+### Is it still one fixed motion? No
+
+![One character walking, running, jumping](Visuals/final/one_character.png)
+
+*Figure 5. One character, three motions.*
+
+![Six characters and their skeletons](Visuals/final/own_skeletons.png)
+
+*Figure 6. Each character has its own bone lengths.*
+
+Both facts are also automatic tests (`Code/pipeline/test_chain.py`): the same character with two motions must give two
+results, and two bodies must give two skeletons.
+
+### The other parts
+
+<!-- table:pieces -->
+
+| What | Measure | Ours | Compared with | File in `Results` |
+|---|---|---|---|---|
+| Joints, 1,176 real drawings | PCK@0.1 | 94.2% | untrained 47.0% | `pose_eval/metrics.json` |
+| Joints, 38 3D characters | PCK@0.1 | 99.1% |  | `turn/joints_synthetic.json` |
+| Kind of character recognised, 304 generated pictures | right | 75.0% | guessing 4.8% | `motion/choice.json` |
+
+<!-- end -->
+
+### Where it fails
+
+![Failures](Visuals/final/failures.png)
+
+*Figure 7. Failures, as they came out. Causes and counts: [Report.md](Report.md#where-it-fails).*
+
+## Data
+
+Nothing here is stored in the repository; the scripts in `Code/data` download it. Sources, licences and the sentence CMU
+asks for: [Data/SOURCES.md](Data/SOURCES.md).
+
+| Set | Used for | Size | Licence |
 |---|---|---|---|
-| RTMPose-m (CNN), untrained | 0.208 | 0.365 | 0.565 |
-| ViTPose-B (Transformer), untrained | 0.302 | 0.470 | 0.644 |
-| ViTPose-B + synthetic A | 0.300 | 0.553 | 0.808 |
-| ViTPose-B + synthetic B | 0.334 | 0.570 | 0.807 |
-| ViTPose-B + synthetic A+B | 0.320 | 0.563 | 0.809 |
-| ViTPose-B + real drawings | 0.883 | 0.942 | 0.973 |
-| ViTPose-B + real + synthetic | 0.880 | 0.942 | 0.973 |
+| Amateur Drawings (Meta), a part of it | joints; test on real drawings | 6,059 training, 566 validation, 1,176 test drawings; 40 of the test drawings for the animation test | labels CC BY-NC 4.0, so non-commercial |
+| 3D avatars (ToxSam), drawn by us in 11 styles | front and side pairs, body parts, synthetic test | 7,604 pairs of 350 characters; 38 other characters for the test | CC0 |
+| Motion capture (CMU, 100STYLE) | the motions | 52 repeating motions | free with credit; CC BY 4.0 |
+| Generated characters (Stable Diffusion 1.5, DreamShaper 8) | joints only, first version | 2 x 2,000 pictures | OpenRAIL-M |
 
-**What generated data is worth**
+![Training pairs](Visuals/training_pairs.jpg)
 
-- Generated labels alone (synthetic B) add 10.0 points over the untrained Transformer at PCK@0.1 (95% range
-  8.6 to 11.5) and 16.3 at PCK@0.2. That is 21% and 50% of what real labels add: joints land roughly right,
-  not precisely (at PCK@0.05 the gain is only 3.2 points).
-- DreamShaper beat Stable Diffusion 1.5 by 1.7 points at PCK@0.1 (0.8 to 2.6), with no difference at PCK@0.2.
-  Training on both did not help.
-- Adding generated data to the real drawings changed nothing on drawings, and added 10 to 16 points on
-  generated game-style art.
-- One training run per model: the ranges cover the choice of test images, not training randomness.
-- Generated test images take their labels from the skeleton used to draw them, so their near-perfect scores
-  say less than the scores on real drawings. There are no human labels on game art yet.
+*Figure 8. Training pairs. Given: the front picture and the skeleton. To learn: the side picture.*
 
-![Scores per model and test set](Results/pose_eval/pck_chart.png)
-*Figure 7. Scores on the real drawings and on the two held-out generated sets.*
+- **How a pair is made.** There is no public set of the same drawn character from the front and from the side. A 3D
+  avatar is posed twice and drawn by our own renderer in one of 11 styles (flat, ink, pencil, crayon, marker, scribble,
+  pixel art and more), with random colours, line widths and plain backgrounds. Joints and body parts are exact.
+- **Split by character.** A character belongs to the test when a checksum of its name says so (10%). None of the 38 test
+  characters is in a training pair.
+- **No tuning on the test.** For looking and tuning we used 24 other drawings. The 40 test drawings were taken by a rule
+  written down before any result (`Code/eval/real_set.py`).
 
-![Random real drawings](Results/pose_eval/typical_amateur_slide.jpg)
-*Figure 8. Six random test drawings (green = label, red = prediction).*
+## Models and training
 
-![Worst cases](Results/pose_eval/errors_amateur_slide.jpg)
-*Figure 9. The six drawings the untrained Transformer does worst on. Models trained on generated data force
-human proportions on figures that do not have them.*
+| | Side view (LoRA) | Body parts | Joints |
+|---|---|---|---|
+| Starts from | FLUX.2 [klein] base 4B, frozen | ResNet-34, ImageNet | ViTPose-B |
+| Trained numbers | 38.8 million (rank 32) | 24.5 million | 85.9 million |
+| Training data | 7,604 pairs | 15,208 pictures | 6,059 drawings + 2,693 generated |
+| Steps, batch | 3,000 x 2 pairs | 3 epochs x 5 pictures | 1,890 x 32 |
+| Optimiser, learning rate | AdamW, 0.0001, cosine | AdamW, 0.0006, one cycle | AdamW, 0.0002 head, 0.00002 body |
+| Loss | flow matching, the figure counts 4 times the background | cross-entropy + Dice | heat maps |
+| Which checkpoint | the last one, fixed before training | the last one | best on validation drawings |
 
-Written report, with previous work, error analysis and plan: [Report.md](Report.md).
-Interim slides: [Slides/Interim/Interim.pptx](Slides/Interim/Interim.pptx).
+One RTX 4080 (16 GB). Seeds are fixed in the scripts. Training of the LoRA also runs in 4 GB of a card (`--file`).
+The held-out curve is in [Results/comparison.md](Results/comparison.md#learning-or-memorising).
 
-## Reproduce
+### The exact prompts
 
-Run from the repository root. Data, weights and checkpoints go to `.work/` (not in git).
+The drawing model always gets the same sentence. The picture and the skeleton carry all the information; the text never
+describes the character:
 
-```powershell
-python -m venv .work\venv
-.work\venv\Scripts\python.exe -m pip install -r requirements.txt
-.work\venv\Scripts\python.exe -m pip install --no-deps rtmlib==0.0.16
-```
+> Redraw the character of image 1 from the side, facing right, in the pose of the skeleton in image 2. The same character:
+> same clothes, same colours, same proportions, same drawing style. Plain empty background.
 
-Animate the test characters (needs no training):
+For a front view with free arms: "... from the front, facing the viewer, ..." instead of "from the side, facing right".
+Every prompt we ever sent, with seeds: [Results/prompts.json](Results/prompts.json).
 
-```powershell
-.work\venv\Scripts\python.exe Code\pipeline\animate.py Data\smoke_inputs .work\out\walk
-```
+## Measure and train it yourself
 
-Real drawings (the labels are 288 MB; the first 2 GB of the 48 GB image archive are enough):
+`python` below is `.work\venv\Scripts\python.exe`, always started from the folder of the repository.
 
-```powershell
-curl.exe --create-dirs -o .work\data\amateur_download\labels.json https://dl.fbaipublicfiles.com/amateur_drawings/amateur_drawings_annotations.json
-curl.exe -r 0-2147483647 -o .work\data\amateur_download\part.tar https://dl.fbaipublicfiles.com/amateur_drawings/amateur_drawings.tar
-.work\venv\Scripts\python.exe -I Code\data\amateur.py .work\data\amateur_download\labels.json .work\data\amateur_download\part.tar .work\data\amateur
-```
+| What | Command |
+|---|---|
+| Models needed for training (16 GB more) | `python Code/data/grab.py train` |
+| 3D characters and motion recordings | `python Code/data/fetch.py avatars motion` |
+| Motions from the recordings | `python Code/motion/library.py` |
+| Training pairs and test pairs | `python Code/synth3d/pairs.py --split train --n 7600` and `--split test --n 182` |
+| The two tests | `python Code/synth3d/test_set.py` and `python Code/eval/real_set.py` |
+| Train the side view | `python Code/train/turn.py cache --split train`, then `python Code/train/turn.py train --name turn1 --steps 3000` |
+| Learning or memorising? | `python Code/train/turn.py check --name turn1 --n 120` |
+| Train the body parts | `python Code/train/part_net.py train --name parts1 --epochs 3`, then `test --name parts1` |
+| Measure the side view | `python Code/eval/turn_eval.py draw --set real --who ours`, then `score --set real` (also `synthetic`, `untrained`) |
+| Measure the animations | `python Code/eval/motion_eval.py make --set real`, then `score --set real` (also `synthetic`) |
+| All tables, also those in this file | `python Code/eval/report.py` |
+| Blind vote, old against new | `python Code/eval/vote.py make` writes one page to send to people |
+| Before and after videos | `python Code/demo/before_after.py picture.png --motions walk jump` |
+| Slides | `python Code/make_final_slides.py` |
+| Tests | `python -m pytest -q Code/eval Code/pipeline` |
 
-Synthetic characters (about 1 hour per model on an RTX 4080):
-
-```powershell
-.work\venv\Scripts\python.exe Code\synth\generate.py --strategy sd15 --n 2000 --batch 6 --steps 20 --out .work\data\synthetic\sd15
-.work\venv\Scripts\python.exe Code\synth\generate.py --strategy dreamshaper --n 2000 --batch 6 --steps 20 --out .work\data\synthetic\dreamshaper
-```
-
-Split, data report, training, evaluation and slides:
-
-```powershell
-.\Code\run_experiments.ps1
-```
-
-Trained weights are not in git (about 360 MB each); the script above rebuilds them under `.work/runs`. With
-them, the committed animations are:
-
-```powershell
-.work\venv\Scripts\python.exe Code\pipeline\animate.py Data\smoke_inputs Results\walk --vitpose .work\runs\vit_real_synth\best
-```
-
-Tests:
-
-```powershell
-.work\venv\Scripts\python.exe -m pytest -q Code\eval Code\pipeline
-```
+The joint finder and its data (first version of the project): [Report.md](Report.md#the-joint-finder).
+No key, account or paid service is needed; optional variables are in [.env.example](.env.example).
 
 ## Folders
 
 | Folder | Content |
 |---|---|
-| `Code/pipeline` | Rig, motion, rendering, `animate.py` |
-| `Code/synth` | Skeleton sampler, image generation, split and filter |
-| `Code/data`, `Code/train`, `Code/eval` | Dataset preparation, fine-tuning, metrics |
-| `Results` | Animations, data report, evaluation tables and figures |
-| `Slides` | Proposal and interim decks |
-| `Visuals` | Figures used here and in the slides |
+| `Code/animate_character.py` | the program |
+| `Code/pipeline` | cut-out, side skeleton, drawing model, body parts, puppet, fitting the motion |
+| `Code/motion` | reading recordings, the 52 motions |
+| `Code/synth3d` | 3D characters, drawing styles, pairs, synthetic test |
+| `Code/train`, `Code/eval`, `Code/data`, `Code/demo` | training, measuring, downloads, live demo and figures |
+| `Code/synth`, `Code/pipeline/animate.py` | the first version: generated pictures for joints, and the old walk |
+| `Results` | every measured number, as files |
+| `Slides` | proposal, interim and final |
 
 ## Limits
 
-- Humanoids and walking only; front view only.
-- Held props, capes and long hair have no layer of their own and move with the nearest limb.
-- The drawings in `Results/` that come from Amateur Drawings are Meta's data, shown for evaluation only.
+- One figure per picture, two legs, seen from the front.
+- Hair and long cloth move with the body; they do not swing by themselves.
+- A character whose limbs are hidden, or a dark photo of a faint drawing, can come out torn. The program warns when it is
+  not sure where the figure is.
+- The drawings in `Results/` and `Visuals/` that come from Amateur Drawings are Meta's data, shown for evaluation only.
 
 ## References
 
-- Smith, H. J. et al. (2023). A Method for Animating Children's Drawings of the Human Figure. ACM TOG 42(3). https://doi.org/10.1145/3592788
-- Xu, Y. et al. (2022). ViTPose. NeurIPS. https://arxiv.org/abs/2204.12484
-- Jiang, T. et al. (2023). RTMPose. https://arxiv.org/abs/2303.07399
-- Zhang, L., Rao, A., Agrawala, M. (2023). Adding Conditional Control to Text-to-Image Diffusion Models. ICCV. https://arxiv.org/abs/2302.05543
+- Smith et al. (2023). A Method for Animating Children's Drawings of the Human Figure. ACM TOG. [arXiv 2303.12741](https://arxiv.org/abs/2303.12741)
+- Smith, He, Ye (2025). Animating Childlike Drawings with 2.5D Character Rigs. [arXiv 2502.17866](https://arxiv.org/abs/2502.17866)
+- Zhou et al. (2024). DrawingSpinUp: 3D Animation from Single Character Drawings. SIGGRAPH Asia. [arXiv 2409.08615](https://arxiv.org/abs/2409.08615)
+- Peng et al. (2024). CharacterGen. ACM TOG. [arXiv 2402.17214](https://arxiv.org/abs/2402.17214)
+- Hsieh, Zhang, Yan (2024). Sprite Sheet Diffusion. [arXiv 2412.03685](https://arxiv.org/abs/2412.03685)
+- Hu et al. (2021). LoRA. [arXiv 2106.09685](https://arxiv.org/abs/2106.09685)
+- Xu et al. (2022). ViTPose. [arXiv 2204.12484](https://arxiv.org/abs/2204.12484)
+- Tschannen et al. (2025). SigLIP 2. [arXiv 2502.14786](https://arxiv.org/abs/2502.14786)
+- Mason, Starke, Komura (2022). 100STYLE. [zenodo.org/record/8127870](https://zenodo.org/record/8127870)
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

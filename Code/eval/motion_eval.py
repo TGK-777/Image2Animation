@@ -21,6 +21,7 @@ version alike.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures as cf
 import json
 import os
 import pathlib
@@ -97,10 +98,12 @@ def make(a):
         assert "new" not in a.who, "run the untrained drawing model alone: --who untrained"
         studio._turner = A.TV.Turner(None)
     done, t0 = 0, time.time()
-    for name, path in list(pictures(a.set).items())[: a.n]:
+    for name, path in [x for x in pictures(a.set).items() if not a.names or x[0] in a.names][: a.n]:
         d = OUT / a.set / name
         d.mkdir(parents=True, exist_ok=True)
         info = json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
+        if a.missing and all(w in info for w in a.who):
+            continue
         if "old" in a.who and "old" not in info:
             old_system(path, d, studio, info)
         for who in [w for w in ("new", "flat", "untrained", "perfect") if w in a.who]:
@@ -119,6 +122,8 @@ def make(a):
                     write(d / f"{who}_{m}.png", strip(s["frames"]))
                     clips[m] = {k: s[k] for k in ("scale", "ground", "origin_x", "body_height", "mirrored")}
                 info[who] = {"seconds": round(time.time() - t, 2), "clips": clips}
+                if who in ("new", "untrained"):  # the drawn views themselves are measured by turn_eval.py
+                    TE.keep(studio, c, name, a.set, "ours" if who == "new" else who)
                 if who == "new":
                     cv2.imwrite(str(d / "steps.png"), A.steps_picture(c)[..., ::-1])
                     info[who] |= {"confidence": round(float(np.mean(c["scores"])), 3), "redrawn_front": not c.get("front_free", False),
@@ -218,11 +223,11 @@ def against_true(frames, true, sim, loop=True) -> dict:
 
 def score(a):
     from animate import VitPoseJoints
-    finder, sim = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best", a.device), TE.Lpips()
+    finder, sim = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best", a.device), TE.Lpips(a.device)
     motions, _ = library.load()
-    look = lambda frames: directions([TE.find_joints(finder, f) for f in frames])
-    rows = {}
-    for name in list(pictures(a.set))[: a.n]:
+    look = lambda frames: directions(TE.find_joints_many(finder, frames))
+
+    def one(name):
         d = OUT / a.set / name
         info = json.loads((d / "info.json").read_text())
         r = {k: {"failed": v["failed"]} if "failed" in v else {} for k, v in info.items()}
@@ -252,8 +257,14 @@ def score(a):
         if a.set == "synthetic":  # what the finder itself gets wrong, on perfect frames
             r["true"] = {m: {f"angle_error_{v}": angle_error(look(split(SETS[a.set] / name / f"{m}_{v}.png")), recorded(motions[m], v), v == "side", False)}
                          for m, v in ((m, "front" if m in FRONT else "side") for m in MOTIONS)}
-        rows[name] = r
-        print(name, json.dumps({k: {m: {q: round(x, 2) for q, x in v.items()} if isinstance(v, dict) else v for m, v in s.items()} for k, s in r.items()}), flush=True)
+        return r
+
+    names, rows, t0 = list(pictures(a.set))[: a.n], {}, time.time()
+    with cf.ThreadPoolExecutor(a.workers) as pool:
+        for name, r in zip(names, pool.map(one, names)):
+            rows[name] = r
+            print(name, json.dumps({k: {m: {q: round(x, 2) for q, x in v.items()} if isinstance(v, dict) else v for m, v in s.items()} for k, s in r.items()}), flush=True)
+    print(f"{(time.time() - t0) / len(names):.1f} s each")
     summary = {}
     for who in ("old", "new", "flat", "untrained", "perfect", "true"):
         have = [r[who] for r in rows.values() if who in r]
@@ -277,8 +288,11 @@ if __name__ == "__main__":
     ap.add_argument("job", choices=["make", "score"])
     ap.add_argument("--set", choices=list(SETS), required=True)
     ap.add_argument("--n", type=int, default=1000)
+    ap.add_argument("--names", nargs="+", help="make only these characters again")
+    ap.add_argument("--missing", action="store_true", help="skip characters that are already done, to go on after a break")
     ap.add_argument("--lora")
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--workers", type=int, default=6, help="characters scored at the same time")
     ap.add_argument("--who", nargs="+", choices=["old", "new", "flat", "untrained", "perfect"], default=["old", "new", "flat", "perfect"])
     a = ap.parse_args()
     {"make": make, "score": score}[a.job](a)

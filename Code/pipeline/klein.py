@@ -1,7 +1,7 @@
 """A small runtime for FLUX.2 [klein] 4B: text, pictures to latents and back, our LoRA, sampling.
 
 The model gets three things: a sentence, the picture of the character, and the picture of a skeleton. It draws the
-character in the pose of the skeleton. Weights: Code/data/grab.py flux (Apache 2.0).
+character in the pose of the skeleton. Weights: Code/data/grab.py use (Apache 2.0).
 """
 from __future__ import annotations
 
