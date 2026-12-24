@@ -118,6 +118,8 @@ class Lpips:
 
 def find_joints(model, rgba):
     import rig as R
+    if (rgba[..., 3] > 127).sum() < 50:  # an empty picture: every joint at one point, which counts as wrong
+        return {k: np.zeros(2) for k in COCO}
     bgra = rgba[..., [2, 1, 0, 3]]
     mask = R.make_mask(bgra)
     kp, _ = model(R.on_white(bgra, mask), R.mask_bbox(mask))
@@ -184,15 +186,13 @@ def joints(a):
     """The joint finder on pictures of 3D characters, where the true joints are known."""
     from animate import VitPoseJoints
     names = list(pictures("synthetic"))[: a.n]
-    model, out = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best"), {}
-    for thr in (0.05, 0.1, 0.2):
-        v = []
-        for n in names:
-            kp = json.loads((TEST / n / "truth.json").read_text())["joints"]["front"]
-            t = np.array([kp[k] for k in LIMBS])
-            f = find_joints(model, read(TEST / n / "front.png"))
-            v.append(np.mean([np.linalg.norm(f[k] - kp[k]) <= thr * np.hypot(*np.ptp(t, axis=0)) for k in LIMBS]))
-        out[f"pck@{thr}"] = round(float(np.mean(v)), 4)
+    model, off = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best", a.device), []
+    for n in names:
+        kp = json.loads((TEST / n / "truth.json").read_text())["joints"]["front"]
+        size = np.hypot(*np.ptp(np.array([kp[k] for k in LIMBS]), axis=0))
+        f = find_joints(model, read(TEST / n / "front.png"))
+        off.append([np.linalg.norm(f[k] - kp[k]) / size for k in LIMBS])
+    out = {f"pck@{t}": round(float((np.array(off) <= t).mean()), 4) for t in (0.05, 0.1, 0.2)}
     res = {"characters": len(names), "joints": "12 joints of arms and legs, left and right must be right", **out}
     f = ROOT / "Results" / "turn" / "joints_synthetic.json"
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -239,5 +239,6 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=5)
     ap.add_argument("--lora")
+    ap.add_argument("--device", default="cuda")
     a = ap.parse_args()
     {"draw": draw, "score": score, "joints": joints}[a.job](a)

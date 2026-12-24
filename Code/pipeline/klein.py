@@ -154,9 +154,11 @@ class FromFile(nn.Module):
 class Ahead:
     """Brings the weights of the next block to the card while the card still works on this one.
 
-    Set way = 1 before the forward pass and way = -1 before the backward pass, which goes through the blocks in reverse."""
+    Set way = 1 before the forward pass and way = -1 before the backward pass, which goes through the blocks in reverse.
+    ring: after the last block comes the first one again, as when a picture is drawn in several steps."""
 
-    def __init__(self, net, device="cuda"):
+    def __init__(self, net, device="cuda", ring: bool = False):
+        self.ring = ring
         self.blocks = [*net.transformer_blocks, *net.single_transformer_blocks]
         self.files = [[m for m in b.modules() if isinstance(m, FromFile)] for b in self.blocks]
         self.device, self.cuda, self.way, self.coming = device, device == "cuda", 1, {}
@@ -184,6 +186,8 @@ class Ahead:
         return [whole[a: a + n].view(shape).view(torch.float8_e4m3fn) for a, n, shape in out], whole
 
     def _want(self, i):
+        if self.ring:
+            i %= len(self.blocks)
         if 0 <= i < len(self.blocks) and i not in self.coming:
             self.coming[i] = self.worker.submit(self._load, i)
 
@@ -289,6 +293,18 @@ def add_lora(net, rank: int) -> list:
     _swap(net, lambda m: Lora(m, rank).to(next(net.parameters()).device),
           lambda n: "transformer_blocks" in n and any(n.endswith(t) for t in TARGETS))
     return [p for n, p in net.named_parameters() if n.endswith((".down", ".up"))]
+
+
+def wear_lora(net, state: dict, strength: float = 1.0):
+    """A trained LoRA beside the weights instead of folded in: for weights that stay in a file."""
+    rank = next(v for n, v in state.items() if n.endswith(".down")).shape[0]
+    add_lora(net, rank)
+    with torch.no_grad():
+        for n, p in net.named_parameters():
+            if n.endswith((".down", ".up")):
+                p.copy_(state[n] * (strength if n.endswith(".up") else 1.0))
+                p.requires_grad_(False)
+    return net
 
 
 def lora_state(net) -> dict:

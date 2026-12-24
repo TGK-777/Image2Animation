@@ -145,11 +145,12 @@ class Studio:
         p = self.puppet(c, view)
         L = RT.even_out(RT.lengths(p.sk))
         recorded = self.motions[motion]
-        if motion == "wave" and PA.holds(p.parts, p.sk, "r") and not PA.holds(p.parts, p.sk, "l"):
+        flip = motion == "wave" and PA.holds(p.parts, p.sk, "r") and not PA.holds(p.parts, p.sk, "l")
+        if flip:
             recorded = RT.mirrored(recorded)  # wave with the free hand
         moves = RT.retarget(recorded, p.sk, p.view, p.ground, p.foot_height, L)
         frames, info = P.animate(p, moves, height=height)
-        return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, **info}
+        return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, "mirrored": flip, **info}
 
     def run(self, path, motions=("auto",), view=None, say=lambda *_: None) -> tuple:
         """From a picture file to finished motions: (character, motions, the motion used for walking)."""

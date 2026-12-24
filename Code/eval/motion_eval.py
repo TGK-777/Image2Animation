@@ -4,9 +4,12 @@
   python Code/eval/motion_eval.py make  --set real          (40 real drawings, Code/eval/real_set.py)
   python Code/eval/motion_eval.py score --set synthetic|real
 
-Both systems get the same picture and nothing else. A third version, "flat", is the new system without its side view: the
-recorded motions move the front picture itself. It shows what the drawn side view adds. All numbers are taken from the drawn frames, not from our own
-skeleton: a joint finder looks at each frame, for the old system and the new one alike.
+Both systems get the same picture and nothing else. Two more versions show where the quality comes from:
+  flat      the new system without its side view: the recorded motions move the front picture itself
+  perfect   (synthetic only) the new system with the true side picture instead of the one our model draws: the best the
+            animation part could reach if the drawing were perfect
+All numbers are taken from the drawn frames, not from our own skeleton: a joint finder looks at each frame, for every
+version alike.
 
   angle error      degrees between the arms, legs and torso in the frames and in the recorded motion (lower is better)
   movement         how far the limbs swing, compared with the recording (1 = as much as the real person)
@@ -31,6 +34,7 @@ import numpy as np  # noqa: E402
 
 import film  # noqa: E402
 import library  # noqa: E402
+import retarget as RT  # noqa: E402
 import turn_eval as TE  # noqa: E402
 from bvh import J  # noqa: E402
 
@@ -57,47 +61,63 @@ def write(path, rgba):
     cv2.imwrite(str(path), rgba[..., [2, 1, 0, 3]])
 
 
-def make(a):
+def old_system(path, d, studio, info):
+    """The old system exactly as it was: its own background removal, its own walk."""
     import animate as OLD
-    import animate_character as A
     from background import has_transparency, remove_background
+    try:
+        clean = path if has_transparency(path) else remove_background(path, d.parent / "cleaned")
+        (d / "old").mkdir(exist_ok=True)
+        r = OLD.animate(clean, d / "old", studio.joints)
+        sheet = cv2.imread(str(d / "old" / f"{clean.stem}_sheet.png"), cv2.IMREAD_UNCHANGED)
+        h, w = sheet.shape[0] // 3, sheet.shape[1] // 8
+        fr = [sheet[(i // 8) * h:(i // 8 + 1) * h, (i % 8) * w:(i % 8 + 1) * w][..., [2, 1, 0, 3]] for i in range(24)]
+        write(d / "old_walk.png", strip(fr))
+        info["old"] = {"seconds": r["seconds"]}
+    except Exception as e:  # a failure is a result: it is counted
+        info["old"] = {"failed": f"{type(e).__name__}: {e}"[:200]}
+
+
+def true_views(c, d, studio):
+    """Puppets made of the true side and front pictures of a 3D test character."""
+    import puppet as P
+    joints = json.loads((d / "truth.json").read_text())["joints"]
+    for view, file, kp in (("side", "side.png", "side"), ("front", "front_open.png", "front_open")):
+        rgba, sk = TE.read(d / file), {k: np.array(v, float) for k, v in joints[kp].items()}
+        labels = studio.label(rgba, sk, view)
+        c["puppets"][view] = P.build(rgba, labels, sk, view)
+
+
+def make(a):
+    import animate_character as A
     studio = A.Studio(a.lora, device=a.device)
     done, t0 = 0, time.time()
     for name, path in list(pictures(a.set).items())[: a.n]:
         d = OUT / a.set / name
         d.mkdir(parents=True, exist_ok=True)
         info = json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
-        if "old" not in info:
-            try:  # the old system exactly as it was: its own background removal, its own walk
-                clean = path if has_transparency(path) else remove_background(path, OUT / a.set / "cleaned")
-                r = OLD.animate(clean, d / "old", studio.joints) if (d / "old").mkdir(exist_ok=True) is None else None
-                sheet = cv2.imread(str(d / "old" / f"{clean.stem}_sheet.png"), cv2.IMREAD_UNCHANGED)
-                h, w = sheet.shape[0] // 3, sheet.shape[1] // 8
-                fr = [sheet[(i // 8) * h:(i // 8 + 1) * h, (i % 8) * w:(i % 8 + 1) * w][..., [2, 1, 0, 3]] for i in range(24)]
-                write(d / "old_walk.png", strip(fr))
-                info["old"] = {"seconds": r["seconds"]}
-            except Exception as e:  # a failure is a result: it is counted
-                info["old"] = {"failed": f"{type(e).__name__}: {e}"[:200]}
-        t = time.time()
-        if a.who == "old":
-            (d / "info.json").write_text(json.dumps(info, indent=1))
-            print(name, info["old"], flush=True)
-            continue
-        try:
-            c = studio.read(path)
-            clips = {}
-            for m in MOTIONS:
-                s = studio.perform(c, m)
-                write(d / f"new_{m}.png", strip(s["frames"]))
-                clips[m] = {k: s[k] for k in ("scale", "ground", "origin_x", "body_height")}
-            seconds = round(time.time() - t, 2)
-            cv2.imwrite(str(d / "steps.png"), A.steps_picture(c)[..., ::-1])
-            for m in MOTIONS:
-                write(d / f"flat_{m}.png", strip(studio.perform(c, m, "given" if m in FRONT else "mixed")["frames"]))
-            info["new"] = {"seconds": seconds, "confidence": round(float(np.mean(c["scores"])), 3), "clips": clips,
-                           "lengths": {k: round(v / 560, 4) for k, v in A.RT.lengths(c["side_sk"]).items()}}
-        except Exception as e:
-            info["new"] = {"failed": f"{type(e).__name__}: {e}"[:200]}
+        if "old" in a.who and "old" not in info:
+            old_system(path, d, studio, info)
+        for who in [w for w in ("new", "flat", "perfect") if w in a.who]:
+            t = time.time()
+            try:
+                c = studio.read(path)
+                if who == "perfect":
+                    c["puppets"] = {}
+                    true_views(c, SETS[a.set] / name, studio)
+                clips = {}
+                for m in MOTIONS:
+                    view = None if who != "flat" else "given" if m in FRONT else "mixed"
+                    s = studio.perform(c, m, view)
+                    write(d / f"{who}_{m}.png", strip(s["frames"]))
+                    clips[m] = {k: s[k] for k in ("scale", "ground", "origin_x", "body_height", "mirrored")}
+                info[who] = {"seconds": round(time.time() - t, 2), "clips": clips}
+                if who == "new":
+                    cv2.imwrite(str(d / "steps.png"), A.steps_picture(c)[..., ::-1])
+                    info[who] |= {"confidence": round(float(np.mean(c["scores"])), 3), "redrawn_front": not c.get("front_free", False),
+                                  "lengths": {k: round(v / 560, 4) for k, v in A.RT.lengths(c["side_sk"]).items()}}
+            except Exception as e:
+                info[who] = {"failed": f"{type(e).__name__}: {e}"[:200]}
         (d / "info.json").write_text(json.dumps(info, indent=1))
         done += 1
         print(name, {k: v.get("failed", f"{v.get('seconds')} s") for k, v in info.items()}, f"{(time.time() - t0) / done:.1f} s each", flush=True)
@@ -198,10 +218,8 @@ def score(a):
     for name in list(pictures(a.set))[: a.n]:
         d = OUT / a.set / name
         info = json.loads((d / "info.json").read_text())
-        r = {"old": {}, "new": {}, "flat": {}}
-        if "failed" in info["old"]:
-            r["old"]["failed"] = info["old"]["failed"]
-        else:
+        r = {k: {"failed": v["failed"]} if "failed" in v else {} for k, v in info.items()}
+        if "old" in r and not r["old"]:
             fr = split(d / "old_walk.png")
             seen = look(fr)
             side, front = recorded(motions["walk"], "side"), recorded(motions["walk"], "front")
@@ -209,37 +227,39 @@ def score(a):
                                 "movement": swing(seen) / swing(side)}
             if a.set == "synthetic":
                 r["old"]["walk"] |= against_true(fr, split(SETS[a.set] / name / "walk_side.png"), sim)
-        for who in ("new", "flat"):
-            if "failed" in info["new"]:
-                r[who]["failed"] = info["new"]["failed"]
+        for who in ("new", "flat", "perfect"):
+            if who not in r or r[who]:
                 continue
             seen = {}
             for m in MOTIONS:
                 view = "front" if m in FRONT else "side"
-                fr, rec = split(d / f"{who}_{m}.png"), recorded(motions[m], view)
+                asked = RT.mirrored(motions[m]) if info[who]["clips"][m]["mirrored"] else motions[m]
+                fr, rec = split(d / f"{who}_{m}.png"), recorded(asked, view)
                 seen[m] = look(fr)
                 r[who][m] = {f"angle_error_{view}": angle_error(seen[m], rec, view == "side", False), "movement": swing(seen[m]) / swing(rec)}
                 if a.set == "synthetic":
                     r[who][m] |= against_true(fr, split(SETS[a.set] / name / f"{m}_{view}.png"), sim, False)
             r[who]["two_motions"] = {f"walk/{m}": angle_error(seen["walk"], seen[m], True) for m in ("run", "jump")}
-        if "seconds" in info["new"]:
-            r["new"]["seconds"], r["new"]["lengths"] = info["new"]["seconds"], info["new"]["lengths"]
+        if "seconds" in info.get("new", {}):
+            r["new"] |= {k: info["new"][k] for k in ("seconds", "lengths", "redrawn_front")}
         if a.set == "synthetic":  # what the finder itself gets wrong, on perfect frames
             r["true"] = {m: {f"angle_error_{v}": angle_error(look(split(SETS[a.set] / name / f"{m}_{v}.png")), recorded(motions[m], v), v == "side", False)}
                          for m, v in ((m, "front" if m in FRONT else "side") for m in MOTIONS)}
         rows[name] = r
         print(name, json.dumps({k: {m: {q: round(x, 2) for q, x in v.items()} if isinstance(v, dict) else v for m, v in s.items()} for k, s in r.items()}), flush=True)
     summary = {}
-    for who in ("old", "new", "flat", "true"):
-        s = summary[who] = {}
+    for who in ("old", "new", "flat", "perfect", "true"):
         have = [r[who] for r in rows.values() if who in r]
+        if not have:
+            continue
+        s = summary[who] = {}
         s["characters"] = len(have)
         s["failed"] = sum("failed" in h for h in have)
         for m in (*MOTIONS, "two_motions"):
             keys = {k for h in have for k in h.get(m, {})}
             if keys:
                 s[m] = {k: round(float(np.mean([h[m][k] for h in have if m in h])), 3) for k in sorted(keys)}
-    f = ROOT / "Results" / "motion" / f"{a.set}.json"
+    f = ROOT / "Results" / "motion" / f"{a.set}.json" if a.n >= 1000 else OUT / f"{a.set}_first{a.n}.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"set": a.set, "summary": summary, "characters": rows}, indent=1))
     print(json.dumps(summary, indent=1))
@@ -252,6 +272,6 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--lora")
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--who", choices=["old", "both"], default="both")
+    ap.add_argument("--who", nargs="+", choices=["old", "new", "flat", "perfect"], default=["old", "new", "flat", "perfect"])
     a = ap.parse_args()
     {"make": make, "score": score}[a.job](a)

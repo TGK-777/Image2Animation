@@ -78,20 +78,29 @@ def _outside(free: np.ndarray) -> np.ndarray:
 class Turner:
     """The drawing model with our training folded in."""
 
-    def __init__(self, lora=None, small: bool = True, base: bool = False, strength: float = 1.0):
+    def __init__(self, lora=None, small: bool = True, base: bool = False, strength: float = 1.0, room: float | None = None):
+        """room: GB of the card that may be used. Under 7 the weights stay in a file and visit the card block by block."""
         import torch
         import klein as K
-        stream = torch.cuda.mem_get_info()[0] < 7.5e9  # little room on the card: keep the weights in main memory
-        self.K = K
+        room = torch.cuda.mem_get_info()[0] / 1e9 if room is None else room
+        self.tight = room < 7
+        self.K, self.empty = K, torch.cuda.empty_cache
         self.text = {k: K.text_embedding(p) for k, p in K.PROMPTS.items()}
         self.vae = K.Vae()
-        self.net = K.load_net(K.BASE if base else K.FAST, small=small, stream=stream)
+        folder = K.BASE if base else K.FAST
+        if self.tight:
+            self.net = K.load_net_from_file(folder)
+            if lora is not None:
+                K.wear_lora(self.net, K.load_lora(lora), strength)
+            self.ahead = K.Ahead(self.net, ring=True)
+            return
+        self.net = K.load_net(folder, small=small)
         if lora is not None:
             K.fold_lora(self.net, K.load_lora(lora), strength)
 
     def draw(self, picture: np.ndarray, poses: list, view: str, seed: int = 5, steps: int = 4, batch: int = 4) -> list:
         """picture: RGB on a plain colour, SIZE. poses: skeletons (joint -> x, y). Returns RGB pictures."""
-        K = self.K
+        K, batch = self.K, 1 if self.tight else batch
         src = self.vae.encode(picture[None])
         maps = np.stack([cv2.resize(skeleton_map.draw(p, SIZE), (SIZE[0] // 2, SIZE[1] // 2), interpolation=cv2.INTER_AREA) for p in poses])
         out = []
@@ -99,5 +108,9 @@ class Turner:
             pose = self.vae.encode(maps[i:i + batch])
             n = len(pose)
             z = K.sample(self.net, self.text[view], src.expand(n, -1, -1, -1), pose, K.first_noise(seed, n), steps=steps)
+            if self.tight:
+                self.empty()
             out += list(self.vae.decode(z))
+            if self.tight:
+                self.empty()
         return out
