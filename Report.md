@@ -433,9 +433,9 @@ there the answer is exact, and 11 drawing styles were enough to carry over to dr
   frames of any system compared here. But the same network also places the joints of the puppet, so a mistake it makes on a
   character can repeat itself in the measurement.
 - For looking and tuning we used 24 other drawings, and 60 more while the cut-out was written; those 84 are not in the test. The 40 test
-  drawings were not used for tuning, with three exceptions. One of them (number 35) made the program stop, and we
-  repaired that, so "ran to the end" is not a blind number. A second one (number 07, a stick figure) lost the line of its
-  back in the side view, and we repaired that too; of the other 77 test characters this touched one (drawing number 28).
+  drawings were not used for tuning, with three exceptions. One of them (`real35`) made the program stop, and we
+  repaired that, so "ran to the end" is not a blind number. A second one (`real07`, a stick figure) lost the line of its
+  back in the side view, and we repaired that too; of the other 77 test characters this touched one (`real28`).
   And we had seen test results before the last rules (joints on the drawn limbs, capes and hems, background colour, light
   spots in armour) were written; those were chosen on the tuning pictures only.
 
