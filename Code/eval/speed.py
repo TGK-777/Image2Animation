@@ -32,6 +32,7 @@ def main_memory():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n", type=int, default=8)
+    ap.add_argument("--minutes", type=float, default=60, help="after this time no new picture is started; the file says how many were done")
     ap.add_argument("--card_gb", type=float, help="use no more than this")
     ap.add_argument("--lora")
     ap.add_argument("--parts")
@@ -61,6 +62,8 @@ def main():
         motions.append(len(shows))
         films.append(sum((ROOT / ".work" / "out" / "speed" / c["name"] / f"{s['motion']}.mp4").exists() for s in shows))
         print(name, [s["motion"] for s in shows], f"{each[-1]:.1f} s", flush=True)
+        if time.time() - t > 60 * a.minutes:
+            break
     f = a.out
     res = json.loads(f.read_text()) if f.exists() else {}
     res["beside others" if a.card_gb else "card alone"] = {

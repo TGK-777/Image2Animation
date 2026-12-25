@@ -245,7 +245,7 @@ def build() -> FinalDeck:
     d.section("Errors and effort")
     f, v = N.load("motion/failures.json"), N.verdicts()
     s = d.slide("Where it fails, and why", notes=(
-        "Four of the failures, as they came out. We looked at all four motions of all 40 real drawings with a strict rule. Failed means: the character itself comes out wrong, a large part is lost or invented, or a hand or leg does not move with it. "
+        "Four of the failures, as they came out. All four motions of all 40 real drawings were looked at with a strict rule. Failed means: the character itself comes out wrong, a large part is lost or invented, or a hand or leg does not move with it. "
         "A sharp eye finds something small in nearly every result; the list names it for every drawing. It was judged by the AI assistant that helped to build the system, not by people. A blind vote is prepared. "
         "The most common cause is the first step: what the cut-out loses, the drawing model makes up."))
     pic(d, s, "failures.png", 0.6, 1.55, 12.13, 2.4, "Four failures")

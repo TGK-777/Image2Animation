@@ -118,4 +118,4 @@ def train():
 
 
 if __name__ == "__main__":
-    {"use": use, "train": train}[sys.argv[1]]()
+    {"use": use, "train": train}.get(" ".join(sys.argv[1:]), lambda: print(__doc__))()

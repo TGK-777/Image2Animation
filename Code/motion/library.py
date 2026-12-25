@@ -186,4 +186,4 @@ def open_pose(view: str, rng=None) -> np.ndarray:
 
 
 if __name__ == "__main__":
-    build()
+    print(__doc__) if {"-h", "--help"} & set(sys.argv) else build()

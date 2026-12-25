@@ -125,4 +125,4 @@ def fit():
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1:] == ["check"] else fit()
+    print(__doc__) if {"-h", "--help"} & set(sys.argv) else check() if sys.argv[1:] == ["check"] else fit()

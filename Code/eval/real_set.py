@@ -13,6 +13,7 @@ import json
 import pathlib
 
 import cv2
+import sys
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -44,4 +45,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    print(__doc__) if {"-h", "--help"} & set(sys.argv) else main()
