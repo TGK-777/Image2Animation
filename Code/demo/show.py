@@ -308,13 +308,13 @@ def in_out():
 
 
 def failures(n=4):
-    """The failures that were found by eye: the picture and three moments of the motion that went wrong."""
+    """The failures that were found by eye: the picture and two moments of the motion that went wrong."""
     f = json.loads((ROOT / "Results" / "motion" / "failures.json").read_text(encoding="utf-8"))
     cells = []
     for it in f["items"][:n]:
         c, m = Character(it["set"], it["name"]), it["motion"]
-        cells.append(np.hstack([fit(c.picture, 130, 300), *(cell(c, m, t, 118, 300, 205, WHITE) for t in it.get("moments", (0.1, 0.4, 0.7)))]))
-    gap = np.full((300, 20, 3), 255, np.uint8)
+        cells.append(np.hstack([fit(c.picture, 180, 400), *(cell(c, m, t, 172, 400, 300, WHITE) for t in it.get("moments", (0.1, 0.4)))]))
+    gap = np.full((400, 24, 3), 255, np.uint8)
     cv2.imwrite(str(OUT / "failures.png"), np.hstack([x for c in cells for x in (c, gap)][:-1])[..., ::-1])
 
 

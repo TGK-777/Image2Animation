@@ -263,12 +263,25 @@ def pieces():
     return table(["What", "Measure", "Ours", "Compared with", "File in `Results`"], rows)
 
 
+def eye_and_measure(f):
+    """Do the degrees agree with the eye? The new walk, averaged over the drawings with the same verdict."""
+    M, by = Motion("real"), {}
+    for n, v in f.get("looked_at", {}).items():
+        by.setdefault(v["verdict"], []).append(n)
+    if not (M.ok and M.has("new") and len(by) == 3):
+        return ""
+    v = [M.mean("new", "walk", "angle_error", by[k]) for k in ("right", "flaw in one part", "wrong")]
+    right, flaw, wrong = map(num, v)
+    return (("The measured degrees agree with the eye. " if v == sorted(v) else "") + f"The new walk is {right} degrees away from the recorded person on the drawings that look right, "
+            f"{flaw} on those with a flaw in one part and {wrong} on those that went wrong.\n\n")
+
+
 def failures():
     """What went wrong on the test pictures, looked through by eye: Results/motion/failures.json."""
     f = load("motion/failures.json")
     if not f:
         return "Not looked through yet.\n"
-    return f["count"] + "\n\n" + (f["more"] + "\n\n" if "more" in f else "") + table(["What is seen", "Why"], [[i["what"], i["why"]] for i in f["items"]])
+    return f["count"] + "\n\n" + (f["more"] + "\n\n" if "more" in f else "") + eye_and_measure(f) + table(["What is seen", "Why"], [[i["what"], i["why"]] for i in f["items"]])
 
 
 HOW = ("How to read the table. The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a "
