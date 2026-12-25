@@ -376,6 +376,17 @@ def pages() -> str:
     return t + f"## The other parts of the chain\n\n{pieces()}\n## Time and memory\n\n{speed_words()}"
 
 
+def seed_words() -> str:
+    """What another random start of the drawing model changes (seeds.py)."""
+    d = load("motion/seeds.json")
+    if not d:
+        return "Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ."
+    first, *others = (str(s) for s in d["seeds"])
+    return (f"Every result here was drawn with one fixed seed ({first}). Drawn again with seeds {' and '.join(others)}, the walk on the same {d['drawings']} drawings is "
+            f"{' and '.join(num(d['mean'][s]) for s in others)} degrees off instead of {num(d['mean'][first])}. For a single drawing it matters more: "
+            f"{num(d['between_seeds'])} degrees between its best and its worst walk, on average.")
+
+
 def values() -> dict:
     """Single numbers for the text of the documents."""
     out = {}
@@ -421,6 +432,9 @@ def values() -> dict:
     if q:
         e = [v for v in q["held_out"]["median_error_percent_of_height"].values()]
         out["side_rule.low"], out["side_rule.high"], out["side_rule.pairs"] = f"{min(e):.1f}%", f"{max(e):.1f}%", f"{q['fitted_on']:,}"
+    out["seeds"] = seed_words()
+    if d := load("motion/seeds.json"):
+        out |= {f"seeds.{k}": num(x) for k, x in d["mean"].items()} | {"seeds.between": num(d["between_seeds"])}
     f = load("motion/failures.json")
     if f:
         v = verdicts()

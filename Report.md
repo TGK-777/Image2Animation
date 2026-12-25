@@ -425,7 +425,7 @@ there the answer is exact, and 11 drawing styles were enough to carry over to dr
 ## Limits of the evaluation
 
 - Which results look right was judged by the AI assistant that helped to build the system, not by people. The blind vote is prepared.
-- Every side view was drawn once, with one fixed seed (5). Other seeds draw other views; how much the results differ was not measured.
+- <!-- n:seeds -->Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ.<!-- end -->
 - One training run per model: the ranges cover the choice of test characters, not the randomness of training.
 - The true side view of a real drawing does not exist, so for drawings we measure the pose and whether the character is
   recognised, not the overlap.

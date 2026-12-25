@@ -328,6 +328,7 @@ The sentences that made the show characters of Figure 8: [Data/cast/prompts.json
 | Train the body parts | `python Code/train/part_net.py train --name parts1 --epochs 3`, then `test --name parts1` |
 | Measure the side view | `python Code/eval/turn_eval.py draw --set real --who ours`, then `score --set real` (also `synthetic`, `untrained`) |
 | Measure the animations | `python Code/eval/motion_eval.py make --set real`, again with `--who untrained`, then `score --set real` (also `synthetic`) |
+| Other seeds | `python Code/eval/seeds.py draw --seeds 6 7`, then `score --seeds 5 6 7` |
 | Time and memory | `python Code/eval/speed.py` |
 | All tables, also those in this file | `python Code/eval/report.py` |
 | Blind vote, old against new | `python Code/eval/vote.py make` writes one page to send to people |
@@ -359,7 +360,7 @@ No key, account or paid service is needed; optional variables are in [.env.examp
 - A character whose limbs are hidden, or a dark photo of a faint drawing, can come out torn. The program warns when it is
   not sure where the figure is, but it does not notice every failure.
 - What the front does not show is made up from the side: a hat may become hair. A staff or a sword held in front can get lost.
-- Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ.
+- <!-- n:seeds -->Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ.<!-- end -->
 - The drawings in `Results/` and `Visuals/` that come from Amateur Drawings are Meta's data, shown for evaluation only.
 
 ## How it was made

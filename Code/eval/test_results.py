@@ -35,3 +35,26 @@ def test_one_loud_voter_does_not_make_the_range_narrow():
 def test_the_same_answer_for_everybody_has_a_score():
     seen = dict.fromkeys(PE.RIGHT, 10)
     assert 1 / len(PE.RIGHT) <= PE.same_answer(seen) < 0.5
+
+
+def test_the_texts_hold_the_numbers_of_the_result_files(tmp_path):
+    """Nobody typed a result by hand, and report.py ran after the last measurement."""
+    for f in ("README.md", "Report.md", "Explained.md"):
+        now, copy = (R.ROOT / f).read_text(encoding="utf-8"), tmp_path / f
+        copy.write_text(now, encoding="utf-8")
+        R.fill(copy)
+        assert copy.read_text(encoding="utf-8") == now, f"{f} is out of date: python Code/eval/report.py"
+    assert R.pages() == (R.R / "comparison.md").read_text(encoding="utf-8"), "Results/comparison.md is out of date"
+
+
+def test_every_drawing_of_the_test_was_looked_at():
+    d, names = R.load("motion/failures.json"), set(R.load("motion/real.json")["characters"])
+    assert set(d["looked_at"]) == names and set(d["warned"]) | set(d["cut_out_lost_a_part"]) | set(d["foreign_scrap_moves_along"]) <= names
+    assert all(v["verdict"] in ("right", "flaw in one part", "wrong") and (v["verdict"] == "right" or v["why"]) for v in d["looked_at"].values())
+
+
+def test_the_same_seed_gives_the_same_walk():
+    """seeds.py made the walks of seed 5 once more: the errors are those of motion_eval.py."""
+    d, r = R.load("motion/seeds.json"), R.load("motion/real.json")["characters"]
+    for name, e in (d or {"each": {}})["each"].items():
+        assert abs(e["5"] - r[name]["new"]["walk"]["angle_error_side"]) < 0.5, name
