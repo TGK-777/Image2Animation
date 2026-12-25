@@ -1,0 +1,15 @@
+{
+ "what": "training characters whose bone lengths are the same as those of the test character (each share within 0.2% of the sum)",
+ "training_characters": 350,
+ "test_characters": 38,
+ "with_a_sister": {
+  "grifters-squaddies_048_Grifter-Squaddie--743": 15,
+  "grifters-squaddies_079_Grifter-Squaddie--1412": 15,
+  "grifters-squaddies_056_Grifter-Squaddie--877": 15,
+  "grifters-squaddies_015_Grifter-Squaddie--232": 27,
+  "grifters-squaddies_008_Grifter-Squaddie--81": 14,
+  "grifters-squaddies_068_Grifter-Squaddie--1081": 9,
+  "grifters-squaddies_038_Grifter-Squaddie--566": 27,
+  "grifters-squaddies_019_Grifter-Squaddie--292": 7
+ }
+}

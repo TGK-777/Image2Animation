@@ -3,8 +3,8 @@
 HIT, Deep Generative Models (Visual), Dr. Alexander Apartsin.
 Team: Gilad Kogan, Ofir Buchshtab, George Azrov. January 2027.
 
-How to run it: [README.md](README.md). One page in plain words: [Explained.md](Explained.md). Every number below is read
-from a file in `Results/` by `Code/eval/report.py`; none is typed by hand.
+How to run it: [README.md](README.md). One page in plain words: [Explained.md](Explained.md). The result tables below are
+written by `Code/eval/report.py` from the files in `Results/`.
 
 ## 1. The project
 
@@ -55,8 +55,9 @@ own puppet so that only the missing side view differs.
    lines filled, faint pencil strengthened first. Other things on the page are dropped with the help of the skeleton.
 2. **Joints.** 19 points from ViTPose-B, fine-tuned by us ([section 7](#7-the-joint-finder)).
 3. **Skeleton from the side.** Heights and lengths carry over. How far the head, the nose and the feet reach forward cannot
-   be seen from the front; a linear rule fitted on 3,442 pairs of 3D characters fills that in. Typical errors on held-out
-   characters are between 0.1% and 2.8% of the body height.
+   be seen from the front; a linear rule fitted on <!-- n:side_rule.pairs -->3,442<!-- end --> pairs of 3D characters fills that in. On characters it
+   was not fitted on, the typical error of its 11 measures is between <!-- n:side_rule.low -->0.1%<!-- end --> and <!-- n:side_rule.high -->2.1%<!-- end --> of the body height
+   (`Results/turn/side_rule.json`).
 4. **The side view.** FLUX.2 [klein] 4B gets the front picture, a picture of the wanted skeleton and one fixed sentence, and
    draws the character in an open pose: arms and legs apart, so that every part can be cut out.
 5. **Body parts.** A U-Net on ResNet-34 sees the picture and the skeleton and gives each pixel one of 12 parts. Rules then
@@ -69,7 +70,7 @@ own puppet so that only the missing side view differs.
    right limbs get the same length, so an uneven drawing does not limp.
 
 **Why a drawn side view and not a drawn film?** Drawing every frame lets details change between frames, and costs a
-generation per frame. One drawing is made once and then only moved: 8 motions cost the same as one.
+generation per frame. One drawing is made once and then only moved: the drawing model works as long for 8 motions as for one.
 
 **Why FLUX.2 [klein]?** It takes several input pictures, so character and skeleton can both be shown to it; its licence is
 Apache 2.0; and 4 billion numbers fit on our 16 GB card.
@@ -82,7 +83,9 @@ arms. 4,197 use the open pose, 3,407 a moment of a recorded motion. The answer p
 both come from the same 3D character.
 
 **Split.** By character, by a checksum of the file name: 10% of the characters are kept for tests and never trained on.
-**Leakage check.** No character is in both lists.
+**Leakage check.** No character is in both lists. But some characters of one series share their body and differ in clothes:
+8 of the 38 test characters have such sisters in the training (`Results/turn/sisters.json`, same length of every bone). The
+results below are therefore also given without these 8.
 
 ### Training
 
@@ -101,11 +104,19 @@ We train the published base model and draw with its 4-step version; the LoRA fit
 
 Real drawings and 3D characters are never mixed. The same joint finder looks at the finished frames of every system.
 
+- **Given picture, not moving**: no system at all. It shows what a measure gives when nothing happens.
 - **Old system**: the interim version, unchanged.
 - **Recorded motion on the front picture**: our puppet without a side view (the idea of Smith et al. 2023).
 - **Not trained**: the full new chain with FLUX.2 [klein] as published.
 - **New system**: the full chain with our training.
-- **True side view**: the new chain with the real side picture of the 3D character. The best the animation part can do.
+- **True side view and joints**: the new chain with the real side picture of the 3D character and its real joints. The best
+  the animation part can do.
+
+<!-- table:how -->
+
+How to read the table. The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a recorded motion arrives on the character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording from the side and from the front, at the best time shift, and the better view counts. Overlap and LPIPS are with frames seen from the side (waving: from the front) for every system. "True frames" are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.
+
+<!-- end -->
 
 ### 40 real drawings
 
@@ -113,12 +124,11 @@ Real drawings and 3D characters are never mixed. The same joint finder looks at 
 
 |  | Old system | Recorded motion on the front picture |
 |---|---|---|
-| Characters that gave an animation | 40 of 40 | 39 of 40 |
+| The program ran to the end | 40 of 40 | 39 of 40 |
 | Walking: degrees away from the recorded person ↓ | 34.9 (29.7–40.3) | 21.5 (17.9–25.5) |
 | Running: degrees away from the recorded person ↓ | cannot do it | 32.0 (28.6–35.5) |
 | Jumping: degrees away from the recorded person ↓ | cannot do it | 39.2 (36.4–42.1) |
 | Waving: degrees away from the recorded person ↓ | cannot do it | 22.6 (18.5–26.9) |
-| Walking: how much the limbs move (person = 1) | 0.50 | 1.02 |
 | Same character, walking against running: degrees apart | 0, it has one motion | 21.4 |
 | Same character, walking against jumping: degrees apart | 0, it has one motion | 25.6 |
 
@@ -129,14 +139,13 @@ Real drawings and 3D characters are never mixed. The same joint finder looks at 
 
 <!-- table:motion-synthetic -->
 
-|  | Old system | Recorded motion on the front picture | New, with the true side view | True frames |
+|  | Old system | Recorded motion on the front picture | New, with the true side view and joints | True frames |
 |---|---|---|---|---|
-| Characters that gave an animation | 37 of 38 | 38 of 38 | 38 of 38 | – |
+| The program ran to the end | 37 of 38 | 38 of 38 | 38 of 38 | – |
 | Walking: degrees away from the recorded person ↓ | 21.4 (19.9–22.9) | 12.1 (9.9–14.4) | 10.0 (7.9–12.6) | 9.7 (7.8–12.0) |
 | Running: degrees away from the recorded person ↓ | cannot do it | 20.8 (17.8–23.9) | 18.3 (14.9–22.0) | 17.2 (13.7–21.1) |
 | Jumping: degrees away from the recorded person ↓ | cannot do it | 28.4 (25.7–31.3) | 21.2 (17.0–25.6) | 20.1 (15.7–24.9) |
 | Waving: degrees away from the recorded person ↓ | cannot do it | 10.7 (9.4–12.1) | 10.8 (9.8–12.0) | 5.2 (4.2–6.4) |
-| Walking: how much the limbs move (person = 1) | 0.11 | 1.07 | 0.94 | 1.00 |
 | Walking: overlap with the true frames ↑ | 0.42 | 0.45 | 0.81 | 1.00 |
 | Running: overlap with the true frames ↑ | cannot do it | 0.40 | 0.74 | 1.00 |
 | Jumping: overlap with the true frames ↑ | cannot do it | 0.29 | 0.52 | 1.00 |
@@ -158,6 +167,7 @@ Real drawings and 3D characters are never mixed. The same joint finder looks at 
 | FLUX.2 [klein], not trained | 0.537 (0.492–0.581) | 0.369 (0.344–0.394) | 72.6% |
 | True side view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 87.1% |
 
+
 <!-- end -->
 
 <!-- table:turn-real -->
@@ -176,8 +186,8 @@ Real drawings and 3D characters are never mixed. The same joint finder looks at 
 |---|---|---|---|---|
 | Joints, 1,176 real drawings | PCK@0.1 | 94.2% | untrained 47.0% | `pose_eval/metrics.json` |
 | Joints, 38 3D characters | PCK@0.1 | 99.1% |  | `turn/joints_synthetic.json` |
-| Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | nearest bone, no training: 0.62 / 0.50 | `parts/parts1.json` |
-| Kind of character recognised, 304 generated pictures | right | 75.0% | guessing 4.8% | `motion/choice.json` |
+| Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | our rule without training: 0.62 / 0.50 | `parts/parts1.json` |
+| Kind of character recognised, 304 generated pictures | right | 75.0% | always the same answer: 20.7% | `motion/choice.json` |
 
 <!-- end -->
 
@@ -192,10 +202,13 @@ Not measured yet.
 ### How to read this
 
 - The measuring tool has its own error. On the true frames of a 3D character it is still
-  <!-- n:synthetic.true.walk.angle -->9.7<!-- end --> degrees off for walking. A system cannot get below that.
+  <!-- n:synthetic.true.walk.angle -->9.7<!-- end --> degrees off for walking. A system is not expected to get much below that.
 - With the true side view the puppet reaches <!-- n:synthetic.perfect.walk.angle -->10.0<!-- end --> degrees and an overlap of
   <!-- n:synthetic.perfect.walk.iou -->0.81<!-- end -->. So the animation part is close to what can be measured, and what is left
   depends on the drawn side view.
+- In degrees, a side view gains little over moving the front picture: even the true one takes the walk only from
+  <!-- n:synthetic.flat.walk.angle -->12.1<!-- end --> to <!-- n:synthetic.perfect.walk.angle -->10.0<!-- end -->. What it gains is the shape. The overlap with the true
+  frames goes from <!-- n:synthetic.flat.walk.iou -->0.45<!-- end --> to <!-- n:synthetic.perfect.walk.iou -->0.81<!-- end -->.
 - Overlap for jumping is lower than for walking even with the true side view, because our head stays upright while the
   person looks down before the jump. We kept it: it looks better on a drawing.
 - On real drawings the numbers of every system are worse than on 3D characters. Part of that is the measuring tool, which
@@ -230,8 +243,12 @@ mistake cannot come back unseen.
 | White paper stayed closed in between arm and body | the cut-out looked at the outer outline only | closed-in spots of exactly the background colour are removed |
 | The outline was open where an arm lifted off | the line belonged to both parts | the missing line is completed |
 | A crack opened at the hip and a line crossed the belly | leg and body were cut along one sharp edge | the leg goes on under the body, and the edge keeps the picture's own pixels |
+| A leg that swings sideways tore off a figure in one colour | body and leg were two layers | seen from the front, legs and body share one skin where they have the same colour |
+| A scarf went up together with the arm | the joint at the shoulder took every pixel around it | it takes only pixels that look like the sleeve |
 | A repair rule took pixels away from a hand the network had found | the rule trusted colour edges more than the network | the rule acts only where the network itself is unsure |
 | Pale pencil drawings lost their arms | the line was as light as the paper | faint pencil is strengthened first |
+| The edge of a shadow on the photo became part of the drawing | it is darker than the paper, like ink | a dark area that begins at a corner of the photo and has the tint of the paper is evened out first |
+| A picture with a Hebrew file name could not be opened | the image library knows only English names on Windows | files are read by our own code and handed to it |
 | One drawing made the program stop | hand and elbow found on the same spot | every bone has a least length, a stretch has a limit |
 
 ## 7. The joint finder
@@ -295,7 +312,11 @@ All tables, per joint and per set: [Results/pose_eval/table.md](Results/pose_eva
 - The true side view of a real drawing does not exist, so for drawings we measure the pose and whether the character is
   recognised, not the overlap.
 - Joints on finished frames come from our own joint finder. It was trained on drawings and generated pictures, never on
-  frames of any system compared here.
+  frames of any system compared here. But the same network also places the joints of the puppet, so a mistake it makes on a
+  character can repeat itself in the measurement.
+- The test drawings were not used for tuning, with two exceptions. One of them (number 35) made the program stop, and we
+  repaired that, so "ran to the end" is not a blind number. And we had seen test results of the untrained model before the
+  last rules (joints on the drawn limbs, capes) were written.
 
 ## References
 

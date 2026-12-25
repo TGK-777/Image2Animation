@@ -19,7 +19,7 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "Code" / d) for d in ("", "pipeline", "synth3d", "motion", "eval")]
-STEPS = {"Cutting": "cut out, joints", "Choosing": "choose the motions", "Drawing": "side view", "Getting": "front view", "Moving": "six motions", "Writing": "write all files"}
+STEPS = {"Cutting": "cut out, joints", "Choosing": "choose the motions", "Drawing": "side view", "Getting": "front view", "Moving": "all motions", "Writing": "write all files"}
 
 
 def main():
@@ -37,7 +37,7 @@ def main():
     t = time.time()
     studio = A.Studio(a.lora, a.parts)
     studio.warm()
-    loading, each, spent = time.time() - t, [], {}
+    loading, each, spent, motions, films = time.time() - t, [], {}, [], []
     for name, path in list(TE.pictures("real").items())[: a.n]:
         marks = []
         c, shows, walk = studio.run(path, say=lambda w: marks.append((time.time(), w)))
@@ -49,11 +49,13 @@ def main():
             spent.setdefault(k or "other", {}).setdefault(name, 0)
             spent[k or "other"][name] += t1 - t0
         each.append(marks[-1][0] - marks[0][0])
+        motions.append(len(shows))
+        films.append(sum((ROOT / ".work" / "out" / "speed" / c["name"] / f"{s['motion']}.mp4").exists() for s in shows))
         print(name, [s["motion"] for s in shows], f"{each[-1]:.1f} s", flush=True)
     f = ROOT / "Results" / "motion" / "speed.json"
     res = json.loads(f.read_text()) if f.exists() else {}
     res["beside others" if a.card_gb else "card alone"] = {
-        "card": torch.cuda.get_device_name(), "pictures": len(each), "motions": "idle, a walk, run, jump, wave and an action", "loading_seconds": round(loading, 1),
+        "card": torch.cuda.get_device_name(), "pictures": len(each), "motions": "standing, a walk, run, jump, wave and, for most characters, an action", "motions_each": motions, "films_each": films, "loading_seconds": round(loading, 1),
         "seconds_median": round(float(np.median(each)), 1), "seconds_each": [round(x, 1) for x in each],
         "steps_seconds_median": {k: round(float(np.median(list(v.values()))), 1) for k, v in spent.items()},
         "front_view_drawn_for": len(spent.get("front view", {})), "card_gb_most": round(torch.cuda.max_memory_reserved() / 1e9, 1)}

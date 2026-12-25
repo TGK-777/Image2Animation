@@ -68,18 +68,19 @@ two-legged figure per picture, seen from the front, in any drawing style.
 Real drawings and 3D characters (synthetic) are always reported apart. All numbers are measured on the finished frames by
 the same joint finder for every system. In brackets: 95% range over resampled characters.
 
-### 40 real drawings, picked at random, never used in training
+### 40 real drawings, never used in training
+
+Taken at random from the test part of the dataset, among the drawings that are complete, upright and at least 300 pixels tall.
 
 <!-- table:motion-real -->
 
 |  | Old system | Recorded motion on the front picture |
 |---|---|---|
-| Characters that gave an animation | 40 of 40 | 39 of 40 |
+| The program ran to the end | 40 of 40 | 39 of 40 |
 | Walking: degrees away from the recorded person ↓ | 34.9 (29.7–40.3) | 21.5 (17.9–25.5) |
 | Running: degrees away from the recorded person ↓ | cannot do it | 32.0 (28.6–35.5) |
 | Jumping: degrees away from the recorded person ↓ | cannot do it | 39.2 (36.4–42.1) |
 | Waving: degrees away from the recorded person ↓ | cannot do it | 22.6 (18.5–26.9) |
-| Walking: how much the limbs move (person = 1) | 0.50 | 1.02 |
 | Same character, walking against running: degrees apart | 0, it has one motion | 21.4 |
 | Same character, walking against jumping: degrees apart | 0, it has one motion | 25.6 |
 
@@ -94,14 +95,13 @@ the same joint finder for every system. In brackets: 95% range over resampled ch
 
 <!-- table:motion-synthetic -->
 
-|  | Old system | Recorded motion on the front picture | New, with the true side view | True frames |
+|  | Old system | Recorded motion on the front picture | New, with the true side view and joints | True frames |
 |---|---|---|---|---|
-| Characters that gave an animation | 37 of 38 | 38 of 38 | 38 of 38 | – |
+| The program ran to the end | 37 of 38 | 38 of 38 | 38 of 38 | – |
 | Walking: degrees away from the recorded person ↓ | 21.4 (19.9–22.9) | 12.1 (9.9–14.4) | 10.0 (7.9–12.6) | 9.7 (7.8–12.0) |
 | Running: degrees away from the recorded person ↓ | cannot do it | 20.8 (17.8–23.9) | 18.3 (14.9–22.0) | 17.2 (13.7–21.1) |
 | Jumping: degrees away from the recorded person ↓ | cannot do it | 28.4 (25.7–31.3) | 21.2 (17.0–25.6) | 20.1 (15.7–24.9) |
 | Waving: degrees away from the recorded person ↓ | cannot do it | 10.7 (9.4–12.1) | 10.8 (9.8–12.0) | 5.2 (4.2–6.4) |
-| Walking: how much the limbs move (person = 1) | 0.11 | 1.07 | 0.94 | 1.00 |
 | Walking: overlap with the true frames ↑ | 0.42 | 0.45 | 0.81 | 1.00 |
 | Running: overlap with the true frames ↑ | cannot do it | 0.40 | 0.74 | 1.00 |
 | Jumping: overlap with the true frames ↑ | cannot do it | 0.29 | 0.52 | 1.00 |
@@ -113,8 +113,11 @@ the same joint finder for every system. In brackets: 95% range over resampled ch
 
 <!-- end -->
 
-The old walk was compared from the side and from the front, and the better one counts. "True frames" are pictures of the
-3D character itself: what is left there is the error of the measuring tool.
+<!-- table:how -->
+
+How to read the table. The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a recorded motion arrives on the character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording from the side and from the front, at the best time shift, and the better view counts. Overlap and LPIPS are with frames seen from the side (waving: from the front) for every system. "True frames" are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.
+
+<!-- end -->
 
 ### The side view alone
 
@@ -125,6 +128,7 @@ The old walk was compared from the side and from the front, and the better one c
 | Front picture as it is | 0.420 (0.379–0.459) | 0.462 (0.441–0.484) | 39.7% |
 | FLUX.2 [klein], not trained | 0.537 (0.492–0.581) | 0.369 (0.344–0.394) | 72.6% |
 | True side view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 87.1% |
+
 
 <!-- end -->
 
@@ -174,8 +178,8 @@ How often the choice is right stands in the next table.
 |---|---|---|---|---|
 | Joints, 1,176 real drawings | PCK@0.1 | 94.2% | untrained 47.0% | `pose_eval/metrics.json` |
 | Joints, 38 3D characters | PCK@0.1 | 99.1% |  | `turn/joints_synthetic.json` |
-| Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | nearest bone, no training: 0.62 / 0.50 | `parts/parts1.json` |
-| Kind of character recognised, 304 generated pictures | right | 75.0% | guessing 4.8% | `motion/choice.json` |
+| Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | our rule without training: 0.62 / 0.50 | `parts/parts1.json` |
+| Kind of character recognised, 304 generated pictures | right | 75.0% | always the same answer: 20.7% | `motion/choice.json` |
 
 <!-- end -->
 
@@ -214,9 +218,12 @@ asks for: [Data/SOURCES.md](Data/SOURCES.md).
   avatar is posed twice and drawn by our own renderer in one of 11 styles (flat, ink, pencil, crayon, marker, scribble,
   pixel art and more), with random colours, line widths and plain backgrounds. Joints and body parts are exact.
 - **Split by character.** A character belongs to the test when a checksum of its name says so (10%). None of the 38 test
-  characters is in a training pair.
-- **No tuning on the test.** For looking and tuning we used 24 other drawings. The 40 test drawings were taken by a rule
-  written down before any result (`Code/eval/real_set.py`).
+  characters is in a training pair. But 8 of them come from a series whose bodies also occur in the training, with other
+  clothes ([sisters.json](Results/turn/sisters.json)), so the results are also given without them.
+- **Tuned on other drawings.** The 40 test drawings were taken by a rule written down before any result
+  (`Code/eval/real_set.py`). For looking and tuning we used 24 other drawings and some validation drawings. Two exceptions:
+  one test drawing made the program stop, and we repaired that; and we had seen test results of the untrained model before
+  the last rules (joints on the drawn limbs, capes) were written.
 
 ## Models and training
 
@@ -254,7 +261,8 @@ Every prompt we ever sent, with seeds: [Results/prompts.json](Results/prompts.js
 | 3D characters and motion recordings | `python Code/data/fetch.py avatars motion` |
 | Motions from the recordings | `python Code/motion/library.py` |
 | Training pairs and test pairs | `python Code/synth3d/pairs.py --split train --n 7600` and `--split test --n 182` |
-| The two tests | `python Code/synth3d/test_set.py` and `python Code/eval/real_set.py` |
+| The two tests | `python Code/synth3d/test_set.py` (and again with `--sisters`), `python Code/eval/real_set.py` |
+| Skeleton rule on unseen characters | `python Code/pipeline/side_skeleton.py check` |
 | Train the side view | `python Code/train/turn.py cache --split train`, then `python Code/train/turn.py train --name turn1 --steps 3000` |
 | Learning or memorising? | `python Code/train/turn.py check --name turn1 --n 120` |
 | Train the body parts | `python Code/train/part_net.py train --name parts1 --epochs 3`, then `test --name parts1` |

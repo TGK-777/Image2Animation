@@ -1,7 +1,8 @@
 """From the skeleton seen in the front picture to the skeleton of the same character seen from the side.
 
 Heights and limb lengths carry over; how far the feet, the nose and the head reach forward is not visible from the
-front. A small linear rule, fitted on 3D characters (python Code/pipeline/side_skeleton.py), fills that in.
+front. A small linear rule, fitted on 3D characters (python Code/pipeline/side_skeleton.py), fills that in. How far it is off
+on characters it was not fitted on: python Code/pipeline/side_skeleton.py check
 """
 from __future__ import annotations
 
@@ -86,15 +87,31 @@ def in_pose(rest: dict, body: np.ndarray, view: str, ground: float, foot_height:
     return {k: v[0] for k, v in m.items() if isinstance(v, np.ndarray) and v.ndim == 2}
 
 
-def fit():
-    rows = [json.loads(x) for x in open(HERE.parents[1] / ".work/data/pairs/train/labels.jsonl", encoding="utf-8")]
+def measured(split: str):
+    """(front measures, side measures, characters) of all pairs in the open pose."""
     import pairs as PR
-    X, Y = [], []
-    for r in rows:
+    X, Y, names = [], [], set()
+    for r in map(json.loads, open(HERE.parents[1] / ".work/data/pairs" / split / "labels.jsonl", encoding="utf-8")):
         if r["view"] == "side" and r["pose"] == "open":
             x, tall = measure_front(r["src_kp"], PR.GROUND)
-            X.append(x), Y.append(measure_side(r["tgt_kp"], tall))
+            X.append(x), Y.append(measure_side(r["tgt_kp"], tall)), names.add(r["character"])
     X, Y = np.array(X), np.array(Y)
+    return X, Y, len(names)
+
+
+def check():
+    """The rule on characters it has not seen -> Results/turn/side_rule.json"""
+    rule, res = json.loads(FILE.read_text()), {}
+    for split, key in (("train", "fitted"), ("test", "held_out")):
+        X, Y, n = measured(split)
+        off = np.median(np.abs(np.c_[X, np.ones(len(X))] @ np.array(rule["matrix"]).T - Y), 0) * 100
+        res[key] = {"pairs": len(X), "characters": n, "median_error_percent_of_height": dict(zip(OUTPUTS, off.round(2).tolist()))}
+    (HERE.parents[1] / "Results" / "turn" / "side_rule.json").write_text(json.dumps({"fitted_on": rule["fitted_on"], **res}, indent=1))
+    print(json.dumps(res, indent=1))
+
+
+def fit():
+    X, Y, _ = measured("train")
     A = np.c_[X, np.ones(len(X))]
     keep = np.ones(len(X), bool)
     for _ in range(5):  # leave out the few odd characters
@@ -108,4 +125,4 @@ def fit():
 
 
 if __name__ == "__main__":
-    fit()
+    check() if sys.argv[1:] == ["check"] else fit()

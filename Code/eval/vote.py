@@ -3,8 +3,8 @@
   python Code/eval/vote.py make                     writes one page: .work/out/vote/vote.html (open it, or send it to people)
   python Code/eval/vote.py count votes_*.json       counts the files that voters saved -> Results/motion/votes.json
 
-Which characters are shown is not our choice: the first ones of the two fixed test lists (their order is random, made before
-the new system existed). A character on which a system failed stays in, with what that system gave.
+Which characters are shown is not our choice: the first ones of the two fixed test lists, whose order is random and was fixed
+before any result was measured. A character on which a system failed stays in, with what that system gave.
 """
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ import collections
 import glob
 import io
 import json
-import math
 import pathlib
 import sys
 
@@ -86,26 +85,29 @@ def make(a):
     print(f, f"{f.stat().st_size / 1e6:.1f} MB")
 
 
-def wilson(k, n):
-    """95% range of a share."""
-    if not n:
-        return [0.0, 1.0]
-    z, p = 1.96, k / n
-    m, w = (p + z * z / (2 * n)) / (1 + z * z / n), z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return [round(m - w, 3), round(m + w, 3)]
+def people_range(each: list):
+    """95% range of the share of votes for the new system. each: (votes for new, votes for old) of every voter.
+
+    The votes of one person belong together, so whole persons are drawn again and again, not single votes."""
+    v = np.array([x for x in each if sum(x)], float)
+    if len(v) < 5:
+        return None
+    s = v[np.random.default_rng(0).integers(0, len(v), (10000, len(v)))].sum(1)
+    return [round(float(q), 3) for q in np.percentile(s[:, 0] / s.sum(1), [2.5, 97.5])]
 
 
 def count(a):
     files = [f for p in a.files for f in glob.glob(p)]
     if not files:
         raise SystemExit("no vote files given")
-    res = {"voters": len(files), "note": "one file per person, saved by the page of vote.py"}
-    votes = [v for f in files for v in json.loads(pathlib.Path(f).read_text(encoding="utf-8"))["votes"]]
+    res = {"voters": len(files), "note": "one file per person, saved by the page of vote.py; the range is over persons"}
+    people = [json.loads(pathlib.Path(f).read_text(encoding="utf-8"))["votes"] for f in files]
     for which in ("real", "synthetic"):
-        c = collections.Counter(v["choice"] for v in votes if v["set"] == which)
+        each = [collections.Counter(v["choice"] for v in p if v["set"] == which) for p in people]
+        c = sum(each, collections.Counter())
         decided = c["new"] + c["old"]
         res[which] = {"votes": sum(c.values()), "new": c["new"], "old": c["old"], "no_difference": c["same"],
-                      "new_share_of_decided": round(c["new"] / decided, 3) if decided else None, "range_95": wilson(c["new"], decided)}
+                      "new_share_of_decided": round(c["new"] / decided, 3) if decided else None, "range_95": people_range([(x["new"], x["old"]) for x in each])}
     f = ROOT / "Results" / "motion" / "votes.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(res, indent=1))

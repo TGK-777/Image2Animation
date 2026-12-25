@@ -28,6 +28,11 @@ RIGHT = {"adventurer": {"adventurer"}, "knight in armour": {"knight or soldier"}
          "princess in a dress": {"princess or fairy"}}
 
 
+def same_answer(seen: dict) -> float:
+    """What a program scores that always gives the same answer, the one that is right most often."""
+    return max(sum(n for role, n in seen.items() if t in RIGHT[role]) for t in set().union(*RIGHT.values())) / sum(seen.values())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="test")
@@ -47,7 +52,7 @@ def main():
             if t not in RIGHT[role]:
                 wrong[role][t] += 1
     total = sum(hit.values()) / sum(seen.values())
-    res = {"split": a.split, "pictures": sum(seen.values()), "right": round(total, 4), "by_guessing": round(1 / len(P.TYPES), 4),
+    res = {"split": a.split, "pictures": sum(seen.values()), "right": round(total, 4), "always_the_same_answer": round(same_answer(seen), 4),
            "roles": {r: {"pictures": seen[r], "right": round(hit[r] / seen[r], 3), "mistaken_for": dict(wrong[r].most_common(3))} for r in sorted(seen)}}
     print(json.dumps(res, indent=1))
     if a.split == "test":

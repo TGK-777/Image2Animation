@@ -77,12 +77,13 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 3
     s = d.slide("Our first version gave everybody the same step", notes=(
         "This is what we showed at the interim. The walk was one formula: the same angles, the same 24 frames for every character. The reason was not the joint finder, which is good. "
-        "The reason is that a front drawing does not show the side of the body, so the legs could only slide up and down. No prompt took part in the animation."))
+        "The reason is that a front drawing does not show the side of the body, so the legs could only slide up and down. No prompt took part in the animation. "
+        "The degrees compare arms, legs and body in the frames with a person who was recorded while walking. The old walk is hardly closer to that person than the picture that does not move at all."))
     pic(d, s, "Results/walk/all_four.gif", 0.6, 1.6, 7.1, 3.6, "The old system: four characters with the same small step")
-    move = [m.mean("old", "walk", "movement") for m in (real, syn)]
-    d.fact(s, "1", "motion, the same formula for every character", 8.1, 1.6, 4.63, 1.55)
-    d.fact(s, f"{N.num(move[0], 2)} / {N.num(move[1], 2)}", "of a real person's limb movement, on real drawings / 3D characters", 8.1, 3.3, 4.63, 1.55)
-    d.fact(s, "0", "side views: the drawing does not show the side of the body", 8.1, 5.0, 4.63, 1.55)
+    off = [[N.num(m.mean(*w, "angle_error")) for m in (real, syn)] for w in (("old", "walk"), ("still", "like_old"))]
+    d.fact(s, "1", "motion, the same formula for every character", 8.1, 1.55, 4.63, 1.35)
+    d.fact(s, f"{off[0][0]}° / {off[0][1]}°", f"away from a recorded walk, real drawings / 3D characters. The same pictures without any motion: {off[1][0]}° / {off[1][1]}°", 8.1, 3.05, 4.63, 1.9)
+    d.fact(s, "0", "side views: the drawing does not show the side of the body", 8.1, 5.1, 4.63, 1.55)
     d.text(s, f"Finding the joints was not the problem: {pct(joints['real + synthetic']['pck@0.1'], 1)} of them are in the right place on 1,176 real drawings. The motion was.", 0.6, 5.5, 7.1, 1.0, 17)
 
     # ------------------------------------------------------------------ 4
@@ -96,8 +97,8 @@ def build() -> FinalDeck:
             ["A model that draws a character from the side, given its front picture", f"Overlap with the true side view {N.num(t_iou[1], 2)}, untrained model {N.num(t_iou[0], 2)} (38 new characters)"],
             ["Front and side pairs with skeletons and body parts", "7,604 pairs of 350 characters in 11 drawing styles, all from CC0 avatars; script in the repository"],
             ["Recorded human motion on any body", f"52 motions; {N.num(ang[1])}° away from the recorded person, old system {N.num(ang[0])}° (3D characters, walking)"],
-            ["A motion that suits the character", f"Kind of character recognised in {pct(choice.get('right'))} of {choice.get('pictures')} pictures, guessing {pct(choice.get('by_guessing'), 1)}"],
-            ["One command from the picture to a game-ready file", f"{fast['seconds_median']:.0f} seconds for six motions on one RTX 4080 (median of {fast['pictures']} drawings)" if fast else "–"]]
+            ["A motion that suits the character", f"Kind of character recognised in {pct(choice.get('right'))} of {choice.get('pictures')} pictures; always the same answer: {pct(choice.get('always_the_same_answer'))}"],
+            ["One command from the picture to a game-ready file", f"{fast['seconds_median']:.0f} seconds from the picture to {N.span(fast['films_each'])} films on one RTX 4080 (median of {fast['pictures']} drawings)" if fast else "–"]]
     d.table(s, rows, 0.6, 1.65, 12.13, [5, 7.1], 17, 0.78, first_bold=True)
 
     # ------------------------------------------------------------------ 5
@@ -130,14 +131,15 @@ def build() -> FinalDeck:
 
     # ------------------------------------------------------------------ 7
     s = d.slide("Four sources of data, split by character", notes=(
-        "Real and synthetic results are never mixed. The split is by character, not by picture: none of the 38 test characters appears in the 7,604 pairs. The 40 real test drawings were taken at random from the public test split. "
-        "For tuning by eye we used 24 other drawings."))
+        "Real and synthetic results are never mixed. The split is by character, not by picture: none of the 38 test characters appears in the 7,604 pairs. The 40 real test drawings were taken at random from the public test split, among those that are complete, upright and at least 300 pixels tall. "
+        "For tuning by eye we used 24 other drawings. Two exceptions, to be exact: one test drawing made the program stop, and we repaired that; and we had seen test results of the untrained model before the last rules for joints and capes were written. "
+        "Eight of the 38 3D characters have the same body as characters in the training, in other clothes. We therefore also give the numbers without them."))
     d.table(s, [["Source", "Used for", "Size", "Licence"],
                 ["Amateur Drawings (Meta), real drawings", "joints; test on real drawings", "6,059 train, 566 validation, 1,176 test; 40 of them for the animation test", "labels CC BY-NC 4.0"],
                 ["Generated characters (Stable Diffusion 1.5, DreamShaper 8)", "joints", "2 x 2,000 pictures, labels from the skeleton", "OpenRAIL-M"],
                 ["3D avatars, drawn in 11 styles", "front and side pairs, body parts, synthetic test", "350 characters, 7,604 pairs; 38 others for the test", "CC0"],
                 ["Motion capture: CMU and 100STYLE", "the motions", "52 repeating motions, checked by eye", "free with credit; CC BY 4.0"]], 0.6, 1.6, 12.13, [3.6, 2.9, 4.1, 2.0], 15, 0.62, first_bold=True)
-    for i, (a, b) in enumerate((("No leakage", "0 of the 38 test characters are in the training pairs"), ("No tuning on the test", "24 other drawings were used for looking and tuning"), ("No mixing", "real and synthetic results are always reported apart"))):
+    for i, (a, b) in enumerate((("Checked for leakage", "0 of the 38 test characters are in the training; 8 have a body that is, in other clothes"), ("Tuned on other drawings", "24 others; one test drawing stopped the program and was repaired"), ("No mixing", "real and synthetic results are always reported apart"))):
         d.text(s, [P(a, size=18, bold=True, color=ORANGE), P(b, size=15)], 0.6 + i * 4.11, 5.2, 3.91, 1.35, fill="F3F4F8", anchor="middle")
 
     # ------------------------------------------------------------------ 8
@@ -150,7 +152,7 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 9
     s = d.slide("We taught FLUX.2 [klein] to turn a character", notes=(
         "Why this model: it takes several input pictures, so the character and the skeleton can both be shown to it, its licence is Apache 2.0, and it runs on our 16 GB card. "
-        "We train a small addition, a LoRA. The curve compares characters it trained on with characters it never saw, with the same noise at every step. The last step is used; nothing was chosen on the test."))
+        "We train a small addition, a LoRA. The curve compares characters it trained on with characters it never saw, with the same noise at every step; compare each line with its own start. The last step is used, not the step that looks best on the test."))
     steps, batch = tr.get("steps", 3000), tr.get("accumulate", 2) * tr.get("batch", 1)
     d.text(s, [P("a flow-matching transformer that takes pictures as input, 4 billion numbers, Apache 2.0", lead="Model:  "), P("two reference pictures, the front view and the skeleton, next to the noisy side view", lead="Input:  "),
                P("LoRA of rank 32, 38.8 million numbers; everything else stays frozen", lead="Trained:  "), P(f"{steps:,} steps of {batch} pairs, AdamW, learning rate 0.0001 falling as a cosine" + (f", {tr['hours']:.1f} hours on one RTX 4080" if "hours" in tr else ""), lead="How:  "),
@@ -165,7 +167,8 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 10
     d.section("Results")
     s = d.slide("Training makes the side view follow the skeleton", notes=(
-        "Five of the 38 test characters, taken at random. First row: what the program gets. Second: the published model with the same prompt and skeleton. Third: after our training. Last: the truth, which only exists because these are 3D characters."))
+        "Five of the 38 test characters, taken at random. First row: what the program gets. Second: the published model with the same prompt and skeleton. Third: after our training. Last: the truth, which only exists because these are 3D characters. "
+        + N.turning_words().replace("- ", "").replace("\n", " ")))
     pic(d, s, "turn.png", 2.0, 1.45, 4.6, 5.45, "Front picture, untrained, ours, true side view for five random characters")
     for i, w in enumerate(("Given", "Untrained", "Ours", "Truth")):
         d.text(s, w, 0.6, 1.45 + i * 1.3625, 1.35, 1.36, 16, ORANGE if w == "Ours" else INK, bold=True, anchor="middle")
@@ -183,8 +186,9 @@ def build() -> FinalDeck:
 
     # ------------------------------------------------------------------ 11
     s = d.slide("The motion is closer to the recorded person", notes=(
-        "The same joint finder looks at the finished frames of every system. We compare the angles of arms, legs and body with the recorded person. Lower is better. The second chart asks how well the frames cover the true frames; it exists only for 3D characters."))
-    who = [("old", "Old system", GREY), ("flat", "Motion on the front picture", BLUE), ("untrained", "New, not trained", YELLOW), ("new", "New", ORANGE)]
+        "The same joint finder looks at the finished frames of every system. We compare the angles of arms, legs and body with the recorded person. Lower is better. The second chart asks how well the frames cover the true frames; it exists only for 3D characters. "
+        "The new system is given the recorded motion, the old one has a formula of its own. So its walk is compared from the side and from the front, and the better view counts. The first bar shows what the same measure gives for a picture that does not move."))
+    who = [("still", "Not moving", "C9CDD6"), ("old", "Old system", GREY), ("flat", "Motion on the front picture", BLUE), ("untrained", "New, not trained", YELLOW), ("new", "New", ORANGE)]
     who = [w for w in who if real.has(w[0]) or syn.has(w[0])]
     if who:
         d.bars(s, 0.6, 1.5, 6.2, 3.9, ["40 real drawings", "38 3D characters"], [(n, [real.mean(w, "walk", "angle_error"), syn.mean(w, "walk", "angle_error")], c) for w, n, c in who], "Walking: degrees away from the recorded person", "0.0", better="lower is better")
@@ -192,8 +196,8 @@ def build() -> FinalDeck:
         d.bars(s, 7.0, 1.5, 5.73, 3.9, ["walking", "running", "jumping"], [(n, [syn.mean(w, m, "iou") for m in ("walk", "run", "jump")], c) for w, n, c in both], "3D characters: overlap with the true frames", "0.00", better="higher is better")
     b = [m.better("new", "old") for m in (real, syn)]
     if all(b):
-        d.text(s, [P(f"{x[0]:.1f}° closer than the old system on {name} (95% range {x[1]:.1f} to {x[2]:.1f}), better on {x[3]} of {x[4]}.", bullet=True) for x, name in zip(b, ("real drawings", "3D characters"))]
-               + [P(f"A person measured the same way is {N.num(syn.mean('true', 'walk', 'angle_error'))}° off: that is the error of the measuring tool.", bullet=True)], 0.6, 5.55, 12.13, 1.35, 16)
+        d.text(s, [P(f"Against the old system on {name}: {N.said(x, 'closer', 'further away', '°')}.", bullet=True) for x, name in zip(b, ("real drawings", "3D characters"))]
+               + [P(f"The true frames of the 3D characters are {N.num(syn.mean('true', 'walk', 'angle_error'))}° off by the same measure: that is the error of the measuring tool.", bullet=True)], 0.6, 5.55, 12.13, 1.35, 16)
 
     # ------------------------------------------------------------------ 12
     s = d.slide("Two motions, two results; two bodies, two skeletons", notes=(
@@ -202,18 +206,17 @@ def build() -> FinalDeck:
     d.text(s, "One character: walking, running, jumping", 0.6, 5.72, 6.1, 0.35, 14, MUTED)
     pic(d, s, "own_skeletons.png", 7.0, 1.5, 5.73, 1.6, "Six characters and their own skeletons")
     d.text(s, "Six characters, each with its own bone lengths", 7.0, 3.12, 5.73, 0.35, 14, MUTED)
-    legs = real.legs() + syn.legs()
     d.table(s, [["Same character, degrees apart", "Real drawings", "3D"], ["Walking and running", N.num(real.other("new", "run")), N.num(syn.other("new", "run"))], ["Walking and jumping", N.num(real.other("new", "jump")), N.num(syn.other("new", "jump"))], ["Old system, any two motions", "0", "0"]],
             7.0, 3.65, 5.73, [3, 1.5, 1.2], 15, 0.42, first_bold=True)
-    d.text(s, [P(f"Legs take {100 * min(legs):.0f}% to {100 * max(legs):.0f}% of the body height across our {len(legs)} test characters." if legs else "", size=16)], 7.0, 5.5, 5.73, 0.7)
-    d.text(s, "Both checks are automatic tests in the repository.", 0.6, 6.3, 12.13, 0.45, 16, MUTED)
+    d.text(s, [P(f"3D characters: {N.legs_words(syn)}" if syn.legs() else "", size=15)], 7.0, 5.45, 5.73, 0.95)
+    d.text(s, "Both checks are automatic tests in the repository.", 0.6, 6.45, 12.13, 0.45, 16, MUTED)
 
     # ------------------------------------------------------------------ 13
     s = d.slide("A zombie walks like a zombie: the motion suits the character", notes=(
         "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and its own action, both recorded from people. "
         "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
     pic(d, s, "cast.gif", 0.6, 1.45, 12.13, 4.7, "Twelve characters, each with the way of walking that the program chose for it")
-    d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Right on {pct(choice.get('right'))} of {choice.get('pictures')} pictures, guessing gives {pct(choice.get('by_guessing'), 1)}. "
+    d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Right on {pct(choice.get('right'))} of {choice.get('pictures')} pictures; always the same answer would be right on {pct(choice.get('always_the_same_answer'))}. "
               "These twelve pictures were made from a sentence, for showing only.", 0.6, 6.25, 12.13, 0.65, 15, MUTED)
 
     # ------------------------------------------------------------------ 14
@@ -237,7 +240,7 @@ def build() -> FinalDeck:
         "We went around this loop many times. Each row is something we saw in the output, its cause, and the change. The checks run as automatic tests, so an old mistake cannot come back unseen."))
     rounds = [["What we saw", "Cause", "What we changed", "Check"],
               ["Everybody made the same step", "one formula for all", "recorded motion, fitted to each body", f"angle error {N.num(real.mean('old', 'walk', 'angle_error'))}° → {N.num(real.mean('new', 'walk', 'angle_error'))}° (real)"],
-              ["The untrained model ignored the skeleton", "it never saw our skeleton pictures", "trained on 7,604 pairs", f"joints in place {pct(N.turn_value('untrained', 'side', 'pck@0.1'))} → {pct(N.turn_value('ours', 'side', 'pck@0.1'))}"],
+              ["The untrained model followed the skeleton only loosely", "it never saw our skeleton pictures", "trained on 7,604 pairs", f"joints in place {pct(N.turn_value('untrained', 'side', 'pck@0.1'))} → {pct(N.turn_value('ours', 'side', 'pck@0.1'))}"],
               ["Feet slid while the character waved", "motion copied as angles only", "standing feet are held in place", "automatic test"],
               ["Robes tore, a staff bent like rubber", "parts judged pixel by pixel", "rules for cloth and for things in the hand", "automatic test"],
               ["Outlines open where an arm lifts off", "the line belonged to both parts", "the missing line is completed", "by eye, 24 drawings"],
@@ -276,10 +279,10 @@ def build() -> FinalDeck:
     d.text(s, "PCK@0.1: share of joints within 10% of the figure's size from the human label, 1,176 real drawings. All tables: Results/pose_eval/table.md", 0.6, 6.3, 12.13, 0.5, 14, MUTED)
 
     parts = sorted((ROOT / "Results" / "parts").glob("*.json")) if (ROOT / "Results" / "parts").exists() else []
-    s = d.slide("Which pixel belongs to which body part", notes="The baseline gives each pixel to the nearest bone. The network is a U-Net with a ResNet-34 encoder that also sees the skeleton.")
+    s = d.slide("Which pixel belongs to which body part", notes="The baseline is our own rule without any training: a thin seed along every bone grows until it meets a strong edge in the picture (watershed). The network is a U-Net with a ResNet-34 encoder that also sees the skeleton.")
     if parts:
         p = json.loads(parts[-1].read_text())
-        d.table(s, [["Mean overlap of 12 body parts (IoU)", "Front", "Side"], ["Nearest bone, no training", N.num(p["rule_without_training_front"]["mean_iou"], 2), N.num(p["rule_without_training_side"]["mean_iou"], 2)],
+        d.table(s, [["Mean overlap of 12 body parts (IoU)", "Front", "Side"], ["Our rule, no training", N.num(p["rule_without_training_front"]["mean_iou"], 2), N.num(p["rule_without_training_side"]["mean_iou"], 2)],
                     ["Our network", N.num(p["network_front"]["mean_iou"], 2), N.num(p["network_side"]["mean_iou"], 2)]], 0.6, 1.6, 6.2, [3.6, 1.2, 1.2], 16, 0.5, first_bold=True, marks={(2, 1), (2, 2)})
         d.text(s, f"{p['pictures']} pictures of 3D characters that were never trained on.", 0.6, 3.3, 6.2, 0.4, 14, MUTED)
     pic(d, s, "parts.png", 7.0, 1.5, 5.73, 5.2, "Body parts found on test characters")
@@ -287,23 +290,22 @@ def build() -> FinalDeck:
     s = d.slide("52 motions recorded from people", notes="CMU motion capture and 100STYLE. Each clip was cut to a repeating piece and checked by eye.")
     pic(d, s, "recorded_motions.png", 0.6, 1.45, 8.0, 5.45, "Twelve of the recorded motions")
     d.text(s, [P("Motion that suits the character", size=18, bold=True, color=ORANGE), P("SigLIP 2 compares the picture with 21 kinds of character. Each kind has a way of walking and an action: a knight marches and boxes, a ninja sneaks.", size=16),
-               P(f"Right on {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures that were not used to choose the words. Guessing: {pct(choice.get('by_guessing'), 1)}.", size=16)], 8.9, 1.6, 3.83, 4.4)
+               P(f"Right on {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures that were not used to choose the words. Always the same answer: {pct(choice.get('always_the_same_answer'))}.", size=16)], 8.9, 1.6, 3.83, 4.4)
 
     for M, name in ((real, "40 real drawings"), (syn, "38 3D characters")):
         s = d.slide(f"All numbers, {name}", notes=f"Results/motion/{M.which}.json")
-        ww = [w for w in ("old", "flat", "untrained", "new", "perfect", "true") if M.has(w)]
-        head = {"old": "Old system", "flat": "Motion on the front picture", "untrained": "New, not trained", "new": "New", "perfect": "New, true side view", "true": "True frames"}
-        rows = [[""] + [head[w] for w in ww], ["Gave an animation"] + [f"{M.made(w)} of {M.n}" if w != "true" else "–" for w in ww]]
+        ww = [w for w in N.WHO if M.has(w)]
+        head = {"still": "Not moving", "old": "Old system", "flat": "Motion on the front picture", "untrained": "New, not trained", "new": "New", "perfect": "New, true side view", "true": "True frames"}
+        rows = [[""] + [head[w] for w in ww], ["Ran to the end"] + [f"{M.made(w)} of {M.n}" if w not in ("still", "true") else "–" for w in ww]]
         for m, t in (("walk", "Walking"), ("run", "Running"), ("jump", "Jumping"), ("wave", "Waving")):
             rows.append([f"{t}: degrees off ↓"] + ["–" if w == "old" and m != "walk" else N.with_range(M.each(w, m, "angle_error")) for w in ww])
-        rows.append(["Limb movement, person = 1"] + [N.num(M.mean(w, "walk", "movement"), 2) if w != "true" else "1.00" for w in ww])
         if M is syn:
             for m, t in (("walk", "Walking"), ("run", "Running"), ("jump", "Jumping"), ("wave", "Waving")):
                 rows.append([f"{t}: overlap ↑"] + ["–" if w == "old" and m != "walk" else "1.00" if w == "true" else N.num(M.mean(w, m, "iou"), 2) for w in ww])
             rows.append(["Walking: LPIPS ↓"] + ["0" if w == "true" else N.num(M.mean(w, "walk", "lpips"), 3) for w in ww])
         if M.ok:
             d.table(s, rows, 0.6, 1.5, 12.13, [2.6] + [2] * len(ww), 13, 0.38, first_bold=True)
-        d.text(s, "In brackets: 95% range over resampled characters. The old walk was compared from the side and from the front; the better one counts.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
+        d.text(s, "In brackets: 95% range over resampled characters. The old walk was compared from the side and from the front; for its degrees the better view counts.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
 
     s = d.slide("Run it yourself", notes="The README has every command, the seeds and the times.")
     d.table(s, [["What", "Command"], ["Animate a picture", "python Code/animate_character.py picture.png"], ["Choose the motions", "python Code/animate_character.py picture.png --motions walk run jump wave"], ["Live demo in the browser", "python Code/demo/server.py"],

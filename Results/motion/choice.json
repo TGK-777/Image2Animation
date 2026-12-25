@@ -2,7 +2,7 @@
  "split": "test",
  "pictures": 304,
  "right": 0.75,
- "by_guessing": 0.0476,
+ "always_the_same_answer": 0.2072,
  "roles": {
   "adventurer": {
    "pictures": 16,

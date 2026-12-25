@@ -123,6 +123,9 @@ def train(a):
     params = K.add_lora(net, a.rank)
     named = {n: p for n, p in net.named_parameters() if n.endswith((".down", ".up"))}
     net.enable_gradient_checkpointing()
+    if a.keep:
+        twice, kept = net._gradient_checkpointing_func, [*net.transformer_blocks, *net.single_transformer_blocks][-a.keep:]
+        net._gradient_checkpointing_func = lambda block, *x: block(*x) if any(block is k for k in kept) else twice(block, *x)
     net.train()
     ahead = K.Ahead(net) if a.file else None
     # the trained numbers, their averages and the optimizer's memory live in main memory; only a working copy is on the card
@@ -256,10 +259,17 @@ def check(a):
     ahead = K.Ahead(net, ring=True) if a.file else None
     img_ids, txt_ids = K.places()
     tokens, mu = h * w, K.shift_mu(h * w, 28)
-    sets = {}
+    sets, like = {}, []
     for split in ("test", "train"):
-        data = Data(split)
-        idx = np.random.default_rng(0).choice(data.n, min(a.n, data.n), replace=False)
+        data, rng = Data(split), np.random.default_rng(0)
+        by_id = {r["id"]: (r["view"], r["pose"], r["style"]) for r in labels(split)}
+        kind = [by_id[i] for i in data.meta["ids"]]
+        if split == "test":
+            idx = rng.choice(data.n, min(a.n, data.n), replace=False)
+            like = [kind[i] for i in idx]
+        else:  # for every held-out pair a training pair of the same view, pose and drawing style
+            left = {k: rng.permutation([i for i, q in enumerate(kind) if q == k]).tolist() for k in set(like)}
+            idx = [left[k].pop() for k in like if left[k]]
         g = torch.Generator().manual_seed(0)
         sets[split] = [(*data.get([i]), noise_level(1, mu, g), torch.randn((1, tokens, 128), generator=g)) for i in idx]
     files = {int(f.stem[4:]): f for f in (RUNS / a.name).glob("step*.safetensors")}
@@ -345,6 +355,7 @@ if __name__ == "__main__":
     ap.add_argument("--small", action="store_true", help="keep the frozen weights in 8 bits (4 GB less)")
     ap.add_argument("--stream", action="store_true", help="keep the frozen weights in main memory (under 5 GB of the card, slower)")
     ap.add_argument("--file", action="store_true", help="leave the frozen weights in a file: about 4 GB of the card and no main memory for them")
+    ap.add_argument("--keep", type=int, default=0, help="so many blocks keep their results on the card instead of being computed twice (about 0.5 GB each)")
     ap.add_argument("--leave", type=float, default=6, help="save and stop when Windows has less than this many GB left for all programs")
     ap.add_argument("--cap", type=float, default=0, help="never take more than this many GB of the card")
     ap.add_argument("--base", action="store_true")

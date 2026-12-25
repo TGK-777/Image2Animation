@@ -1,0 +1,37 @@
+{
+ "fitted_on": 3442,
+ "fitted": {
+  "pairs": 3442,
+  "characters": 349,
+  "median_error_percent_of_height": {
+   "torso": 0.13,
+   "uarm": 0.22,
+   "farm": 1.12,
+   "thigh": 0.23,
+   "shin": 0.3,
+   "head_r": 0.11,
+   "head_dx": 2.18,
+   "head_up": 0.31,
+   "nose": 2.82,
+   "toe_dx": 1.64,
+   "toe_dy": 0.72
+  }
+ },
+ "held_out": {
+  "pairs": 81,
+  "characters": 36,
+  "median_error_percent_of_height": {
+   "torso": 0.17,
+   "uarm": 0.24,
+   "farm": 1.0,
+   "thigh": 0.29,
+   "shin": 0.34,
+   "head_r": 0.11,
+   "head_dx": 1.87,
+   "head_up": 0.46,
+   "nose": 2.09,
+   "toe_dx": 1.24,
+   "toe_dy": 0.97
+  }
+ }
+}

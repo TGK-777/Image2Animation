@@ -4,19 +4,22 @@
   python Code/eval/motion_eval.py make  --set real          (40 real drawings, Code/eval/real_set.py)
   python Code/eval/motion_eval.py score --set synthetic|real
 
-Both systems get the same picture and nothing else. Three more versions show where the quality comes from:
+Both systems get the same picture. Three more versions show where the quality comes from:
   flat      the new system without its side view: the recorded motions move the front picture itself, which is the idea of
             Smith et al. 2023 (Animated Drawings)
   untrained the new system with FLUX.2 [klein] as it was published, without our training (run it alone: --who untrained)
-  perfect   (synthetic only) the new system with the true side picture instead of the one our model draws: the best the
-            animation part could reach if the drawing were perfect
+  perfect   (synthetic only) the new system with the true side picture and joints instead of the ones our model draws: the
+            best the animation part could reach if the drawing were perfect
+Two yardsticks: "still" is the given picture that does not move at all, "true" are the true frames of the 3D character.
 All numbers are taken from the drawn frames, not from our own skeleton: a joint finder looks at each frame, for every
 version alike.
 
-  angle error      degrees between the arms, legs and torso in the frames and in the recorded motion (lower is better)
-  movement         how far the limbs swing, compared with the recording (1 = as much as the real person)
-  overlap, LPIPS   against the true frames of the 3D character walking, seen from the side (synthetic set only)
+  angle error      degrees between the arms, legs and torso in the frames and in the recorded motion (lower is better). The new
+                   system is given this recording, the old one has a formula of its own: therefore its walk is compared from the
+                   side and from the front, at the best time shift, and the better view counts
+  overlap, LPIPS   against the true frames of the 3D character, in the view of the motion (synthetic set only)
   two motions      how different two motions of one character are, in degrees (a system with one fixed motion gives 0)
+  legs             leg length as a share of the height, in the skeleton that the program made and in truth
 """
 from __future__ import annotations
 
@@ -35,7 +38,6 @@ sys.path[:0] = [str(ROOT / "Code" / d) for d in ("", "pipeline", "synth3d", "mot
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
-import film  # noqa: E402
 import library  # noqa: E402
 import retarget as RT  # noqa: E402
 import turn_eval as TE  # noqa: E402
@@ -138,8 +140,7 @@ def make(a):
                     TE.keep(studio, c, name, a.set, "ours" if who == "new" else who)
                 if who == "new":
                     cv2.imwrite(str(d / "steps.png"), A.steps_picture(c)[..., ::-1])
-                    info[who] |= {"confidence": round(float(np.mean(c["scores"])), 3), "redrawn_front": not c.get("front_free", False),
-                                  "lengths": {k: round(v / 560, 4) for k, v in A.RT.lengths(c["side_sk"]).items()}}
+                    info[who] |= {"confidence": round(float(np.mean(c["scores"])), 3), "redrawn_front": not c.get("front_free", False)}
             except Exception as e:
                 info[who] = {"failed": f"{type(e).__name__}: {e}"[:200]}
         (d / "info.json").write_text(json.dumps(info, indent=1))
@@ -197,12 +198,6 @@ def angle_error(seen: np.ndarray, true: np.ndarray, side: bool, loop: bool = Tru
     return float(best)
 
 
-def swing(d: np.ndarray) -> float:
-    """How far the limbs move: spread of their directions over time, mean of arms and legs, in degrees."""
-    z = np.exp(1j * np.radians(d[:, :8])).mean(0)
-    return float(np.degrees(np.sqrt(-2 * np.log(np.clip(np.abs(z), 1e-6, 1)))).mean())
-
-
 def to_true(frames: list, true: list) -> list:
     """Same height, floor and middle as the true frames; one scale for the whole clip."""
     def box(im):
@@ -233,42 +228,78 @@ def against_true(frames, true, sim, loop=True) -> dict:
     return {"iou": float(ks[k]), "lpips": float(np.mean([sim(f[i], true[(i + k) % N]) for i in range(0, N, 3)]))}
 
 
+def legs(which: str, name: str):
+    """Leg length as a share of the height of the given picture: in the skeleton of the new system, and in truth (3D: the true
+    side skeleton, which has the scale of the given picture; drawings: the joints that people marked)."""
+    tall = lambda rgba: np.ptp(np.nonzero((rgba[..., 3] > 127).any(1))[0]) + 1
+    leg = lambda p: float(np.mean([np.linalg.norm(np.subtract(p[f"{s}_{a}"], p[f"{s}_{b}"])) for s in "lr" for a, b in SEG[2:]]) * 2)
+    f = TE.folder(which, "ours")
+    if not (f / f"{name}.json").exists():
+        return None
+    made = json.loads((f / f"{name}.json").read_text())
+    h = tall(TE.read(f / f"{name}_given.png"))
+    if which == "synthetic":
+        true = leg(json.loads((SETS[which] / name / "truth.json").read_text())["joints"]["side"]) / tall(TE.read(SETS[which] / name / "front.png"))
+    else:
+        marked = next(r for r in json.loads((SETS[which] / "list.json").read_text()) if r["name"] == name)["keypoints"]
+        true = leg({k: marked[i] for k, i in TE.COCO.items()}) / (h / made["scale"])
+    return [round(leg(made["side"]) / h, 4), round(true, 4)]
+
+
 def score(a):
     from animate import VitPoseJoints
     finder, sim = VitPoseJoints(ROOT / ".work/runs/vit_real_synth/best", a.device), TE.Lpips(a.device)
     motions, _ = library.load()
     look = lambda frames: directions(TE.find_joints_many(finder, frames))
+    view_of = lambda m: "front" if m in FRONT else "side"
 
     def one(name):
         d = OUT / a.set / name
         info = json.loads((d / "info.json").read_text())
         r = {k: {"failed": v["failed"]} if "failed" in v else {} for k, v in info.items()}
+
+        def true_frames(m, view, flip=False):
+            fr = split(SETS[a.set] / name / f"{m}_{view}.png")
+            return [f[:, ::-1] for f in fr] if flip else fr
+
+        def like_old(fr, seen):
+            """A walk that nobody timed and that is seen from the front: both views, each at its best time shift."""
+            v = {f"angle_error_{view}": angle_error(seen, recorded(motions["walk"], view), view == "side") for view in ("side", "front")}
+            if a.set == "synthetic":
+                v |= against_true(fr, true_frames("walk", "side"), sim)
+                v |= {f"{k}_front": x for k, x in against_true(fr, true_frames("walk", "front"), sim).items()}
+            return v
+
         if "old" in r and not r["old"]:
             fr = split(d / "old_walk.png")
-            seen = look(fr)
-            side, front = recorded(motions["walk"], "side"), recorded(motions["walk"], "front")
-            r["old"]["walk"] = {"angle_error_side": angle_error(seen, side, True), "angle_error_front": angle_error(seen, front, False),
-                                "movement": swing(seen) / swing(side)}
+            r["old"]["walk"] = like_old(fr, look(fr))
+        cuts = [SETS[a.set] / name / "front.png"] if a.set == "synthetic" else [TE.folder(a.set, who) / f"{name}_given.png" for who in ("ours", "untrained")]
+        fr = [TE.read([f for f in cuts if f.exists()][0])] * N
+        seen = np.repeat(look(fr[:1]), N, 0)
+        r["still"] = {"like_old": like_old(fr, seen)}
+        for m in MOTIONS:
+            v = view_of(m)
+            r["still"][m] = {f"angle_error_{v}": angle_error(seen, recorded(motions[m], v), v == "side", False)}
             if a.set == "synthetic":
-                r["old"]["walk"] |= against_true(fr, split(SETS[a.set] / name / "walk_side.png"), sim)
+                r["still"][m] |= against_true(fr, true_frames(m, v), sim, False)
         for who in ("new", "flat", "untrained", "perfect"):
             if who not in r or r[who]:
                 continue
             seen = {}
             for m in MOTIONS:
-                view = "front" if m in FRONT else "side"
-                asked = RT.mirrored(motions[m]) if info[who]["clips"][m]["mirrored"] else motions[m]
-                fr, rec = split(d / f"{who}_{m}.png"), recorded(asked, view)
+                view, flip = view_of(m), info[who]["clips"][m]["mirrored"]
+                fr = split(d / f"{who}_{m}.png")
                 seen[m] = look(fr)
-                r[who][m] = {f"angle_error_{view}": angle_error(seen[m], rec, view == "side", False), "movement": swing(seen[m]) / swing(rec)}
+                r[who][m] = {f"angle_error_{view}": angle_error(seen[m], recorded(RT.mirrored(motions[m]) if flip else motions[m], view), view == "side", False)}
                 if a.set == "synthetic":
-                    r[who][m] |= against_true(fr, split(SETS[a.set] / name / f"{m}_{view}.png"), sim, False)
+                    r[who][m] |= against_true(fr, true_frames(m, view, flip), sim, False)
             r[who]["two_motions"] = {f"walk/{m}": angle_error(seen["walk"], seen[m], True) for m in ("run", "jump")}
-        if "lengths" in info.get("new", {}):
-            r["new"] |= {k: info["new"][k] for k in ("lengths", "redrawn_front")}
+        if "new" in r and "failed" not in r["new"]:
+            r["new"] |= {"legs": legs(a.set, name), "redrawn_front": info["new"]["redrawn_front"]}
         if a.set == "synthetic":  # what the finder itself gets wrong, on perfect frames
-            r["true"] = {m: {f"angle_error_{v}": angle_error(look(split(SETS[a.set] / name / f"{m}_{v}.png")), recorded(motions[m], v), v == "side", False)}
-                         for m, v in ((m, "front" if m in FRONT else "side") for m in MOTIONS)}
+            seen = {m: look(true_frames(m, view_of(m))) for m in MOTIONS}
+            r["true"] = {m: {f"angle_error_{v}": angle_error(seen[m], recorded(motions[m], v), v == "side", False)} for m in MOTIONS for v in [view_of(m)]}
+            r["true"]["two_motions"] = {f"walk/{m}": angle_error(seen["walk"], seen[m], True) for m in ("run", "jump")}
         return r
 
     names, rows, t0 = list(pictures(a.set))[: a.n], {}, time.time()
@@ -278,14 +309,14 @@ def score(a):
             print(name, json.dumps({k: {m: {q: round(x, 2) for q, x in v.items()} if isinstance(v, dict) else v for m, v in s.items()} for k, s in r.items()}), flush=True)
     print(f"{(time.time() - t0) / len(names):.1f} s each")
     summary = {}
-    for who in ("old", "new", "flat", "untrained", "perfect", "true"):
+    for who in ("still", "old", "new", "flat", "untrained", "perfect", "true"):
         have = [r[who] for r in rows.values() if who in r]
         if not have:
             continue
         s = summary[who] = {}
         s["characters"] = len(have)
         s["failed"] = sum("failed" in h for h in have)
-        for m in (*MOTIONS, "two_motions"):
+        for m in (*MOTIONS, "like_old", "two_motions"):
             keys = {k for h in have for k in h.get(m, {})}
             if keys:
                 s[m] = {k: round(float(np.mean([h[m][k] for h in have if m in h])), 3) for k in sorted(keys)}
