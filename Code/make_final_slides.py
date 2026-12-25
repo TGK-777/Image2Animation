@@ -99,7 +99,7 @@ def build() -> FinalDeck:
             ["Front and side pairs with skeletons and body parts", "7,604 pairs of 350 characters in 11 drawing styles, all from CC0 avatars; script in the repository"],
             ["Recorded human motion on any body", f"52 motions. Walking is {N.num(real.mean('new', 'walk', 'angle_error'))}° away from the recorded person on real drawings (before {N.num(real.mean('old', 'walk', 'angle_error'))}°), {N.num(ang[1])}° on 3D characters (before {N.num(ang[0])}°)"],
             ["A motion that suits the character", f"Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures (always the same answer: {pct(choice.get('always_the_same_answer'))}) and in {drawn['right']} of {drawn['drawings']} real drawings ({drawn['always_the_same_answer']})"],
-            ["One command from the picture to a game-ready file", f"{fast['seconds_median']:.0f} seconds from the picture to {N.span(fast['films_each'])} films on one RTX 4080 (median of {fast['pictures']} drawings)" if fast else "–"]]
+            ["One command from the picture to a game-ready file", f"{fast['seconds_median']:.1f} seconds from the picture to {N.span(fast['films_each'])} films on one RTX 4080 (median of {fast['pictures']} drawings)" if fast else "–"]]
     d.table(s, rows, 0.6, 1.65, 12.13, [5, 7.1], 17, 0.78, first_bold=True)
 
     # ------------------------------------------------------------------ 5

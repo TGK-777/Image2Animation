@@ -2,10 +2,12 @@
 
   python Code/eval/seeds.py draw --seeds 6 7        the side view of every real test drawing, drawn again
   python Code/eval/seeds.py score --seeds 5 6 7     the walk made from each, measured as in motion_eval.py
+  python Code/eval/seeds.py again                   does the same seed give the same pictures? (after speed.py)
 
 Results/motion/seeds.json: degrees away from the recorded person, for every seed and drawing; seeds that are in the file already
 stay there. Seed 5 takes the side views that motion_eval.py measured, as a check: the same numbers must come out. Only the walk is
-made; it hangs on the side view alone.
+made; it hangs on the side view alone. Results/motion/again.json: the pictures of the steps (cut-out, joints, side view, parts) of the
+measurement against those that speed.py made later, share of the pixels that differ.
 """
 from __future__ import annotations
 
@@ -87,9 +89,20 @@ def score(a):
     print({k: x for k, x in res.items() if k != "each"})
 
 
+def again(a):
+    first, later, differ = ROOT / ".work" / "out" / "motion_eval" / "real", ROOT / ".work" / "out" / "speed", {}
+    for d in sorted(x for x in later.iterdir() if (x / "steps.png").exists() and (first / x.name / "steps.png").exists()):
+        x, y = (cv2.imread(str(f / d.name / "steps.png")).astype(int) for f in (first, later))
+        differ[d.name] = [int((x != y).any(-1).sum()), x[..., 0].size]
+    res = {"what": "the same drawing given to the program twice, hours apart: pixels of steps.png that differ at all, and all its pixels",
+           "drawings": len(differ), "exactly_the_same": sum(n == 0 for n, _ in differ.values()), "most": round(max(n / of for n, of in differ.values()), 4), "each": differ}
+    (ROOT / "Results" / "motion" / "again.json").write_text(json.dumps(res, indent=1))
+    print(res)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("job", choices=["draw", "score"])
+    ap.add_argument("job", choices=["draw", "score", "again"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[5, 6, 7])
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--minutes", type=float, default=600, help="draw: stop after this time")
@@ -97,4 +110,4 @@ if __name__ == "__main__":
     ap.add_argument("--threads", type=int, default=24, help="score: processor threads for all workers together")
     ap.add_argument("--device", default="cuda")
     a = ap.parse_args()
-    {"draw": draw, "score": score}[a.job](a)
+    {"draw": draw, "score": score, "again": again}[a.job](a)

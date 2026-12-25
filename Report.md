@@ -246,7 +246,7 @@ Taken at random (`Code/eval/real_set.py`) among the drawings of our own test par
 
 <!-- table:speed -->
 
-Not measured yet.
+From the picture to 5 to 6 motions, 4 to 5 of them as GIF and MP4, all of them in a sprite sheet and a playable page: **18.5 seconds** (median of 8 real drawings, RTX 4080, up to 6.5 GB of the card, 16 GB of main memory), after 39 seconds for loading the models once. Seconds per step: side view 6, write all files 6, all motions 3, front view 2, cut out, joints 1.
 
 <!-- end -->
 

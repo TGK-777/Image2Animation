@@ -1,0 +1,40 @@
+{
+ "what": "the same drawing given to the program twice, hours apart: pixels of steps.png that differ at all, and all its pixels",
+ "drawings": 8,
+ "exactly_the_same": 5,
+ "most": 0.0228,
+ "each": {
+  "real00": [
+   1,
+   2048640
+  ],
+  "real01": [
+   46789,
+   2048640
+  ],
+  "real02": [
+   0,
+   2048640
+  ],
+  "real03": [
+   0,
+   2048640
+  ],
+  "real04": [
+   0,
+   2048640
+  ],
+  "real05": [
+   0,
+   2048640
+  ],
+  "real06": [
+   3417,
+   2048640
+  ],
+  "real07": [
+   0,
+   2048640
+  ]
+ }
+}

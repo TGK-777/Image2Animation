@@ -206,10 +206,10 @@ def speed_words():
         return "Not measured yet.\n"
     steps = ", ".join(f"{k} {v:.0f}" for k, v in sorted(a["steps_seconds_median"].items(), key=lambda x: -x[1]) if v >= 0.5)
     out = (f"From the picture to {span(a['motions_each'])} motions, {span(a['films_each'])} of them as GIF and MP4, all of them in a sprite sheet and a playable page: "
-           f"**{a['seconds_median']:.0f} seconds** (median of {a['pictures']} real drawings, "
+           f"**{a['seconds_median']:.1f} seconds** (median of {a['pictures']} real drawings, "
            f"{a['card'].replace('NVIDIA GeForce ', '')}, up to {a['card_gb_most']:.1f} GB of the card{', ' + format(a['main_memory_gb_most'], '.0f') + ' GB of main memory' if 'main_memory_gb_most' in a else ''}), after {a['loading_seconds']:.0f} seconds for loading the models once. Seconds per step: {steps}." + (f" Meanwhile: {a['note']}." if a.get("note") else ""))
     if b:
-        out += f" Beside other programs, with only {b['card_gb_most']:.1f} GB of the card: {b['seconds_median']:.0f} seconds."
+        out += f" Beside other programs, with only {b['card_gb_most']:.1f} GB of the card: {b['seconds_median']:.1f} seconds."
     return out + "\n"
 
 
@@ -387,7 +387,8 @@ def seed_words() -> str:
     first, *others = (str(s) for s in d["seeds"])
     return (f"Every result here was drawn with one fixed seed ({first}). Drawn again with seeds {' and '.join(others)}, the walk on the same {d['drawings']} drawings is "
             f"{' and '.join(num(d['mean'][s]) for s in others)} degrees off instead of {num(d['mean'][first])}. For a single drawing it matters more: "
-            f"{num(d['between_seeds'])} degrees between its best and its worst walk, on average.")
+            f"{num(d['between_seeds'])} degrees between its best and its worst walk, on average."
+            + (f" The same seed gives the same pictures: {g['drawings']} drawings run again hours later, {g['exactly_the_same']} exactly the same, the others with at most {100 * g['most']:.1f}% of the pixels changed." if (g := load("motion/again.json")) else ""))
 
 
 def values() -> dict:
@@ -424,7 +425,7 @@ def values() -> dict:
                 out[f"turnreal.{who}.{view}.pck"], out[f"turnreal.{who}.{view}.same"] = pct(turn_value(who, view, "pose_pck@0.1", "real")), pct(turn_value(who, view, "own_picture_found_first", "real"))
     for way, k in (("card alone", "speed"), ("beside others", "speed.small")):
         if speed(way):
-            out[f"{k}.seconds"], out[f"{k}.gb"], out[f"{k}.loading"] = (f"{speed(way)['seconds_median']:.0f}", f"{speed(way)['card_gb_most']:.1f}", f"{speed(way)['loading_seconds']:.0f}")
+            out[f"{k}.seconds"], out[f"{k}.gb"], out[f"{k}.loading"] = (f"{speed(way)['seconds_median']:.1f}", f"{speed(way)['card_gb_most']:.1f}", f"{speed(way)['loading_seconds']:.0f}")
     c, q = load("motion/choice.json"), load("turn/side_rule.json")
     if r := load("turn/rounding.json"):
         out["rounding.lost"], out["rounding.kept_16"] = f"{100 * (1 - r['kept_8_bit']):.0f}%", f"{100 * r['kept_16_bit']:.0f}%"
