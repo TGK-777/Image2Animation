@@ -178,9 +178,8 @@ def chosen() -> dict:
 def hero():
     """Title slide: characters of all kinds, each moving in its own way."""
     team = {c.name: c for c in recorded("team")}
-    real, syn = recorded("real"), recorded("synthetic")
     pick = chosen()
-    known = {**team, **{c.name: c for c in real}, **{c.name: c for c in syn}}
+    known = {**team, **{c.name: c for which in ("real", "synthetic", "cast") for c in recorded(which)}}
     items = [(known[n], m) for n, m in pick.get("hero", []) if n in known and known[n].has(m)] or [(c, c.own()[0]) for c in team.values()]
     row_gif(items, OUT / "hero.gif", 250, 330, 262, INK)
     row_gif(items, OUT / "hero_white.gif", 250, 330, 262, WHITE)
