@@ -116,6 +116,29 @@ def _line_to_the_front(rgb: np.ndarray, parts: np.ndarray, solid: np.ndarray, wi
     return rgb, out
 
 
+def _back(shape: np.ndarray, arm: np.ndarray, solid: np.ndarray, near: float) -> np.ndarray:
+    """Seen from the side: where the back of the body is, for every row. Mostly the picture shows it. Where the near arm covers it,
+    a curve goes on from the rows above to the rows below. NaN: no row below shows it."""
+    x = np.full(len(shape), np.nan)
+    for y in np.nonzero(shape.any(1))[0]:
+        first = int(np.argmax(shape[y]))
+        left = np.nonzero(arm[y, :first])[0]
+        if not len(left) or not solid[y, left[-1]:first].all() or np.isnan(x).all():  # no arm there, or background in between
+            x[y] = first
+    seen = np.nonzero(~np.isnan(x))[0]
+
+    def slope(rows, chord):
+        rows = rows[~np.isnan(x[rows])]
+        return float(np.clip(np.polyfit(rows, x[rows], 1)[0], -1, 1)) if len(rows) > 4 else chord
+    for a, b in zip(seen, seen[1:]):
+        if b - a > 1:
+            k, h, t = int(near), b - a, np.arange(b - a + 1) / (b - a)
+            chord = (x[b] - x[a]) / h
+            m0, m1 = slope(np.arange(max(0, a - k), a), chord), slope(np.arange(b + 1, min(len(x), b + k)), chord)
+            x[a:b + 1] = (2 * t ** 3 - 3 * t ** 2 + 1) * x[a] + (t ** 3 - 2 * t ** 2 + t) * h * m0 + (3 * t ** 2 - 2 * t ** 3) * x[b] + (t ** 3 - t ** 2) * h * m1
+    return x
+
+
 def _hem(rgb: np.ndarray, parts: np.ndarray, solid: np.ndarray, thigh: int, width: float) -> bool:
     """True if a drawn line runs between the body and this thigh: a tunic or a skirt ends there and covers the leg."""
     leg, body = (parts == thigh) & solid, (parts == TORSO) & solid
@@ -451,7 +474,13 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(arm_r) + 1,) * 2)
             whole = cv2.morphologyEx(torso.astype(np.uint8), cv2.MORPH_CLOSE, k)
         else:
-            cv2.fillConvexPoly(whole, cv2.convexHull(cv2.findNonZero((torso | solid & np.isin(parts, (THIGH_L, THIGH_R))).astype(np.uint8))), 1)
+            k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(np.ceil(0.7 * rim)) + 1,) * 2)  # a thin line along the arm is no back
+            shape = torso | (cv2.morphologyEx((comp > 0).astype(np.uint8), cv2.MORPH_OPEN, k) > 0) | solid & np.isin(parts, (THIGH_L, THIGH_R))
+            cv2.fillConvexPoly(whole, cv2.convexHull(cv2.findNonZero(shape.astype(np.uint8))), 1)
+            start, end = np.argmax(whole, 1), np.where(whole.any(1), W - 1 - np.argmax(whole[:, ::-1], 1), -1)
+            back = np.maximum(_back(shape, np.isin(parts, LIMB["arm_r"][0]), solid, 0.04 * height), start - 0.02 * height)
+            x = np.arange(W)
+            whole = np.where(np.isnan(back)[:, None], whole > 0, (x >= back[:, None]) & (x <= end[:, None])).astype(np.uint8)
         closed |= whole & np.isin(parts, LIMB["arm_r"][0]).astype(np.uint8)
     closed = ndimage.binary_fill_holes(closed > 0)
     near = cv2.dilate((body & solid).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
@@ -478,6 +507,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     hw, tw = head_w[near_v[:, 1], near_v[:, 0]], torso_w[near_v[:, 1], near_v[:, 0]]
     w = np.where(hw + tw > 1e-3, hw / np.maximum(hw + tw, 1e-3), verts[:, 1] < sk["neck"][1])
     tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
+    if len(tris):  # bent far forward the head lies over the body, not mixed with it
+        tris = tris[np.argsort(w[tris].mean(1), kind="stable")]
     layers["body"] = Layer("body", tex, verts, tris, {"head": _smooth(w)})
     if one_skin and ("leg_l" in layers or "leg_r" in layers):
         layers["hips"] = _hips(layers, [n for n in ("leg_l", "leg_r") if n in layers], parts, step)

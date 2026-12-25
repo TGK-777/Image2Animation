@@ -368,6 +368,23 @@ def test_an_outline_moves_with_the_part_in_front():
     assert (out[line & (lab == P.TORSO)] == P.UARM_R).mean() > 0.8
 
 
+def test_the_back_follows_the_waist_that_the_picture_shows():
+    """A coat with a waist and wide skirts. The arm hides the back only down to the elbow; below it the gap shows where the coat ends."""
+    sk, im, lab, pen = seen_from_the_side()
+    x, top, hip = int(sk["pelvis"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    waist = int(0.35 * top + 0.65 * hip)
+    coat = np.int32([[x - 45, top], [x + 45, top], [x + 34, waist], [x + 80, hip + 90], [x - 95, hip + 90], [x - 34, waist]])
+    cv2.fillPoly(im, [coat], (70, 60, 50, 255))
+    cv2.fillPoly(lab, [coat], P.TORSO)
+    seen = lab.copy()
+    for n in (P.UARM_R, P.FARM_R):
+        pen(n, (90, 80, 60), 34)
+    body = P.build(im, lab, sk, "side").layers["body"].tex[..., 3] > 0.5
+    beyond = body & (cv2.distanceTransform((seen == 0).astype(np.uint8), cv2.DIST_L2, 5) > 12)
+    assert (lab[seen == P.TORSO] != P.TORSO).sum() > 800 and beyond.sum() < 40, "the coat got a point at the back"
+    assert (body & (seen == P.TORSO)).sum() > 0.97 * (seen == P.TORSO).sum()
+
+
 def test_the_hem_of_a_tunic_stays_on_the_tunic():
     """A tunic wider than the legs, with a drawn hem: no leg takes a corner or the line of it along when it swings."""
     sk, im, lab, pen = seen_from_the_side()
