@@ -104,9 +104,11 @@ FAST, BASE = ROOT / "models" / "flux2-klein-4b", ROOT / "models" / "flux2-klein-
 
 
 def use():
-    """The 4-step drawing model, and the model that says what a picture shows."""
+    """The 4-step drawing model, the model that says what a picture shows, and the one that finds the background."""
+    from rembg.sessions.u2net import U2netSession
     hub("black-forest-labs/FLUX.2-klein-4B", FAST, ("model_index.json", "README", "LICENSE", "scheduler/", "vae/", "transformer/"))
     hub("google/siglip2-base-patch16-224", ROOT / "models" / "siglip2-base", ("",))
+    print("done", U2netSession.download_models(), flush=True)  # rembg keeps it in the user's folder
 
 
 def train():

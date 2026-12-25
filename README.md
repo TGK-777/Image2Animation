@@ -18,7 +18,7 @@ Team: Gilad Kogan, Ofir Buchshtab, George Azrov.
 Windows, Python 3.14, an NVIDIA card (made on an RTX 4080). Time and memory: [see below](#time-and-memory).
 
 ```powershell
-.\setup.bat                       # once: packages, published models (9.5 GB), our trained weights (0.3 GB)
+.\setup.bat                       # once: packages, published models (9.6 GB), our trained weights (0.3 GB)
 .\animate.bat hero.png            # one picture in, a folder of animations out
 ```
 

@@ -9,6 +9,7 @@ import pathlib
 import subprocess
 
 import cv2
+import imageio_ffmpeg  # brings its own ffmpeg, so nothing has to be installed by hand
 import numpy as np
 from PIL import Image
 
@@ -55,7 +56,7 @@ def mp4(pictures, path, fps: float = 30.0, crf: int = 17):
     pictures = iter(pictures)
     first = next(pictures)
     h, w = first.shape[:2]
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
+    p = subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
                           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(crf), "-movflags", "+faststart", str(path)], stdin=subprocess.PIPE)
     p.stdin.write(first.tobytes())
     for x in pictures:
