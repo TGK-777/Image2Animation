@@ -683,7 +683,7 @@ def test_large_weights_are_read_one_by_one_and_unchanged(tmp_path):
     assert torch.equal(got.read("c"), torch.arange(6.0).reshape(2, 3))
 
 
-def test_a_full_graphics_card_is_said_in_one_sentence(monkeypatch):
+def test_trouble_is_said_in_one_sentence(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(HERE.parent)
     import animate_character as A
     import torch
@@ -692,6 +692,11 @@ def test_a_full_graphics_card_is_said_in_one_sentence(monkeypatch):
         raise torch.cuda.OutOfMemoryError("CUDA out of memory. Tried to allocate 44.00 MiB. GPU 0 has a total capacity of 15.99 GiB")
 
     studio = object.__new__(A.Studio)
+    (tmp_path / "text.png").write_text("not a picture")
+    cv2.imwrite(str(tmp_path / "nobody.png"), np.zeros((90, 60, 4), np.uint8))
+    for name, words in (("text", "not a picture"), ("nobody", "No figure")):
+        with pytest.raises(A.Trouble, match=words):
+            studio.run(tmp_path / f"{name}.png")
     studio.read = full
-    with pytest.raises(A.CardFull, match="too full"):
+    with pytest.raises(A.Trouble, match="too full"):
         studio.run("picture.png")

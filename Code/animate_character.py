@@ -43,8 +43,8 @@ UNSURE = 0.5  # mean certainty of the joint finder; none of the 24 drawings used
 CARD_NEEDED = 2.5  # GB of the graphics card; tried: with 2 GB the drawing does not fit
 
 
-class CardFull(RuntimeError):
-    """The graphics card has no room for the program."""
+class Trouble(RuntimeError):
+    """Something the user can change. The message says it in plain words."""
 
 
 def in_plain_words(job):
@@ -55,7 +55,7 @@ def in_plain_words(job):
         try:
             return job(*a, **k)
         except torch.cuda.OutOfMemoryError:
-            raise CardFull(f"The graphics card is too full. The program needs {CARD_NEEDED} GB of its memory: close other programs that use the card and try again.") from None
+            raise Trouble(f"The graphics card is too full. The program needs {CARD_NEEDED} GB of its memory: close other programs that use the card and try again.") from None
     return run
 
 
@@ -103,16 +103,20 @@ class Studio:
         import background
         import paper
         path = pathlib.Path(path)
-        on_paper = False
+        raw, on_paper = np.fromfile(path, np.uint8), False
+        bgr = cv2.imdecode(raw, cv2.IMREAD_COLOR) if len(raw) else None
+        if bgr is None:
+            raise Trouble(f"{path.name} is not a picture that this program can read. It takes PNG, JPG and WEBP.")
         if background.has_transparency(path):
             bgra = R.load_rgba(path)
             picture = film.over(bgra[..., [2, 1, 0, 3]], (255, 255, 255))
         else:
-            bgr = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
             picture = np.ascontiguousarray(bgr[..., ::-1])
             on_paper = background.on_paper(picture)
             bgra = background.cut_out(np.ascontiguousarray(bgr[..., ::-1]))[..., [2, 1, 0, 3]]
         mask = R.make_mask(bgra)
+        if not mask.any():
+            raise Trouble(f"No figure was found in {path.name}.")
         if keypoints is None:
             kp, score = self.joints(R.on_white(bgra, mask), R.mask_bbox(mask))
             alone = PA.only_character(mask, PA.skeleton_from_keypoints(kp, mask))
@@ -292,13 +296,18 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")  # the name of a picture may have letters that the code page of Windows lacks
     src = pathlib.Path(a.picture)
-    files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else [src]
+    files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else [src] if src.is_file() else []
+    if not files:
+        ap.error(f"there is no picture at {src}")
+    names = library.load()[1]
+    if wrong := [m for m in a.motions if m not in names and a.motions != ["auto"]]:
+        ap.error(f"no motion is called {', '.join(wrong)}. The names: {', '.join(names)}")
     studio, out = Studio(a.lora, a.parts), pathlib.Path(a.out)
     for f in files:
         t = time.time()
         try:
             c, shows, walk = studio.run(f, a.motions, a.view)
-        except CardFull as e:
+        except Trouble as e:
             raise SystemExit(str(e)) from None
         info = save(c, shows, out, time.time() - t, walk)
         looks = f"looks like: {c['picked']['type']} ({c['picked']['sure']:.0%} sure); " if "picked" in c else ""
