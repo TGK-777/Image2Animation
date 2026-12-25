@@ -428,7 +428,7 @@ there the answer is exact, and 11 drawing styles were enough to carry over to dr
 ## Limits of the evaluation
 
 - Which results look right was judged by the AI assistant that helped to build the system, not by people. The blind vote is prepared.
-- <!-- n:seeds -->Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ.<!-- end -->
+- <!-- n:seeds -->Every result here was drawn with one fixed seed (5). Drawn again with seeds 6 and 7, the walk on the same 40 drawings is 13.6 and 14.9 degrees off instead of 15.1. For a single drawing it matters more: 5.5 degrees between its best and its worst walk, on average. Looked at by eye with the same strict rule, 12 and 11 of the 40 walks went wrong, with seed 5 it was 11. The same 9 drawings went wrong all three times, so there the reason lies in the picture or its cut-out, not in bad luck. Only 2 of the 11 first failures came out well enough with another seed. The same seed gives the same pictures: 8 drawings run again hours later, 5 exactly the same, the others with at most 2.3% of the pixels changed.<!-- end -->
 - One training run per model: the ranges cover the choice of test characters, not the randomness of training.
 - The true side view of a real drawing does not exist, so for drawings we measure the pose and whether the character is
   recognised, not the overlap.

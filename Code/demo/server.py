@@ -47,7 +47,7 @@ def worker(a):
         job = jobs[key]
         try:
             t = time.time()
-            c, shows, walk = studio.run(job["file"], say=job["steps"].append)
+            c, shows, walk = studio.run(job["file"], say=job["steps"].append, seed=job["seed"])
             c["title"] = re.sub(r"_\d{6}$", "", c["name"]).replace("_", " ")
             job["steps"].append("Writing the videos and the game")
             info = A.save(c, shows, OUT, time.time() - t, walk)
@@ -58,6 +58,25 @@ def worker(a):
         except Exception as e:
             traceback.print_exc()
             job.update(done=True, error=f"{type(e).__name__}: {e}")
+
+
+def start(name: str, kind: str, data: bytes, seed=None) -> dict:
+    """Put one picture into the queue."""
+    name = f"{name}_{time.strftime('%H%M%S')}"
+    f = OUT / "given" / f"{name}{kind}"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(data)
+    wait = [] if ready.is_set() else ["Loading the models (only once, at the start)"]
+    jobs[name] = {"file": f, "seed": seed, "steps": wait or (["Waiting for its turn"] if not todo.empty() else []), "done": False}
+    todo.put(name)
+    return {"id": name}
+
+
+def again(name: str) -> dict:
+    """The same picture with the next random start: the drawing model makes another side view."""
+    given, what = next((p for p in (OUT / "given").glob("*") if p.stem == name), None), re.sub(r"_\d{6}$", "", name)
+    tried = [json.loads(p.read_text()).get("seed", 5) for p in OUT.glob("*/info.json") if re.sub(r"_\d{6}$", "", p.parent.name) == what]
+    return start(what, given.suffix, given.read_bytes(), max(tried) + 1) if given and tried else {"error": "this picture is not here any more"}
 
 
 def gallery() -> list:
@@ -94,22 +113,17 @@ class Page(BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
+        q = urllib.parse.parse_qs(self.path.partition("?")[2])
+        if self.path.partition("?")[0] == "/again":
+            return self.answer(again(q.get("name", [""])[0]))
         if self.path.partition("?")[0] != "/new" or not 0 < size <= LIMIT:
             return self.answer({"error": "send one picture of at most 25 MB"}, code=400)
         data = self.rfile.read(size)
         kind = next((k for m, k in KINDS.items() if data.startswith(m)), None)
         if kind is None:
             return self.answer({"error": "please use a PNG, JPG or WEBP picture"}, code=400)
-        q = urllib.parse.parse_qs(self.path.partition("?")[2])
         name = re.sub(r"[^A-Za-z0-9]+", "_", pathlib.Path(q.get("name", ["character"])[0]).stem).strip("_")[:40] or "character"
-        name = f"{name}_{time.strftime('%H%M%S')}"
-        f = OUT / "given" / f"{name}{kind}"
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_bytes(data)
-        wait = [] if ready.is_set() else ["Loading the models (only once, at the start)"]
-        jobs[name] = {"file": f, "steps": wait or (["Waiting for its turn"] if not todo.empty() else []), "done": False}
-        todo.put(name)
-        self.answer({"id": name})
+        self.answer(start(name, kind, data))
 
     def log_message(self, *a):
         pass

@@ -379,6 +379,15 @@ def pages() -> str:
     return t + f"## The other parts of the chain\n\n{pieces()}\n## Time and memory\n\n{speed_words()}"
 
 
+def seed_verdicts() -> dict:
+    """How many of the 40 walks went wrong with every seed, how many with all of them, and how many first failures another seed repaired."""
+    f, d = load("motion/failures.json"), load("motion/seeds_by_eye.json")
+    if not f or not d:
+        return {}
+    bad = {"5": {n for n, v in f["looked_at"].items() if v["verdict"] == "wrong"}} | {k: set(v) for k, v in d["went_wrong"].items()}
+    return {k: len(v) for k, v in bad.items()} | {"always": len(set.intersection(*bad.values())), "repaired": len(bad["5"] - set.intersection(*bad.values()))}
+
+
 def seed_words() -> str:
     """What another random start of the drawing model changes (seeds.py)."""
     d = load("motion/seeds.json")
@@ -388,6 +397,9 @@ def seed_words() -> str:
     return (f"Every result here was drawn with one fixed seed ({first}). Drawn again with seeds {' and '.join(others)}, the walk on the same {d['drawings']} drawings is "
             f"{' and '.join(num(d['mean'][s]) for s in others)} degrees off instead of {num(d['mean'][first])}. For a single drawing it matters more: "
             f"{num(d['between_seeds'])} degrees between its best and its worst walk, on average."
+            + (f" Looked at by eye with the same strict rule, {' and '.join(str(v[s]) for s in others)} of the {d['drawings']} walks went wrong, with seed {first} it was {v[first]}. "
+               f"The same {v['always']} drawings went wrong all three times, so there the reason lies in the picture or its cut-out, not in bad luck. "
+               f"Only {v['repaired']} of the {v[first]} first failures came out well enough with another seed." if (v := seed_verdicts()) else "")
             + (f" The same seed gives the same pictures: {g['drawings']} drawings run again hours later, {g['exactly_the_same']} exactly the same, the others with at most {100 * g['most']:.1f}% of the pixels changed." if (g := load("motion/again.json")) else ""))
 
 
@@ -440,8 +452,10 @@ def values() -> dict:
         for k, name in (("all", ""), ("others", "special_"), ("people", "people_")):
             out |= {f"choice_real.{name}right": str(d[k]["right"]), f"choice_real.{name}same": str(d[k]["always_the_same_answer"]), f"choice_real.{name}all": str(d[k]["drawings"])}
     out["seeds"] = seed_words()
+    if g := load("motion/again.json"):
+        out |= {"again.drawings": str(g["drawings"]), "again.same": str(g["exactly_the_same"]), "again.most": f"{100 * g['most']:.1f}%"}
     if d := load("motion/seeds.json"):
-        out |= {f"seeds.{k}": num(x) for k, x in d["mean"].items()} | {"seeds.between": num(d["between_seeds"])}
+        out |= {f"seeds.{k}": num(x) for k, x in d["mean"].items()} | {"seeds.between": num(d["between_seeds"])} | {f"seeds.wrong.{k}": str(x) for k, x in seed_verdicts().items()}
     f = load("motion/failures.json")
     if f:
         v = verdicts()

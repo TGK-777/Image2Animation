@@ -40,6 +40,7 @@ JOINT_MODEL = RUNS / "vit_real_synth" / "best"
 FRONT_MOTIONS = {"wave", "dance", "macarena", "chicken_dance", "jumping_jacks"}  # clearer from the front
 SCREEN = 512  # height of the standing figure's frame
 UNSURE = 0.5  # mean certainty of the joint finder; none of the 24 drawings used for tuning was below it
+SEED = 5  # the random start of the drawing model; every measured result was drawn with it
 CARD_NEEDED = 2.5  # GB of the graphics card; tried: with 2 GB the drawing does not fit
 
 
@@ -145,7 +146,7 @@ class Studio:
         c["open_sk"] = centre(SS.in_pose(face, library.open_pose("front"), "front", TV.GROUND, foot))
         return c
 
-    def puppet(self, c: dict, view: str, seed: int = 5) -> P.Puppet:
+    def puppet(self, c: dict, view: str) -> P.Puppet:
         """view: side or front (drawn by our model in an open pose), given (the picture itself), mixed (picture, old idea).
 
         front: when both arms of the picture can be lifted off the body as they are, the picture itself is moved. Nothing is
@@ -162,7 +163,7 @@ class Studio:
             sk = c["side_sk"] if view == "side" else c["open_sk"]
             drawn = c.get(f"{view}_drawn")
             if drawn is None:
-                drawn = self.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, seed)[0]
+                drawn = self.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, c.get("seed", SEED))[0]
             rgba = TV.cut_out(drawn, c["key"], c["front"])
             c[f"{view}_drawn"] = drawn
         else:
@@ -199,12 +200,14 @@ class Studio:
         return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, "mirrored": flip, **info}
 
     @in_plain_words
-    def run(self, path, motions=("auto",), view=None, say=lambda *_: None, saved=None) -> tuple:
+    def run(self, path, motions=("auto",), view=None, say=lambda *_: None, saved=None, seed=None) -> tuple:
         """From a picture file to finished motions: (character, motions, the motion used for walking).
 
+        seed: the random start of the drawing model; another number draws another side view.
         saved(character, path): puts views that were drawn before into the character, so that nothing is drawn again."""
         say("Cutting out the character and finding its joints")
         c = self.read(path)
+        c["seed"] = SEED if seed is None else seed
         if saved:
             saved(c, path)
         if np.mean(c["scores"]) < UNSURE:
@@ -275,7 +278,7 @@ def save(c: dict, shows: list, out: pathlib.Path, seconds: float, walk: str = "w
         for done in [side_by_side.submit(*job) for job in jobs]:
             done.result()
     cv2.imencode(".png", steps_picture(c)[..., ::-1])[1].tofile(d / "steps.png")  # imwrite cannot write into folders with a Hebrew name
-    info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "warning": c.get("warning"), "looks_like": c.get("picked"),
+    info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "warning": c.get("warning"), "looks_like": c.get("picked"), "seed": c.get("seed", SEED),
             "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},
             "front_view": "the picture itself" if c.get("front_free") else "drawn with free arms",
             "motions": {s["motion"]: {"what": words[s["motion"]], "view": s["view"], "frames": len(s["frames"]), "recording": library.load()[1][s["motion"]]["clip"]}
@@ -290,6 +293,7 @@ def main():
     ap.add_argument("--motions", nargs="+", default=["auto"], help="names from Code/motion/library.py; auto: idle, run, jump, wave, a way of walking and an action that suit the character")
     ap.add_argument("--out", default="out")
     ap.add_argument("--view", choices=["side", "front", "given", "mixed"])
+    ap.add_argument("--seed", type=int, default=SEED, help=f"the random start of the drawing model (default {SEED}); another number draws another side view, worth a try when something came out wrong")
     ap.add_argument("--lora")
     ap.add_argument("--parts")
     ap.add_argument("--show", action="store_true", help="open the playable page of the last character when done")
@@ -306,7 +310,7 @@ def main():
     for f in files:
         t = time.time()
         try:
-            c, shows, walk = studio.run(f, a.motions, a.view)
+            c, shows, walk = studio.run(f, a.motions, a.view, seed=a.seed)
         except Trouble as e:
             raise SystemExit(str(e)) from None
         info = save(c, shows, out, time.time() - t, walk)

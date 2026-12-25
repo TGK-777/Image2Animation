@@ -815,3 +815,39 @@ def test_trouble_is_said_in_one_sentence(monkeypatch, tmp_path):
     studio.read = full
     with pytest.raises(A.Trouble, match="too full"):
         studio.run("picture.png")
+
+
+def test_draw_it_again_starts_from_another_number(monkeypatch, tmp_path):
+    """The default never changes, --seed reaches the drawing model, and the button of the web page takes a number that was not tried yet."""
+    for d in (HERE.parent, HERE.parent / "demo"):
+        monkeypatch.syspath_prepend(d)
+    import json
+
+    import animate_character as A
+    import server
+
+    class Asked(Exception):
+        pass
+
+    class Model:
+        def draw(self, picture, skeletons, view, seed):
+            raise Asked(seed)
+
+    studio = A.Studio(device="cpu")
+    studio._turner = Model()
+    sk, im, _ = person()
+    c = studio.stage({"name": "a", "rgba": im, "sk": sk})
+    for given, used in ((c, 5), ({**c, "seed": 8}, 8)):
+        with pytest.raises(Asked) as e:
+            studio.puppet({**given, "puppets": {}}, "side")
+        assert e.value.args == (used,)
+
+    monkeypatch.setattr(server, "OUT", tmp_path)
+    (tmp_path / "given").mkdir()
+    for name, info in (("cat_101010", {}), ("cat_111111", {"seed": 6}), ("cat_2_121212", {"seed": 9})):
+        (tmp_path / "given" / f"{name}.png").write_bytes(name.encode())
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "info.json").write_text(json.dumps(info))
+    job = server.jobs[server.again("cat_101010")["id"]]
+    assert job["seed"] == 7 and job["file"].read_bytes() == b"cat_101010" and job["file"].name.startswith("cat_")
+    assert "error" in server.again("../given/cat_101010") and "error" in server.again("dog_101010")

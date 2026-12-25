@@ -2,11 +2,12 @@
 
   python Code/eval/seeds.py draw --seeds 6 7        the side view of every real test drawing, drawn again
   python Code/eval/seeds.py score --seeds 5 6 7     the walk made from each, measured as in motion_eval.py
+  python Code/eval/seeds.py look                    sheets with the walks of all seeds side by side, to judge by eye
   python Code/eval/seeds.py again                   does the same seed give the same pictures? (after speed.py)
 
 Results/motion/seeds.json: degrees away from the recorded person, for every seed and drawing; seeds that are in the file already
 stay there. Seed 5 takes the side views that motion_eval.py measured, as a check: the same numbers must come out. Only the walk is
-made; it hangs on the side view alone. Results/motion/again.json: the pictures of the steps (cut-out, joints, side view, parts) of the
+made; it hangs on the side view alone. Results/motion/seeds_by_eye.json: which of these walks went wrong, written by hand. Results/motion/again.json: the pictures of the steps (cut-out, joints, side view, parts) of the
 measurement against those that speed.py made later, share of the pixels that differ.
 """
 from __future__ import annotations
@@ -89,6 +90,26 @@ def score(a):
     print({k: x for k, x in res.items() if k != "each"})
 
 
+def look(a):
+    """Every drawing with three pictures of its walk from every seed, five drawings on a sheet."""
+    import motion_eval as ME
+
+    def cell(im, name=""):
+        im = np.dstack([im, np.full(im.shape[:2], 255, np.uint8)]) if im.shape[2] == 3 else im
+        k = im[..., 3:] / 255
+        im = cv2.resize((im[..., :3] * k + 255 * (1 - k)).astype(np.uint8), (round(im.shape[1] * 230 / im.shape[0]), 230), interpolation=cv2.INTER_AREA)
+        im = cv2.copyMakeBorder(im, 26, 0, 0, max(12, 90 - im.shape[1]), cv2.BORDER_CONSTANT, value=(255, 255, 255))
+        return cv2.putText(im, name, (2, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (200, 0, 0), 1, cv2.LINE_AA)
+
+    names = list(TE.pictures("real").items())[: a.n]
+    for k in range(0, len(names), 5):
+        rows = [np.hstack([cell(cv2.imread(str(p))[..., ::-1], n)] + [cell(f, f"{n} seed {s}" if i == 0 else "") for s in a.seeds for i, f in enumerate(ME.split(OUT / str(s) / f"{n}_walk.png")[:9:3])]) for n, p in names[k:k + 5]]
+        wide = max(r.shape[1] for r in rows)
+        f = OUT / f"look_{k // 5}.png"
+        cv2.imwrite(str(f), np.vstack([cv2.copyMakeBorder(r, 0, 0, 0, wide - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in rows])[..., ::-1])
+        print(f)
+
+
 def again(a):
     first, later, differ = ROOT / ".work" / "out" / "motion_eval" / "real", ROOT / ".work" / "out" / "speed", {}
     for d in sorted(x for x in later.iterdir() if (x / "steps.png").exists() and (first / x.name / "steps.png").exists()):
@@ -102,7 +123,7 @@ def again(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("job", choices=["draw", "score", "again"])
+    ap.add_argument("job", choices=["draw", "score", "look", "again"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[5, 6, 7])
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--minutes", type=float, default=600, help="draw: stop after this time")
@@ -110,4 +131,4 @@ if __name__ == "__main__":
     ap.add_argument("--threads", type=int, default=24, help="score: processor threads for all workers together")
     ap.add_argument("--device", default="cuda")
     a = ap.parse_args()
-    {"draw": draw, "score": score, "again": again}[a.job](a)
+    {"draw": draw, "score": score, "look": look, "again": again}[a.job](a)

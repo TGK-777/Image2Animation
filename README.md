@@ -33,6 +33,9 @@ The folder `out\hero` then holds a GIF and an MP4 of every motion (standing stil
 .\animate.bat hero.png --motions walk run jump wave
 ```
 
+Did the side view come out wrong? Let the model draw it again from another random start: `.\animate.bat hero.png --seed 6`, or the button
+"Draw it again" in the web page.
+
 ## Why
 
 A drawn character stands still until someone cuts it into parts and places bones, or draws every frame by hand. That is
@@ -331,7 +334,7 @@ The sentences that made the show characters of Figure 8: [Data/cast/prompts.json
 | Train the body parts | `python Code/train/part_net.py train --name parts1 --epochs 3`, then `test --name parts1` |
 | Measure the side view | `python Code/eval/turn_eval.py draw --set real --who ours`, then `score --set real` (also `synthetic`, `untrained`) |
 | Measure the animations | `python Code/eval/motion_eval.py make --set real`, again with `--who untrained`, then `score --set real` (also `synthetic`) |
-| Other seeds | `python Code/eval/seeds.py draw --seeds 6 7`, then `score --seeds 5 6 7` |
+| Other seeds | `python Code/eval/seeds.py draw --seeds 6 7`, then `score --seeds 5 6 7` and `look` |
 | Kind of character | `python Code/eval/pick_eval.py --split real` (also `test`, which needs the generated pictures) |
 | Time and memory | `python Code/eval/speed.py` |
 | All tables, also those in this file | `python Code/eval/report.py` |
@@ -364,7 +367,7 @@ No key, account or paid service is needed; optional variables are in [.env.examp
 - A character whose limbs are hidden, or a dark photo of a faint drawing, can come out torn. The program warns when it is
   not sure where the figure is, but it does not notice every failure.
 - What the front does not show is made up from the side: a hat may become hair. A staff or a sword held in front can get lost.
-- <!-- n:seeds -->Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ.<!-- end -->
+- <!-- n:seeds -->Every result here was drawn with one fixed seed (5). Drawn again with seeds 6 and 7, the walk on the same 40 drawings is 13.6 and 14.9 degrees off instead of 15.1. For a single drawing it matters more: 5.5 degrees between its best and its worst walk, on average. Looked at by eye with the same strict rule, 12 and 11 of the 40 walks went wrong, with seed 5 it was 11. The same 9 drawings went wrong all three times, so there the reason lies in the picture or its cut-out, not in bad luck. Only 2 of the 11 first failures came out well enough with another seed. The same seed gives the same pictures: 8 drawings run again hours later, 5 exactly the same, the others with at most 2.3% of the pixels changed.<!-- end -->
 - The drawings in `Results/` and `Visuals/` that come from Amateur Drawings are Meta's data, shown for evaluation only.
 
 ## How it was made

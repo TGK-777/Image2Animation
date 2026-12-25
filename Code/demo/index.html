@@ -30,9 +30,11 @@
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
   h2 { margin: 0; font-size: 26px; text-transform: capitalize; }
   .note { font-size: 16px; }
-  a.play { margin-inline-start: auto; text-decoration: none; color: var(--ink); font-weight: 700; background: var(--sun); border: 2.5px solid var(--ink); border-radius: 10px; padding: 8px 16px; box-shadow: 0 3px 0 var(--ink); }
-  a.play:active { transform: translateY(3px); box-shadow: none; }
-  a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .again { margin-inline-start: auto; font: inherit; font-weight: 700; color: var(--ink); background: var(--sheet); border: 2.5px solid var(--ink); border-radius: 10px; padding: 8px 16px; cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+  .again:disabled { opacity: 0.45; cursor: default; }
+  a.play { text-decoration: none; color: var(--ink); font-weight: 700; background: var(--sun); border: 2.5px solid var(--ink); border-radius: 10px; padding: 8px 16px; box-shadow: 0 3px 0 var(--ink); }
+  a.play:active, .again:active:enabled { transform: translateY(3px); box-shadow: none; }
+  a:focus-visible, .again:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
   figure { margin: 0; overflow: hidden; }
   figure video, figure img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
@@ -40,7 +42,7 @@
   figcaption { padding: 6px 10px; border-top: 2.5px solid var(--ink); font-size: 16px; }
   details { margin-top: 12px; } summary { cursor: pointer; font-weight: 700; }
   details img { width: 100%; margin-top: 8px; border: 2px solid var(--ink); border-radius: 8px; }
-  @media (max-width: 700px) { #work { grid-template-columns: 1fr; } h1 { font-size: 30px; } a.play { margin-inline-start: 0; } }
+  @media (max-width: 700px) { #work { grid-template-columns: 1fr; } h1 { font-size: 30px; } .again { margin-inline-start: 0; } }
   @media (prefers-reduced-motion: reduce) { #steps li:last-child::before { animation: none; } }
 </style>
 </head>
@@ -58,11 +60,11 @@
 <script>
 const $ = id => document.getElementById(id), drop = $("drop");
 const say = (t, cls) => { const li = document.createElement("li"); li.textContent = t; if (cls) li.className = cls; return li; };
-async function send(file) {
-  if (!file) return;
-  $("given").src = URL.createObjectURL(file); $("work").style.display = "grid"; $("steps").replaceChildren(say("Reading the picture"));
+const send = file => file && work(URL.createObjectURL(file), "/new?name=" + encodeURIComponent(file.name), file);
+async function work(picture, where, body) {
+  $("given").src = picture; $("work").style.display = "grid"; $("steps").replaceChildren(say("Reading the picture"));
   $("work").scrollIntoView({ behavior: "smooth", block: "center" });
-  const r = await (await fetch("/new?name=" + encodeURIComponent(file.name), { method: "POST", body: file })).json();
+  const r = await (await fetch(where, { method: "POST", body })).json();
   if (r.error) return $("steps").replaceChildren(say(r.error, "error end"));
   for (;;) {
     await new Promise(q => setTimeout(q, 500));
@@ -79,10 +81,12 @@ async function show(jump) {
   $("list").replaceChildren(...all.map(({ name, info, given }) => {
     const el = document.createElement("section"), like = info.looks_like; el.id = "g-" + name;
     const base = "/out/" + encodeURIComponent(name) + "/";
-    el.innerHTML = `<div class="head"><h2></h2><span class="note"></span><a class="play" target="_blank" href="${base}play.html">Play with it</a></div><div class="clips"></div>
+    el.innerHTML = `<div class="head"><h2></h2><span class="note"></span><button class="again" title="The drawing model starts from another random number, so the side view comes out a little different">Draw it again</button><a class="play" target="_blank" href="${base}play.html">Play with it</a></div><div class="clips"></div>
       <details><summary>What happened on the way</summary><img loading="lazy" alt="the given picture, its joints, the wanted skeleton, the new view and its body parts" src="${base}steps.png"></details>`;
     el.querySelector("h2").textContent = name.replace(/_\d{6}$/, "").replaceAll("_", " ");
-    if (like) el.querySelector(".note").textContent = `Looks like: ${like.type}`;
+    el.querySelector(".note").textContent = [like && `Looks like: ${like.type}`, info.seed > 5 && `try number ${info.seed - 4}`].filter(Boolean).join(", ");
+    const more = el.querySelector(".again"); more.disabled = !given;
+    more.onclick = () => { more.disabled = true; work("/out/given/" + encodeURIComponent(given), "/again?name=" + encodeURIComponent(name)); };
     if (given) {
       const f = document.createElement("figure"); f.className = "box";
       f.innerHTML = `<img alt="the picture that was given" src="/out/given/${encodeURIComponent(given)}"><figcaption>the given picture</figcaption>`; el.querySelector(".clips").append(f);

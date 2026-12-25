@@ -52,6 +52,7 @@ def build() -> FinalDeck:
     real, syn = N.Motion("real"), N.Motion("synthetic")
     tr = training_facts()
     choice, by_eye = N.load("motion/choice.json") or {}, N.load("motion/choice_real.json")
+    luck, luck_eye = N.load("motion/seeds.json"), N.seed_verdicts()
     drawn, special, people = by_eye["all"], by_eye["others"], by_eye["people"]
     joints = N.load("pose_eval/metrics.json")["results"]["amateur"]
 
@@ -201,7 +202,8 @@ def build() -> FinalDeck:
         "The same joint finder looks at the finished frames of every system. We compare the angles of arms, legs and body with the recorded person. Lower is better. The second chart asks how well the frames cover the true frames; it exists only for 3D characters. "
         "The new system is given the recorded motion, the old one has a formula of its own. So its walk is compared from the side and from the front, and in degrees the better view counts. The overlap here is seen from the side; seen from the front, where the old system draws, its walk had "
         f"{N.num(syn.mean('old', 'walk', 'iou_front'), 2)}, so in shape the gain against it is small. The first bar shows what the same measure gives for a picture that does not move. "
-        "On 3D characters the gain of our training in running is not clear; on real drawings running and jumping gain clearly. Waving gains nothing, because there the character's own picture moves."))
+        "On 3D characters the gain of our training in running is not clear; on real drawings running and jumping gain clearly. Waving gains nothing, because there the character's own picture moves. "
+        f"Is it luck? Every result was drawn with one fixed random start. With two other starts the walk on the same 40 drawings is {N.num(luck['mean']['6'])} and {N.num(luck['mean']['7'])} degrees off instead of {N.num(luck['mean']['5'])}."))
     who = [("still", "Not moving", "C9CDD6"), ("old", "Old system", GREY), ("flat", "Motion on the front picture", BLUE), ("untrained", "New, untrained", YELLOW), ("new", "New", ORANGE)]
     who = [w for w in who if real.has(w[0]) or syn.has(w[0])]
     if who:
@@ -250,7 +252,8 @@ def build() -> FinalDeck:
     s = d.slide("Where it fails, and why", notes=(
         "Four of the failures, as they came out. All four motions of all 40 real drawings were looked at with a strict rule. Failed means: the character itself comes out wrong, a large part is lost or invented, or a hand or leg does not move with it. "
         "A sharp eye finds something small in nearly every result; the list names it for every drawing. It was judged by the AI assistant that helped to build the system, not by people. A blind vote is prepared. "
-        "The most common cause is the first step: what the cut-out loses, the drawing model makes up."))
+        "The most common cause is the first step: what the cut-out loses, the drawing model makes up. "
+        f"We drew all 40 again with two other random starts: {luck_eye['6']} and {luck_eye['7']} went wrong, and the same {luck_eye['always']} drawings every time. So drawing it again helps only sometimes, {luck_eye['repaired']} of the {luck_eye['5']} failures came out well enough that way."))
     pic(d, s, "failures.png", 0.6, 1.55, 12.13, 2.4, "Four failures")
     items = f.get("items", [])
     for i, it in enumerate(items[:4]):
@@ -282,7 +285,7 @@ def build() -> FinalDeck:
     d.text(s, f"Limits: one figure per picture, two legs, seen from the front. Of 40 real drawings {v['keep']} keep their character and move, {v['flaw']} of them with a small flaw; {v['wrong']} went wrong, {v['cut']} of these already in the cut-out.", 0.6, 5.75, 12.13, 0.95, 17, fill="F3F4F8", anchor="middle")
 
     # ------------------------------------------------------------------ 19
-    s = d.slide("Now you steer it", dark=True, notes="Open play.html of any character: arrow keys walk, with Shift it runs, space jumps. Or start the live demo and give it a new picture.")
+    s = d.slide("Now you steer it", dark=True, notes="Open play.html of any character: arrow keys walk, with Shift it runs, space jumps. Or start the live demo and give it a new picture. If the side view comes out badly there, the button Draw it again starts from another random number.")
     d.text(s, [P("Arrow keys walk, Shift runs, space jumps", size=20), P("Every run writes a page like this. It works without internet.", size=16, color="8D94A8")], 0.6, 1.45, 11, 0.95)
     pic(d, s, "play.png", 0.6, 2.6, 7.4, 4.2, "The playable page")
     d.text(s, [P("Live, with a new picture:", size=17, color=YELLOW, bold=True), P("demo.bat", size=17), P("Repository:", size=17, color=YELLOW, bold=True), P("github.com/TGK-777/Image2Animation", size=17)], 8.4, 2.6, 4.33, 2.6)

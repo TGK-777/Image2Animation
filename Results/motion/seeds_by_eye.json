@@ -1,0 +1,37 @@
+{
+ "what": "Which walks went wrong when the 40 real test drawings were drawn again with two other seeds. The verdicts for seed 5 are in failures.json.",
+ "rule": "the same as in failures.json ('went wrong'), but only the walk was made and looked at",
+ "looked_at_by": "the AI assistant that helped to build the system (Claude), knowing the system and the first verdicts, not blind",
+ "sheets": "python Code/eval/seeds.py look",
+ "when": "2026-12-25",
+ "drawings": 40,
+ "went_wrong": {
+  "6": {
+   "real01": "the tail is lost",
+   "real07": "one of the old hands floats behind the back",
+   "real10": "both old hands float beside the new ones",
+   "real11": "the hem is torn, part of the white dress is missing",
+   "real14": "a faint pencil line, white on white: the figure is in pieces",
+   "real16": "the body is invented",
+   "real24": "another person came out, without most of its head",
+   "real28": "a skeleton instead of a person",
+   "real33": "the grey hair is lost",
+   "real34": "the hair is far bigger than the figure, nobody walks",
+   "real35": "a face, arms and legs are invented",
+   "real37": "the raised arm stays as a stick on the head, beside two new arms"
+  },
+  "7": {
+   "real01": "the tail is in front",
+   "real11": "the hem is torn, part of the white dress is missing",
+   "real14": "a faint pencil line, white on white: the figure is in pieces",
+   "real16": "the body is invented",
+   "real24": "another person came out, with a hat",
+   "real28": "another person came out",
+   "real33": "the grey hair is lost",
+   "real34": "the hair is far bigger than the figure, nobody walks",
+   "real35": "a face, arms and legs are invented",
+   "real36": "a piece of an old arm stays at the back, beside two new arms",
+   "real37": "the raised arm stays, beside two new arms"
+  }
+ }
+}

@@ -51,6 +51,8 @@ def test_every_drawing_of_the_test_was_looked_at():
     d, names = R.load("motion/failures.json"), set(R.load("motion/real.json")["characters"])
     assert set(d["looked_at"]) == names and set(d["warned"]) | set(d["cut_out_lost_a_part"]) | set(d["foreign_scrap_moves_along"]) <= names
     assert all(v["verdict"] in ("right", "flaw in one part", "wrong") and (v["verdict"] == "right" or v["why"]) for v in d["looked_at"].values())
+    other = R.load("motion/seeds_by_eye.json")["went_wrong"]
+    assert all(set(v) <= names and all(v.values()) for v in other.values()) and {"5", *other} == set(R.load("motion/seeds.json")["mean"])
 
 
 def test_the_same_seed_gives_the_same_walk():
