@@ -758,16 +758,16 @@ def test_a_picture_with_a_hebrew_name_is_read_and_written(monkeypatch, tmp_path)
     monkeypatch.syspath_prepend(HERE.parent)
     import animate_character as A
     from rig import load_rgba
-    d = tmp_path / "תמונות שלי"
+    d = tmp_path / "\u05ea\u05de\u05d5\u05e0\u05d5\u05ea \u05e9\u05dc\u05d9"
     d.mkdir()
     sk, im, lab = person()
-    cv2.imencode(".png", im[..., [2, 1, 0, 3]])[1].tofile(d / "ציור.png")
-    assert np.array_equal(load_rgba(d / "ציור.png")[..., :3][im[..., 3] > 0], im[..., [2, 1, 0]][im[..., 3] > 0])
+    cv2.imencode(".png", im[..., [2, 1, 0, 3]])[1].tofile(d / "\u05e6\u05d9\u05d5\u05e8.png")
+    assert np.array_equal(load_rgba(d / "\u05e6\u05d9\u05d5\u05e8.png")[..., :3][im[..., 3] > 0], im[..., [2, 1, 0]][im[..., 3] > 0])
     p = P.build(im, lab, sk, "front")
     fr, info = P.animate(p, RT.retarget(MOTIONS["wave"], p.sk, "front", p.ground, p.foot_height), height=96)
-    film.gif(fr[:4], d / "נפנוף.gif")
-    film.mp4([film.over(f, (255, 255, 255)) for f in fr[:4]], d / "נפנוף.mp4")
-    assert all((d / f"נפנוף.{e}").stat().st_size > 500 for e in ("gif", "mp4")) and A.Trouble
+    film.gif(fr[:4], d / "\u05e0\u05e4\u05e0\u05d5\u05e3.gif")
+    film.mp4([film.over(f, (255, 255, 255)) for f in fr[:4]], d / "\u05e0\u05e4\u05e0\u05d5\u05e3.mp4")
+    assert all((d / f"\u05e0\u05e4\u05e0\u05d5\u05e3.{e}").stat().st_size > 500 for e in ("gif", "mp4")) and A.Trouble
 
 
 def test_game_page_is_complete(tmp_path):
@@ -803,7 +803,7 @@ def test_trouble_is_said_in_one_sentence(monkeypatch, tmp_path):
     import animate_character as A
     import torch
 
-    def full(_):
+    def full(_, without=()):
         raise torch.cuda.OutOfMemoryError("CUDA out of memory. Tried to allocate 44.00 MiB. GPU 0 has a total capacity of 15.99 GiB")
 
     studio = object.__new__(A.Studio)
@@ -866,7 +866,7 @@ def test_one_bad_picture_does_not_stop_the_others(monkeypatch, tmp_path, capsys)
         def __init__(self, *_):
             pass
 
-        def run(self, f, motions, view, seed):
+        def run(self, f, motions, view, seed, without):
             asked.append((f.name, seed))
             if f.name == "a.png":
                 raise A.Trouble("No figure was found in a.png.")
@@ -883,3 +883,44 @@ def test_one_bad_picture_does_not_stop_the_others(monkeypatch, tmp_path, capsys)
     with pytest.raises(SystemExit) as e:
         A.main()
     assert e.value.code == 1 and asked[-1] == ("a.png", 5)
+
+
+def test_a_missing_arm_or_leg_stays_missing(monkeypatch, tmp_path):
+    """--without: the skeleton, the body and all frames are without this limb, a character with one leg hops on the leg it has, one
+    with one arm waves with it, and the button "Draw it again" remembers what is missing. From the side the only one is the near one."""
+    for d in (HERE.parent, HERE.parent / "demo"):
+        monkeypatch.syspath_prepend(d)
+    import json
+
+    import animate_character as A
+    import server
+    import skeleton_map
+    studio, (sk, im, lab) = A.Studio(device="cpu"), person()
+    colour = {n: np.array([40 + 15 * n, 220 - 12 * n, 90]) for n in PA.BONES}
+    seen = lambda pics, n: max(int((np.abs(f[..., :3].astype(int) - colour[n]).max(2) < 4)[f[..., 3] > 250].sum()) for f in pics)
+    for told, motions in ((("leg_l",), ("walk", "run", "jump")), (("leg_r",), ("walk",)), (("arm_l",), ("wave",)), (("arm_r",), ("wave", "walk")), (("arm_l", "arm_r"), ("walk",)), (("leg_l", "leg_r"), ("walk",)), ((), ("walk",))):
+        c = studio.stage({"name": "a", "rgba": im, "sk": sk, "without": told})
+        legs, whole, c["puppets"] = [n for n in told if n[:3] == "leg"], {**c["side_sk"]}, {}
+        for view in ("side", "front"):
+            less = A.missing(c, view)
+            assert less == (told if view == "front" or len(told) != 1 else (f"{told[0][:3]}_l",))
+            assert set(whole) - set(skeleton_map.without(whole, less)) == {f"{n[-1]}_{j}" for n in less for j in skeleton_map.AFTER[n[:3]]}
+            given = np.dstack([im[..., :3], np.where(np.isin(lab, [k for n in less for k in P.LIMB[n][0]]), 0, im[..., 3])])
+            c["puppets"][view] = P.build(given, np.where(given[..., 3] > 0, lab, 0), sk, "front", without=less)
+        for motion in motions:
+            s, hop = studio.perform(c, motion, height=150), {"walk": "hop", "run": "hop_fast"}.get(motion, motion)
+            assert s["recording"] == (hop if len(legs) == 1 else motion) and s["motion"] == motion
+            for n, (numbers, *_) in P.LIMB.items():
+                assert all((seen(s["frames"], k) == 0) == (n in A.missing(c, s["view"])) for k in numbers if k in colour), (told, motion, n)
+            if motion == "wave" and len(told) == 1 and not legs:
+                assert s["mirrored"] == (told == ("arm_r",))
+            if hop != motion and legs:
+                assert s["mirrored"] == (len(legs) == 1)  # the actor hops on the left leg, the near one is the right
+
+    monkeypatch.setattr(server, "OUT", tmp_path)
+    (tmp_path / "given").mkdir()
+    (tmp_path / "given" / "cat_101010.png").write_bytes(b"cat")
+    (tmp_path / "cat_101010").mkdir()
+    (tmp_path / "cat_101010" / "info.json").write_text(json.dumps({"seed": 5, "without": ["left-arm"]}))
+    assert server.jobs[server.again("cat_101010")["id"]]["without"] == ["left-arm"]
+    assert set(server.LIMBS) < set(A.LIMBS)

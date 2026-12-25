@@ -378,7 +378,7 @@ def pages() -> str:
         t += table(["Training steps", *(f"{s:,}" for s in h["steps"])], [["Error on characters never trained on", *h["held_out"]], ["Error on training characters", *h["training"]]])
         t += "\nThe training pairs have the same views, poses and drawing styles as the others, but their characters were reshaped more often: compare each row with its own first number.\n"
         t += "Source: `Results/turn/heldout_loss.json`\n\n"
-    return t + f"## The other parts of the chain\n\n{pieces()}\n## Is it luck?\n\n{seed_words()}\nSource: `Results/motion/seeds.json`, `Results/motion/seeds_by_eye.json`, `Results/motion/again.json`\n\n## Time and memory\n\n{speed_words()}"
+    return t + f"## The other parts of the chain\n\n{pieces()}\n## Is it luck?\n\n{seed_words()}\nSource: `Results/motion/seeds.json`, `Results/motion/seeds_by_eye.json`, `Results/motion/again.json`\n\n## A missing arm or leg\n\n{limb_words()}\nSource: `Results/motion/limbs.json`\n\n## Time and memory\n\n{speed_words()}"
 
 
 def seed_verdicts() -> dict:
@@ -402,6 +402,25 @@ def seed_words() -> str:
             + f"\n- A single drawing can come out better or worse: {num(d['between_seeds'])} degrees between its best and its worst walk, on average.\n"
             + f"- The same {v['always']} drawings went wrong all three times: there the reason lies in the picture or its cut-out, not in bad luck. Only {v['repaired']} of the {v[first]} first failures came out well enough with another seed (`Results/motion/seeds_by_eye.json`).\n"
             + (f"- The same seed gives nearly the same pictures: of {g['runs']} runs repeated hours later {g['exactly_the_same']} came out exactly the same, the others with at most {100 * g['most']:.1f}% of the pixels changed.\n" if g else ""))
+
+
+def limb_words() -> str:
+    """Characters with a missing arm or leg (limbs.py)."""
+    d = load("motion/limbs.json")
+    if not d:
+        return "Not measured yet.\n"
+    rows = []
+    for k, what in (("real", "real drawings without arms or without legs"), ("synthetic", "3D characters with one or two limbs taken off")):
+        r = d[k]
+        rows.append([f"{r['characters']} {what}", *(f"{r[way][key]} of {r['characters']}" for way, key in (("not_told", "limbs_right"), ("told", "limbs_right"), ("told", "keep")))])
+    c, s = d["certainty_of_the_joint_finder"], d["synthetic"]
+    still, made_up = [e["told"]["still"] for e in d["each"].values() if not e["told"]["limbs_right"]], sum(not e["not_told"]["limbs_right"] for e in d["each"].values())
+    return (table(["Judged by eye", "Right number of arms and legs, not told", "Right number of arms and legs, told", "Keeps its character and moves, told"], rows)
+            + f"\n- Not told, the drawing model invented the missing arm or leg {made_up} times in {len(d['each'])}. Told, the number was still wrong {len(still)} times: {', '.join(still)}.\n"
+            + f"- The drawn side view of the 3D characters overlaps the true one by {num(s['told']['overlap'], 2)} when the program was told what is missing, and by {num(s['not_told']['overlap'], 2)} when it was not.\n"
+            + f"- Why the program does not decide it by itself: the joint finder also gives joints for limbs that are not there. It is less sure of them, but the two overlap: "
+              f"{c['missing']['lowest']:.2f} to {c['missing']['highest']:.2f} for missing limbs, {c['there']['lowest']:.2f} to {c['there']['highest']:.2f} for the others (1 is certain).\n"
+            + "- Judged by the AI assistant, not by people and not blind. Every verdict, with its reason: `Results/motion/limbs.json`.\n")
 
 
 def values() -> dict:
@@ -456,6 +475,10 @@ def values() -> dict:
         out |= {"again.runs": str(g["runs"]), "again.same": str(g["exactly_the_same"]), "again.most": f"{100 * g['most']:.1f}%"}
     if d := load("motion/seeds.json"):
         out |= {f"seeds.{k}": num(x) for k, x in d["mean"].items()} | {"seeds.between": num(d["between_seeds"])} | {f"seeds.wrong.{k}": str(x) for k, x in seed_verdicts().items()}
+    if d := load("motion/limbs.json"):
+        for k in ("real", "synthetic"):
+            out[f"limbs.{k}.all"] = str(d[k]["characters"])
+            out |= {f"limbs.{k}.{way}.{key}": str(d[k][way][key]) for way in ("told", "not_told") for key in ("limbs_right", "keep")}
     f = load("motion/failures.json")
     if f:
         v = verdicts()
@@ -471,7 +494,7 @@ def fill(path: pathlib.Path):
         return
     s, IN_DOCUMENT = path.read_text(encoding="utf-8"), True
     tables = {"motion-real": lambda: movement("real") + "\n" + movement_words("real"), "motion-synthetic": lambda: movement("synthetic") + "\n" + movement_words("synthetic"),
-              "turn-synthetic": lambda: turning_synthetic() + "\n" + turning_words(), "how": lambda: HOW + "\n", "turn-real": lambda: turning_real() + "\n" + turning_real_words(), "pieces": pieces, "failures": failures, "speed": speed_words, "seeds": seed_words}
+              "turn-synthetic": lambda: turning_synthetic() + "\n" + turning_words(), "how": lambda: HOW + "\n", "turn-real": lambda: turning_real() + "\n" + turning_real_words(), "pieces": pieces, "failures": failures, "speed": speed_words, "seeds": seed_words, "limbs": limb_words}
     s = re.sub(r"(<!-- table:([\w-]+) -->\n).*?(<!-- end -->)", lambda m: m.group(1) + "\n" + tables[m.group(2)]() + "\n" + m.group(3) if m.group(2) in tables else m.group(0), s, flags=re.S)
     v = values()
     s = re.sub(r"(<!-- n:([\w.-]+) -->).*?(<!-- end -->)", lambda m: m.group(1) + v.get(m.group(2), "not measured yet") + m.group(3), s, flags=re.S)

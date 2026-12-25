@@ -66,3 +66,17 @@ def test_the_kinds_of_the_real_drawings_are_counted_right():
     fits, d = R.load("motion/kinds_by_eye.json")["kinds"], R.load("motion/choice_real.json")
     assert set(d["said"]) == set(fits) and all(k in PE.P.TYPES for v in fits.values() for k in v)
     assert d["all"] == PE.of_kinds(d["said"], fits) and d["people"]["drawings"] + d["others"]["drawings"] == len(fits)
+
+
+def test_missing_arms_and_legs_are_counted_right():
+    """limbs.py: every character was looked at both ways, and a limb that was invented or lost never counts as a good result."""
+    d, seen = R.load("motion/limbs.json"), R.load("motion/limbs_by_eye.json")["each"]
+    assert set(seen) == set(d["each"])
+    for kind in ("real", "synthetic"):
+        rows = [e for e in d["each"].values() if e["kind"] == kind]
+        for way in ("told", "not_told"):
+            assert d[kind][way]["limbs_right"] == sum(e[way]["limbs_right"] for e in rows) and d[kind][way]["keep"] == sum(e[way]["verdict"] != "wrong" for e in rows)
+    for e in d["each"].values():
+        for way in ("told", "not_told"):
+            assert e[way]["verdict"] in ("right", "flaw in one part", "wrong") and (e[way]["verdict"] == "right" or e[way]["why"])
+            assert e[way]["limbs_right"] or e[way]["verdict"] == "wrong"

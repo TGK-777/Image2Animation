@@ -54,7 +54,7 @@ walking, plain white background, centered". The negative prompt, the settings an
 |---|---|---|
 | Front and side pairs, to learn the turn | 7,604 pairs of 350 free 3D characters, drawn by our own program in 11 styles | synthetic |
 | Joints | 6,059 drawings by children and adults (Meta) and 2,693 generated pictures | both |
-| Motions | 52 recordings of people (CMU, 100STYLE) | real |
+| Motions | 52 recordings of people (CMU, 100STYLE), and 2 of hopping on one leg | real |
 | **Test 1** | 40 other drawings, taken at random among the complete, upright ones, never trained on | real |
 | **Test 2** | 38 other 3D characters, never trained on, where the true answer is known | synthetic |
 
@@ -94,6 +94,10 @@ seen from the side; seen from the front, where the old system draws, it had <!--
 - **"Is it luck?"** Every result was drawn with one fixed random start. With two others the walk on the same 40 drawings is <!-- n:seeds.6 -->13.6<!-- end --> and
   <!-- n:seeds.7 -->14.9<!-- end --> degrees off instead of <!-- n:seeds.5 -->15.1<!-- end -->, and <!-- n:seeds.wrong.6 -->12<!-- end --> and <!-- n:seeds.wrong.7 -->11<!-- end --> drawings went wrong instead of <!-- n:seeds.wrong.5 -->11<!-- end -->. The same <!-- n:seeds.wrong.always -->9<!-- end --> went wrong every time: there the
   picture or its cut-out is the reason.
+- **"What if the character has one arm, or one leg?"** The program does not notice that by itself: the joint finder always gives joints for two arms
+  and two legs. So one says what is missing. Then it is mostly not drawn, and with one leg the character hops, after a recording of a person who hops
+  on one leg. On <!-- n:limbs.synthetic.all -->12<!-- end --> 3D characters with limbs taken off, the number of arms and legs came out right <!-- n:limbs.synthetic.told.limbs_right -->11<!-- end --> times when the program was told
+  and <!-- n:limbs.synthetic.not_told.limbs_right -->0<!-- end --> times when it was not; on <!-- n:limbs.real.all -->8<!-- end --> real drawings without arms or legs <!-- n:limbs.real.told.limbs_right -->5<!-- end --> and <!-- n:limbs.real.not_told.limbs_right -->0<!-- end --> times.
 - **"Are the synthetic numbers misleading again?"** They are always shown apart from the real ones.
 - **"What were the 2% or 4%?"** No result file holds such a score. The nearest numbers in our files are gains of the joint
   finder: +1.7 points (DreamShaper's pictures against Stable Diffusion's, PCK@0.1) and +3.2 points (DreamShaper's pictures

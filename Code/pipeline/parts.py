@@ -561,15 +561,17 @@ def holds(labels: np.ndarray, sk: dict, side: str) -> bool:
     return bool((_to_bone(np.stack([xs, ys], 1).astype(float), a, a + 1.4 * (b - a)) > 0.1 * tall).mean() > 0.2)
 
 
-def arms_free(labels: np.ndarray, sk: dict) -> bool:
+def arms_free(labels: np.ndarray, sk: dict, without=()) -> bool:
     """Can both arms of this picture be lifted off the body as they are? Each must be seen along its whole length, and the
-    forearm must not lie across the chest or belly: what is behind it was never drawn."""
+    forearm must not lie across the chest or belly: what is behind it was never drawn. without: arms that do not exist."""
     H, W = labels.shape
     p = {k: np.asarray(v, float) for k, v in sk.items()}
     core = np.array([p["l_sho"], p["r_sho"], p["r_hip"], p["l_hip"]])
     middle = np.zeros((H, W), np.uint8)
     cv2.fillConvexPoly(middle, ((core - core.mean(0)) * np.array([0.7, 0.9]) + core.mean(0)).round().astype(np.int32), 1)
     for s, own in (("l", (UARM_L, FARM_L)), ("r", (UARM_R, FARM_R))):
+        if f"arm_{s}" in without:
+            continue
         sho, elb, wri = (p[f"{s}_{j}"] for j in ("sho", "elb", "wri"))
         line = np.concatenate([sho + np.linspace(0.4, 1, 12)[:, None] * (elb - sho), elb + np.linspace(0, 1, 16)[:, None] * (wri - elb)])
         x, y = np.clip(line[:, 0].round().astype(int), 0, W - 1), np.clip(line[:, 1].round().astype(int), 0, H - 1)

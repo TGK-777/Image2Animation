@@ -67,7 +67,9 @@ own puppet so that only the missing side view differs.
 6. **Puppet.** Body, arms, legs and a cape become layers with their own meshes. What was hidden is filled in, and a missing outline
    is completed. Limbs bend with interpolated angles, so they keep their thickness.
 7. **Motion.** The angles come from the recording, the lengths from the character. Standing feet are held in place. Left and
-   right limbs get the same length, so an uneven drawing does not limp.
+   right limbs get the same length, so an uneven drawing does not limp. A character with one leg gets other recordings: a person who hops on
+   one leg, slowly or fast. The user says what is missing (`--without left-leg`); then the skeleton that the drawing model sees has no such
+   limb, and no pixel can be given to it. From the side an only arm or leg is always the near one ([test](#a-missing-arm-or-leg)).
 8. **Which motion.** SigLIP 2, as published, compares the picture with 86 short descriptions ("a knight in armor", "a
    ninja", "a clown") of 21 kinds of character. The closest description names the kind. Which way of walking and which
    action belong to a kind is a table that we wrote ([pick_motion.py](Code/pipeline/pick_motion.py)): the model recognises,
@@ -336,6 +338,31 @@ On average the measured degrees go with the eye: the new walk is 12.5 degrees aw
 The program warns when it is not sure where the figure is (mean certainty of the joints below 0.5). The limit was set on
 the 24 drawings used for tuning, not on the test.
 
+### A missing arm or leg
+
+What if a character has one arm, or no legs? A separate small test. Real: the dataset does not mark missing limbs, so the 1,136 test
+drawings that are not among our 40 were sorted by the length of their marked arms and legs, and the 137 with the shortest or most uneven ones
+were looked at. 8 of them clearly have no arms (3) or no legs (5); none clearly has just one. 3D: 12 of the 38 test characters, with one or
+two limbs taken off in a fixed order. All were chosen before their results were seen. Every character was animated twice: once without a
+word, once with `--without`.
+
+A first round showed a mistake of ours. An only arm or leg on the far side of the body came apart or tore open, on all four 3D characters that had one.
+Now the program draws an only arm or leg always on the near side. The four characters gave their places to the next four of the list.
+
+<!-- table:limbs -->
+
+| Judged by eye | Right number of arms and legs, not told | Right number of arms and legs, told | Keeps its character and moves, told |
+|---|---|---|---|
+| 8 real drawings without arms or without legs | 0 of 8 | 5 of 8 | 4 of 8 |
+| 12 3D characters with one or two limbs taken off | 0 of 12 | 11 of 12 | 10 of 12 |
+
+- Not told, the drawing model invented the missing arm or leg 20 times in 20. Told, the number was still wrong 4 times: a second arm, a raised arm that stayed beside two new ones, a leg with a shoe, two feathers of a tail that became arms.
+- The drawn side view of the 3D characters overlaps the true one by 0.59 when the program was told what is missing, and by 0.52 when it was not.
+- Why the program does not decide it by itself: the joint finder also gives joints for limbs that are not there. It is less sure of them, but the two overlap: 0.08 to 0.57 for missing limbs, 0.22 to 0.92 for the others (1 is certain).
+- Judged by the AI assistant, not by people and not blind. Every verdict, with its reason: `Results/motion/limbs.json`.
+
+<!-- end -->
+
 ### Rounds of improvement
 
 Each row is something we saw in the output, its cause, and what we changed. Every row was measured again or has an automatic test
@@ -351,6 +378,7 @@ Each row is something we saw in the output, its cause, and what we changed. Ever
 | Robes tore, a staff bent like rubber | parts were judged pixel by pixel | rules for cloth and for things in the hand |
 | The trained model drew almost like the untrained one | the training had been added into weights rounded to 8 bits; <!-- n:rounding.lost -->55%<!-- end --> of it was rounded away (`Results/turn/rounding.json`) | the training stays beside the weights |
 | Light figures came out pale, white hair vanished | the model turns a green or dark grey background white | light grey behind figures with white in them, it is kept; white on white is cut out like a given picture |
+| An only arm or leg came apart | from the side it was treated as the far one, half behind the body, but the drawing model draws it in front | an only arm or leg is always the near one |
 | Pieces of an outline stayed on the body when the arm moved | the line between two parts was shared out to both | the whole line goes with the part in front |
 | Corners of a tunic swung with the leg | the leg took a strip of everything that touches it along | where a hem is drawn, the strip is only as wide as the leg, and the line stays on the tunic |
 | Limbs bent beside their real joints | the drawing model follows the asked pose only roughly | the joints are moved onto the drawn limbs; the parts network practises with turned skeletons |

@@ -18,6 +18,8 @@
   #drop strong { font-size: 24px; display: block; }
   #drop:focus-within { outline: 3px solid var(--blue); outline-offset: 3px; }
   input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #missing { border: 0; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  #missing legend { float: left; font-weight: 700; padding: 0; } #missing label { cursor: pointer; } #missing input { width: 17px; height: 17px; vertical-align: -3px; accent-color: var(--blue); }
   #work { display: none; grid-template-columns: 260px 1fr; gap: 24px; padding: 20px; margin-top: 24px; align-items: center; }
   #work img { max-width: 100%; max-height: 300px; display: block; margin: 0 auto; }
   #steps { list-style: none; margin: 0; padding: 0; font-size: 19px; }
@@ -54,13 +56,21 @@
     <span><strong>Drop a picture here, or click to choose one</strong>One character, whole body, seen from the front. A photo of a drawing on paper is fine.</span>
     <input id="file" type="file" accept="image/png,image/jpeg,image/webp">
   </label>
+  <fieldset id="missing"><legend>Is an arm or a leg missing? Tick it first:</legend>
+    <label><input type="checkbox" value="left-arm"> left arm</label><label><input type="checkbox" value="right-arm"> right arm</label>
+    <label><input type="checkbox" value="left-leg"> left leg</label><label><input type="checkbox" value="right-leg"> right leg</label><span class="note">(left and right as you see them)</span></fieldset>
   <div id="work" class="box" aria-live="polite"><img id="given" alt="the picture you gave"><ul id="steps"></ul></div>
   <div id="list"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id), drop = $("drop");
 const say = (t, cls) => { const li = document.createElement("li"); li.textContent = t; if (cls) li.className = cls; return li; };
-const send = file => file && work(URL.createObjectURL(file), "/new?name=" + encodeURIComponent(file.name), file);
+const send = file => {
+  if (!file) return;
+  const q = new URLSearchParams({ name: file.name });
+  for (const b of document.querySelectorAll("#missing input:checked")) { q.append("without", b.value); b.checked = false; }
+  work(URL.createObjectURL(file), "/new?" + q, file);
+};
 async function work(picture, where, body) {
   $("given").src = picture; $("work").style.display = "grid"; $("steps").replaceChildren(say("Reading the picture"));
   $("work").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -84,7 +94,7 @@ async function show(jump) {
     el.innerHTML = `<div class="head"><h2></h2><span class="note"></span><button class="again" title="The drawing model starts from another random number, so the side view comes out a little different">Draw it again</button><a class="play" target="_blank" href="${base}play.html">Play with it</a></div><div class="clips"></div>
       <details><summary>What happened on the way</summary><img loading="lazy" alt="the given picture, its joints, the wanted skeleton, the new view and its body parts" src="${base}steps.png"></details>`;
     el.querySelector("h2").textContent = name.replace(/_\d{6}$/, "").replaceAll("_", " ");
-    el.querySelector(".note").textContent = [like && `Looks like: ${like.type}`, info.seed > 5 && `try number ${info.seed - 4}`].filter(Boolean).join(", ");
+    el.querySelector(".note").textContent = [like && `Looks like: ${like.type}`, info.without?.length && "without " + info.without.map(w => w.replace("-", " ")).join(" and "), info.seed > 5 && `try number ${info.seed - 4}`].filter(Boolean).join(", ");
     const more = el.querySelector(".again"); more.disabled = !given;
     more.onclick = () => { more.disabled = true; work("/out/given/" + encodeURIComponent(given), "/again?name=" + encodeURIComponent(name)); };
     if (given) {

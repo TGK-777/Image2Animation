@@ -90,10 +90,11 @@ def _front_legs(motion, sk, out, L, leg, ground, foot_height, still):
     return pelvis
 
 
-def retarget(motion: np.ndarray, sk: dict, view: str, ground: float, foot_height: float | None = None, L: dict | None = None):
+def retarget(motion: np.ndarray, sk: dict, view: str, ground: float, foot_height: float | None = None, L: dict | None = None, feet: str = "lr"):
     """Positions of the character's joints for every frame: {joint: (T, 2)}; "speed": pixels per frame along the ground.
 
     ground: the y of the floor in the picture. foot_height: from the sole to the ankle, in pixels.
+    feet: the legs that the character stands on ("l" or "r" when it has only one).
     """
     L = dict(L or lengths(sk))
     leg = (L["l_knee"] + L["l_ank"] + L["r_knee"] + L["r_ank"]) / 2
@@ -152,7 +153,7 @@ def retarget(motion: np.ndarray, sk: dict, view: str, ground: float, foot_height
 
     # Height: the lowest foot stands on the floor whenever a recorded foot does; in a jump it leaves the floor as high,
     # for its leg length, as the recorded person did.
-    low = np.max([np.maximum(out[f"{s}_ank"][:, 1] + foot_height, out[f"{s}_toe"][:, 1] + 0.25 * foot_height) for s in "lr"], 0)
+    low = np.max([np.maximum(out[f"{s}_ank"][:, 1] + foot_height, out[f"{s}_toe"][:, 1] + 0.25 * foot_height) for s in feet], 0)
     rec_low = np.min([np.minimum(p(f"{s}_ank")[:, 1] - np.percentile(p(f"{s}_ank")[:, 1], 5), p(f"{s}_toe")[:, 1]
                                  - np.percentile(p(f"{s}_toe")[:, 1], 5)) for s in "lr"], 0)
     air = np.maximum(rec_low - 0.06, 0) * leg
@@ -165,7 +166,7 @@ def retarget(motion: np.ndarray, sk: dict, view: str, ground: float, foot_height
     out = {k: v + pelvis for k, v in out.items()} | {"pelvis": pelvis}
 
     # Speed over the ground: how fast the foot on the floor moves back.
-    foot = np.stack([out[f"{s}_ank"] for s in "lr"], 1)
+    foot = np.stack([out[f"{s}_ank"] for s in feet], 1)
     step = np.roll(foot[..., 0], -1, 0) - foot[..., 0]
     on = foot[..., 1] >= foot[..., 1].max(1, keepdims=True) - 0.02 * leg
     on &= (air < 1e-6)[:, None]

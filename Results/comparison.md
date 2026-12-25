@@ -142,6 +142,20 @@ Source: `Results/turn/heldout_loss.json`
 
 Source: `Results/motion/seeds.json`, `Results/motion/seeds_by_eye.json`, `Results/motion/again.json`
 
+## A missing arm or leg
+
+| Judged by eye | Right number of arms and legs, not told | Right number of arms and legs, told | Keeps its character and moves, told |
+|---|---|---|---|
+| 8 real drawings without arms or without legs | 0 of 8 | 5 of 8 | 4 of 8 |
+| 12 3D characters with one or two limbs taken off | 0 of 12 | 11 of 12 | 10 of 12 |
+
+- Not told, the drawing model invented the missing arm or leg 20 times in 20. Told, the number was still wrong 4 times: a second arm, a raised arm that stayed beside two new ones, a leg with a shoe, two feathers of a tail that became arms.
+- The drawn side view of the 3D characters overlaps the true one by 0.59 when the program was told what is missing, and by 0.52 when it was not.
+- Why the program does not decide it by itself: the joint finder also gives joints for limbs that are not there. It is less sure of them, but the two overlap: 0.08 to 0.57 for missing limbs, 0.22 to 0.92 for the others (1 is certain).
+- Judged by the AI assistant, not by people and not blind. Every verdict, with its reason: `Results/motion/limbs.json`.
+
+Source: `Results/motion/limbs.json`
+
 ## Time and memory
 
 From the picture to 5 to 6 motions, 4 to 5 of them as GIF and MP4, all of them in a sprite sheet and a playable page: **18.5 seconds** (median of 8 real drawings, RTX 4080, up to 6.5 GB of the card, 16 GB of main memory), after 39 seconds for loading the models once. Seconds per step: side view 6, write all files 6, all motions 3, front view 2, cut out, joints 1.

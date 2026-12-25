@@ -37,6 +37,10 @@ The folder `out\hero` then holds a GIF and an MP4 of every motion (standing stil
 Did the side view come out wrong? Another random start draws another one, and sometimes that helps: `.\animate.bat hero.png --seed 6`, or the
 button "Draw it again" in the web page.
 
+Does the character have only one arm or one leg, or none? Say what is missing, left and right as you see them in the picture:
+`.\animate.bat pirate.png --without left-leg` (or `right-leg`, `left-arm`, `right-arm`, `arms`, `legs`), or tick it in the web page.
+With one leg it hops. [How well that works](#a-missing-arm-or-leg).
+
 ## Why
 
 A drawn character stands still until someone cuts it into parts and places bones, or draws every frame by hand. That is
@@ -67,7 +71,7 @@ two-legged figure per picture, seen from the front, in any drawing style.
 | 3. Predict the skeleton from the side | a linear rule, fitted on 3,442 pairs of 3D characters | ours |
 | 4. Draw the character from the side, in a pose made for animation | FLUX.2 [klein] 4B with our LoRA | trained by us |
 | 5. Say which pixel belongs to which of 12 body parts | U-Net with a ResNet-34 encoder, then rules for cloth and held things | trained by us |
-| 6. Build a layered puppet and move it with a recorded human motion | own bone lengths, planted feet, 52 motions | ours; recordings from CMU and 100STYLE |
+| 6. Build a layered puppet and move it with a recorded human motion | own bone lengths, planted feet, 52 motions (and 2 ways of hopping on one leg) | ours; recordings from CMU and 100STYLE |
 
 - **Nothing is redrawn between frames.** The side view is drawn once and then moved, so colours and details cannot flicker.
 - **Waving and dancing** are seen from the front. If the arms are free, the character's own picture moves, untouched. If not,
@@ -280,6 +284,31 @@ With only 3.0 GB of the card (another training was running on the same card): 76
 
 <!-- n:failures -->29 of the 40 real drawings keep their character and move: 8 look right, 21 have a flaw in one part. 11 went wrong. In 5 of the 11 the cut-out had lost a part of the character. The program itself warned about 5 of the 11. Judged by the AI assistant that helped to build the system, not by people and not blind.<!-- end --> The rule, the reasons and the other flaws: [Report.md](Report.md#6-where-it-fails).
 
+### A missing arm or leg
+
+![Characters without an arm or a leg](Visuals/final/limbs.png)
+
+*Figure 10. All 12 3D characters of this test: the picture, a moment of the walk when the program was not told what is missing, and the same moment
+when it was. The one with the mushroom hat got a second arm all the same.*
+
+A separate small test: 8 real drawings without arms or without legs, none of them among the 40, and 12 of the 3D test characters with one
+or two limbs taken off. Every one was animated twice, once without a word and once with `--without`. A first round showed that an only arm or
+leg came apart when it was on the far side; we changed that rule, and the four characters that had shown it gave their places to four new ones.
+
+<!-- table:limbs -->
+
+| Judged by eye | Right number of arms and legs, not told | Right number of arms and legs, told | Keeps its character and moves, told |
+|---|---|---|---|
+| 8 real drawings without arms or without legs | 0 of 8 | 5 of 8 | 4 of 8 |
+| 12 3D characters with one or two limbs taken off | 0 of 12 | 11 of 12 | 10 of 12 |
+
+- Not told, the drawing model invented the missing arm or leg 20 times in 20. Told, the number was still wrong 4 times: a second arm, a raised arm that stayed beside two new ones, a leg with a shoe, two feathers of a tail that became arms.
+- The drawn side view of the 3D characters overlaps the true one by 0.59 when the program was told what is missing, and by 0.52 when it was not.
+- Why the program does not decide it by itself: the joint finder also gives joints for limbs that are not there. It is less sure of them, but the two overlap: 0.08 to 0.57 for missing limbs, 0.22 to 0.92 for the others (1 is certain).
+- Judged by the AI assistant, not by people and not blind. Every verdict, with its reason: `Results/motion/limbs.json`.
+
+<!-- end -->
+
 ## Data
 
 Nothing here is stored in the repository; the scripts in `Code/data` download it. Sources, licences and the sentence CMU
@@ -289,13 +318,13 @@ asks for: [Data/SOURCES.md](Data/SOURCES.md).
 |---|---|---|---|
 | Amateur Drawings (Meta), a part of it | joints; test on real drawings | 6,059 training, 566 validation, 1,176 test drawings; 40 of the test drawings for the animation test | labels CC BY-NC 4.0, so non-commercial |
 | 3D avatars (ToxSam), drawn by us in 11 styles | front and side pairs, body parts, synthetic test | 7,604 pairs of 350 characters; 38 other characters for the test | CC0 |
-| Motion capture (CMU, 100STYLE) | the motions | 52 repeating motions | free with credit; CC BY 4.0 |
+| Motion capture (CMU, 100STYLE) | the motions | 52 repeating motions, and 2 of hopping on one leg | free with credit; CC BY 4.0 |
 | Generated characters (Stable Diffusion 1.5, DreamShaper 8) | joints only, first version | 2 x 2,000 pictures | OpenRAIL-M |
 | Show characters (FLUX.2 [klein], from a sentence; `Data/cast`) | figures and the live demo, in no measurement | 12 pictures | ours |
 
 ![Training pairs](Visuals/training_pairs.jpg)
 
-*Figure 10. Training pairs. Given: the front picture and the skeleton. To learn: the side picture.*
+*Figure 11. Training pairs. Given: the front picture and the skeleton. To learn: the side picture.*
 
 - **How a pair is made.** We found no public set of the same drawn character from the front and from the side. A 3D
   avatar is posed twice and drawn by our own renderer in one of 11 styles (flat, ink, pencil, crayon, marker, scribble,
@@ -355,6 +384,7 @@ The sentences that made the show characters of Figure 8: [Data/cast/prompts.json
 | Measure the side view | `python Code/eval/turn_eval.py draw --set real --who ours`, then `score --set real` (also `synthetic`, `untrained`) |
 | Measure the animations | `python Code/eval/motion_eval.py make --set real`, again with `--who untrained`, then `score --set real` (also `synthetic`) |
 | Other seeds | `python Code/eval/seeds.py draw --seeds 6 7`, then `score --seeds 5 6 7` and `look` |
+| A missing arm or leg | `python Code/eval/limbs.py make`, then `run`, `look` and `score` |
 | Kind of character | `python Code/eval/pick_eval.py --split real` (also `test`, which needs the generated pictures) |
 | Time and memory | `python Code/eval/speed.py` |
 | All tables, also those in this file | `python Code/eval/report.py` |
@@ -372,7 +402,7 @@ No key, account or paid service is needed; optional variables are in [.env.examp
 |---|---|
 | `Code/animate_character.py` | the program |
 | `Code/pipeline` | cut-out, side skeleton, drawing model, body parts, puppet, fitting the motion |
-| `Code/motion` | reading recordings, the 52 motions |
+| `Code/motion` | reading recordings, the motions |
 | `Code/synth3d` | 3D characters, drawing styles, pairs, synthetic test |
 | `Code/train`, `Code/eval`, `Code/data`, `Code/demo` | training, measuring, downloads, live demo and figures |
 | `Code/synth`, `Code/pipeline/animate.py` | the first version: generated pictures for joints, and the old walk |
@@ -382,7 +412,8 @@ No key, account or paid service is needed; optional variables are in [.env.examp
 
 ## Limits
 
-- One figure per picture, two legs, seen from the front.
+- One figure per picture, on two legs (or one), seen from the front.
+- A missing arm or leg has to be told; the program does not notice it by itself ([test](#a-missing-arm-or-leg)).
 - Hair and long cloth move with the body; they do not swing by themselves.
 - A character whose limbs are hidden, or a dark photo of a faint drawing, can come out torn. The program warns when it is
   not sure where the figure is, but it does not notice every failure.

@@ -344,6 +344,19 @@ def build() -> FinalDeck:
                 ["Measure", "python Code/eval/turn_eval.py score --set real;  python Code/eval/motion_eval.py score --set real"], ["All tables", "python Code/eval/report.py"]], 0.6, 1.6, 12.13, [3, 8], 15, 0.46, first_bold=True)
     d.text(s, "One RTX 4080 with 16 GB. Python 3.14, PyTorch 2.11. Seeds are fixed. Our weights: 303 MB in all (joints 172, drawing model 78, body parts 49, the two sentences 4).", 0.6, 6.4, 12.13, 0.45, 14, MUTED)
 
+    s = d.slide("A missing arm or leg: the program must be told", notes=(
+        "The joint finder always gives joints for two arms and two legs, so the program cannot notice by itself that one is missing. The user says it. "
+        "Then the skeleton that the drawing model gets has no such limb, no pixel can be given to it, and with one leg the character hops, after a recording of a person who hops. "
+        "Told, the drawing model still drew a limb too many now and then, for example a second arm on the one with the mushroom hat. "
+        "The picture shows all twelve 3D characters of this test, not chosen by us; the drawings without arms or legs are in Results/motion/limbs.json."))
+    pic(d, s, "limbs.png", 0.6, 1.45, 7.9, 4.9, "All twelve 3D characters with limbs taken off: the picture, the walk when the program was not told, and when it was")
+    if lost := N.load("motion/limbs.json"):
+        got = lambda k, way: f"{lost[k][way]['limbs_right']} of {lost[k]['characters']}"
+        d.table(s, [["Right number of arms and legs", "Not told", "Told"], ["Real drawings without arms or legs", got("real", "not_told"), got("real", "told")], ["3D characters, limbs taken off", got("synthetic", "not_told"), got("synthetic", "told")]],
+                8.8, 1.5, 3.93, [2.0, 1.0, 1.0], 14, 0.5, first_bold=True, marks={(1, 2), (2, 2)})
+    d.text(s, [P("How to say it", size=18, bold=True, color=ORANGE), P("animate.bat pirate.png --without left-leg", size=15), P("or a tick in the live demo.", size=15), P("With one leg the character hops, after a recording of a person who hops on one leg.", size=15)], 8.8, 4.0, 3.93, 2.35, fill="F3F4F8", anchor="middle")
+    d.text(s, "None of these drawings is among the 40. Judged by the AI assistant, not by people and not blind.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
+
     s = d.slide("References", notes="")
     d.text(s, [P(t, size=14) for t in (
         "Smith, Zheng, Li, Jain, Hodgins (2023). A Method for Animating Children's Drawings of the Human Figure. ACM TOG. arXiv 2303.12741",

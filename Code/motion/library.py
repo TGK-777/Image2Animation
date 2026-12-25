@@ -55,7 +55,10 @@ STYLE = {
     "teapot": ("Teapot_FW", "a silly teapot walk"), "graceful": ("GracefulArms_FW", "graceful arms"), "wild": ("WildArms_FW", "wild arms"),
     "jog": ("Neutral_FR", "jogging"), "hero_run": ("Superman_FR", "running like a flying hero"),
 }
+# For a character with one leg: the actor holds the right leg up and hops on the left one.
+ONE_LEG = {"hop": ("LeftHop_FW", "hopping on one leg"), "hop_fast": ("LeftHop_FR", "hopping fast on one leg")}
 IDLE = {"idle": ("Neutral_ID", "standing and breathing")}
+ALL = STYLE | ONE_LEG | IDLE
 
 
 def find_cycle(pos: np.ndarray, shortest: float, longest: float, fps=30, turn=None, speed=None):
@@ -101,7 +104,7 @@ def cut_cmu(name: str):
 
 
 def cut_style(name: str):
-    clip, words = STYLE.get(name) or IDLE[name]
+    clip, words = ALL[name]
     c = bvh.load(RAW / "100style" / f"{clip}.bvh")
     keep = slice(300, len(c["pos"]) - 90)  # the recording starts and ends with a T-pose
     pos, turn, speed = c["pos"][keep], c["turn"][keep], c["speed"][keep]
@@ -124,8 +127,8 @@ def _still(pos, shortest, longest):
 
 def build():
     out, info = {}, {}
-    for name in [*CMU, *STYLE, *IDLE]:
-        if name not in CMU and not (RAW / "100style" / f"{(STYLE.get(name) or IDLE[name])[0]}.bvh").exists():
+    for name in [*CMU, *ALL]:
+        if name not in CMU and not (RAW / "100style" / f"{ALL[name][0]}.bvh").exists():
             print("not downloaded:", name)
             continue
         out[name], i = cut_cmu(name) if name in CMU else cut_style(name)

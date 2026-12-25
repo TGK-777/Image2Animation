@@ -1,0 +1,264 @@
+{
+ "what": "Walk and run of characters with a missing arm or leg, once told what is missing and once not.",
+ "judge": "the AI assistant that helped to build the system (Claude), knowing the system and which way was which, not blind",
+ "rule": {
+  "limbs_right": "the finished frames show as many arms and as many legs as the character has",
+  "verdict": "the same as in failures.json: right, flaw in one part, or wrong when a large part is lost or invented, a hand or leg does not move with it, or the lines of the page are all over it",
+  "still": "what was drawn too much although the program was told"
+ },
+ "sheets": "python Code/eval/limbs.py look",
+ "when": "2026-12-25",
+ "first_round": {
+  "what": "told, with the first rule: an only arm or leg on the far side was treated as the far one. These four led to the present rule (it is always the near one) and were replaced by four new characters.",
+  "SlugPerson, left leg missing": "the outline of the hip was open above the leg",
+  "Polydancer, left arm missing": "a piece of the chest was torn away, and the upper half of the arm stayed on it",
+  "CaptainLobster, left leg missing": "the trouser leg was in two pieces",
+  "Coffee, left arm missing": "the upper half of the arm stayed on the cup, the rest swung behind it"
+ },
+ "each": {
+  "right-arm_100avatars-r2_107_PyreSorcerer": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "right",
+    "why": "a small ragged patch at the hip where the hand hung"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second arm was invented"
+   }
+  },
+  "left-leg_100avatars-r2_185_TastySandwich": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "flaw in one part",
+    "why": "the upper half of the far arm stays on the front of the bread, only the rest of it swings"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second leg was invented"
+   }
+  },
+  "arms_100avatars-r1_006_Cappy": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "right",
+    "why": ""
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two arms were invented"
+   }
+  },
+  "legs_100avatars-r2_145_CoolPirate": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "right",
+    "why": ""
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two legs were invented"
+   }
+  },
+  "left-arm_100avatars-r3_296_GhostPumpking": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "wrong",
+    "why": "this ghost has only loose hands: its one hand got a whole arm with a sleeve"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second arm was invented, and both got sleeves although this ghost has only loose hands"
+   }
+  },
+  "right-leg_100avatars-r2_158_SuperICEPOP": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "right",
+    "why": ""
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second leg was invented"
+   }
+  },
+  "right-arm_100avatars-r1_075_Expol": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "flaw in one part",
+    "why": "a pink smear on the back of the coat where the arm hung"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second arm was invented"
+   }
+  },
+  "left-leg_100avatars-r3_207_PirateBot": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "right",
+    "why": "a small rough edge behind the shoulder"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second leg was invented"
+   }
+  },
+  "arms_100avatars-r3_209_BaoSamurai": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "flaw in one part",
+    "why": "a small tear at the front of the trousers when the far leg goes forward"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two arms were invented"
+   }
+  },
+  "legs_100avatars-r1_066_Bacondude": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "flaw in one part",
+    "why": "a blurred patch without an outline on the back where the arm hung"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two legs were invented, and the near arm and hand are torn"
+   }
+  },
+  "left-arm_100avatars-r3_220_MushroomFairy": {
+   "told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second arm was drawn although the program was told; a wing sticks to the hand and moves with it",
+    "still": "a second arm"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second arm was invented; a wing sticks to the hand and moves with it"
+   }
+  },
+  "right-leg_100avatars-r3_201_CoolPineapple": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "right",
+    "why": ""
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a second leg was invented"
+   }
+  },
+  "arms_drawing468": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "flaw in one part",
+    "why": "from the side one eye became a black strip"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two arms were invented"
+   }
+  },
+  "arms_drawing767": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "right",
+    "why": "a small grey corner where the far leg joins the body"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two arms were invented"
+   }
+  },
+  "arms_drawing418": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "flaw in one part",
+    "why": "a gap between the body and the legs"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two arms were invented"
+   }
+  },
+  "legs_drawing547": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "wrong",
+    "why": "a faint pencil line, white on white: the head is cut open and the middle ball of the snowman is gone"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two legs were invented, and the head is cut open"
+   }
+  },
+  "legs_drawing1065": {
+   "told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "the raised arm of the picture stays at the neck, and two new arms hang down",
+    "still": "a raised arm that stayed beside two new ones"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two legs were invented, and the raised arm of the picture stays at the neck"
+   }
+  },
+  "legs_drawing339": {
+   "told": {
+    "limbs_right": true,
+    "verdict": "flaw in one part",
+    "why": "smeared colours between the hair and the tail, where the arm hung"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two legs were invented in place of the tail"
+   }
+  },
+  "legs_drawing395": {
+   "told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "a leg with a shoe was drawn although the program was told; the body is torn",
+    "still": "a leg with a shoe"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two legs were invented"
+   }
+  },
+  "legs_drawing509": {
+   "told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "the wings stay still, and two feathers of the tail got fingers and swing like arms",
+    "still": "two feathers of a tail that became arms"
+   },
+   "not_told": {
+    "limbs_right": false,
+    "verdict": "wrong",
+    "why": "two legs were invented, and two feathers of the tail got fingers and swing like arms"
+   }
+  }
+ }
+}

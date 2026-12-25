@@ -345,8 +345,9 @@ def _hips(layers: dict, names: list, parts: np.ndarray, step: float):
                            for n in names]})
 
 
-def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: float = 0.86) -> Puppet:
-    """rgba: uint8 (R, G, B, A) picture of the character; parts: label map; sk: joints in the same pixels."""
+def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: float = 0.86, without=()) -> Puppet:
+    """rgba: uint8 (R, G, B, A) picture of the character; parts: label map; sk: joints in the same pixels.
+    without: limbs (names of LIMB) that this character does not have; none is made up for it."""
     H, W = parts.shape
     alpha = rgba[..., 3].astype(np.float32) / 255
     rgb = rgba[..., :3].astype(np.float32) / 255
@@ -369,6 +370,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     thick = np.mean([half_width((parts == t) & solid, sk[f"{s}_hip"], sk[f"{s}_knee"], 0.035 * height) for s, t in (("l", THIGH_L), ("r", THIGH_R))])
     one_skin = view == "front" and grown_together(rgb, solid, parts, thick)
     for name, (labels, chain) in LIMB.items():
+        if name in without:
+            continue
         own = np.isin(parts, labels) & (alpha > 0.05)
         joints = np.stack([sk[c] for c in chain])
         r0 = half_width(np.isin(parts, labels[:1]) & solid, joints[0], joints[1], 0.035 * height)

@@ -26,6 +26,7 @@ sys.path.insert(0, str(HERE.parent))
 OUT = ROOT / ".work" / "out" / "demo"
 KINDS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"RIFF": ".webp"}
 LIMIT = 25 * 1024 * 1024
+LIMBS = ("left-arm", "right-arm", "left-leg", "right-leg")
 
 jobs: dict = {}
 todo: queue.Queue = queue.Queue()
@@ -49,7 +50,7 @@ def worker(a):
         job = jobs[key]
         try:
             t = time.time()
-            c, shows, walk = studio.run(job["file"], say=job["steps"].append, seed=job["seed"])
+            c, shows, walk = studio.run(job["file"], say=job["steps"].append, seed=job["seed"], without=job["without"])
             c["title"] = re.sub(r"_\d{6}$", "", c["name"]).replace("_", " ")
             job["steps"].append("Writing the videos and the game")
             info = A.save(c, shows, OUT, time.time() - t, walk)
@@ -62,14 +63,14 @@ def worker(a):
             job.update(done=True, error=f"{type(e).__name__}: {e}")
 
 
-def start(name: str, kind: str, data: bytes, seed=None) -> dict:
-    """Put one picture into the queue."""
+def start(name: str, kind: str, data: bytes, seed=None, without=()) -> dict:
+    """Put one picture into the queue. without: arms and legs that the character does not have."""
     name = f"{name}_{time.strftime('%H%M%S')}"
     f = OUT / "given" / f"{name}{kind}"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_bytes(data)
     wait = [] if ready.is_set() else ["Loading the models (only once, at the start)"]
-    jobs[name] = {"file": f, "seed": seed, "steps": wait or (["Waiting for its turn"] if not todo.empty() else []), "done": False}
+    jobs[name] = {"file": f, "seed": seed, "without": list(without), "steps": wait or (["Waiting for its turn"] if not todo.empty() else []), "done": False}
     todo.put(name)
     return {"id": name}
 
@@ -78,7 +79,11 @@ def again(name: str) -> dict:
     """The same picture with the next random start: the drawing model makes another side view."""
     given, what = next((p for p in (OUT / "given").glob("*") if p.stem == name), None), re.sub(r"_\d{6}$", "", name)
     tried = [json.loads(p.read_text()).get("seed", 5) for p in OUT.glob("*/info.json") if re.sub(r"_\d{6}$", "", p.parent.name) == what]
-    return start(what, given.suffix, given.read_bytes(), max(tried) + 1) if given and tried else {"error": "this picture is not here any more"}
+    if not given or not tried:
+        return {"error": "this picture is not here any more"}
+    before = OUT / name / "info.json"
+    without = json.loads(before.read_text()).get("without", ()) if before.exists() else ()
+    return start(what, given.suffix, given.read_bytes(), max(tried) + 1, without)
 
 
 def gallery() -> list:
@@ -125,7 +130,7 @@ class Page(BaseHTTPRequestHandler):
         if kind is None:
             return self.answer({"error": "please use a PNG, JPG or WEBP picture"}, code=400)
         name = re.sub(r"[^A-Za-z0-9]+", "_", pathlib.Path(q.get("name", ["character"])[0]).stem).strip("_")[:40] or "character"
-        self.answer(start(name, kind, data))
+        self.answer(start(name, kind, data, without=[w for w in LIMBS if w in q.get("without", ())]))
 
     def log_message(self, *a):
         pass

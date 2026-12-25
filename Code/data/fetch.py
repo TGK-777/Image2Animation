@@ -26,7 +26,7 @@ WALKS = ("Neutral Old Zombie Robot Dinosaur Penguin Cat Superman Monk Heavyset C
          "Drunk Tiptoe Skip HighKnees BigSteps FairySteps Angry Stiff WalkingStickRight Crouched BeatChest Flapping Aeroplane "
          "Akimbo LeanBack Roadrunner Star WildArms HandsInPockets GracefulArms BouncyLeft DuckFoot BentForward SwingShoulders "
          "WiggleHips Rushed LimpLeft InTheDark WideLegs TwoFootJump WhirlArms Teapot Waving KarateChop").split()
-STYLE_FILES = [f"{s}_FW" for s in WALKS] + ["Neutral_ID", "Neutral_FR", "Old_ID", "Zombie_ID", "Superman_FR", "Cat_FR", "Robot_ID"]
+STYLE_FILES = [f"{s}_FW" for s in WALKS] + ["Neutral_ID", "Neutral_FR", "Old_ID", "Zombie_ID", "Superman_FR", "Cat_FR", "Robot_ID", "LeftHop_FW", "LeftHop_FR"]
 CMU = "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/{folder}/{clip}.bvh"
 AVATARS = "https://raw.githubusercontent.com/ToxSam/open-source-avatars/main/data/avatars/{name}.json"
 COLLECTIONS = {"100avatars-r1": None, "100avatars-r2": None, "100avatars-r3": None, "xmas-chibis": None,

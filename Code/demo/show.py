@@ -4,7 +4,7 @@
   python Code/demo/show.py record --set cast            12 characters made from a sentence, for showing only (cast.py)
   python Code/demo/show.py record --set real --n 16     the first 16 drawings of the real test list, not chosen by us
   python Code/demo/show.py record --set synthetic --n 8 the first 8 of the 3D test characters
-  python Code/demo/show.py figures [names]              hero cast steps old_new in_out real cheat turn turn_real parts failures play
+  python Code/demo/show.py figures [names]              hero cast steps old_new in_out real cheat turn turn_real parts failures limbs play
 
 Recordings: .work/out/show/<set>/<name>.pkl. Figures: Visuals/final. Nothing in a figure is drawn or corrected by hand.
 """
@@ -315,6 +315,26 @@ def failures(n=4):
     cv2.imwrite(str(OUT / "failures.png"), np.hstack([x for c in cells for x in (c, gap)][:-1])[..., ::-1])
 
 
+def limbs(across=4):
+    """All 3D characters of the test with limbs taken off (limbs.py): the picture, a moment of the walk when the program was not told, and when it was."""
+    import limbs as L
+    import motion_eval as ME
+    import turn_eval as TE
+
+    def whole(rgba):
+        ys, xs = np.nonzero(rgba[..., 3] > 12)
+        return fit(film.over(rgba[max(ys.min() - 4, 0):ys.max() + 4, max(xs.min() - 4, 0):xs.max() + 4], WHITE), w, h)
+
+    w, h, cells = 150, 230, []
+    for r in (r for r in L.characters() if r["kind"] == "synthetic"):
+        three = np.hstack([whole(TE.read(L.DATA / r["file"])), *(whole(ME.split(L.OUT / way / r["name"] / "walk.png")[4]) for way in ("not_told", "told"))])
+        top = np.full((62, 3 * w, 3), 255, np.uint8)
+        top = write(top, [("without " + r["without"].replace("-", " "), 1.5 * w, 2, 24, True, INK), *((t, (k + 0.5) * w, 36, 18, False, MUTED) for k, t in enumerate(("picture", "not told", "told")))])
+        cells.append(cv2.copyMakeBorder(np.vstack([top, three]), 6, 14, 14, 14, cv2.BORDER_CONSTANT, value=WHITE))
+    rows = [np.hstack(cells[k:k + across]) for k in range(0, len(cells), across)]
+    cv2.imwrite(str(OUT / "limbs.png"), np.vstack(rows)[..., ::-1])
+
+
 def parts(n=4, seed=2):
     """Body parts on 3D test characters taken at random: picture, true parts, parts found by our network."""
     import animate_character as A
@@ -345,7 +365,7 @@ def play(name="char01_cartoon_adventurer", folder=ROOT / "out"):
 
 
 ALL = {"hero": hero, "cast": cast, "steps": steps, "old_new": old_new, "in_out": in_out, "real": real, "cheat": cheat, "turn": turn, "turn_real": turn_real, "parts": parts,
-       "failures": failures, "play": play}
+       "failures": failures, "limbs": limbs, "play": play}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
