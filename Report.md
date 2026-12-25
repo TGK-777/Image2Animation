@@ -240,8 +240,11 @@ mistake cannot come back unseen.
 | An arm that touched the body stayed glued to it | one sheet of triangles | layers, hidden parts filled in |
 | Feet slid while the character waved | motion copied as angles only | standing feet are held in place |
 | Robes tore, a staff bent like rubber | parts were judged pixel by pixel | rules for cloth and for things in the hand |
+| The trained model drew almost like the untrained one | the training had been added into weights rounded to 8 bits; <!-- n:rounding.lost -->58%<!-- end --> of it was rounded away (`Results/turn/rounding.json`) | the training stays beside the weights |
+| Light figures came out pale, white hair vanished | the model turns a green or dark grey background white | light grey behind figures with white in them, it is kept; white on white is cut out like a given picture |
+| Pieces of an outline stayed on the body when the arm moved | the line between two parts was shared out to both | the whole line goes with the part in front |
 | Limbs bent beside their real joints | the drawing model follows the asked pose only roughly | the joints are moved onto the drawn limbs; the parts network practises with turned skeletons |
-| A cape was carried around by the arm | it was counted as arm, leg or body | a cape is a layer of its own, behind the legs |
+| A cape was carried around by the arm | it was counted as arm, leg or body | a cape is a layer of its own, behind the legs; from the side it hangs from the shoulder |
 | White paper stayed closed in between arm and body | the cut-out looked at the outer outline only | closed-in spots of exactly the background colour are removed |
 | The outline was open where an arm lifted off | the line belonged to both parts | the missing line is completed |
 | A crack opened at the hip and a line crossed the belly | leg and body were cut along one sharp edge | the leg goes on under the body, and the edge keeps the picture's own pixels |

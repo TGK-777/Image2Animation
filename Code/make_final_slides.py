@@ -243,7 +243,7 @@ def build() -> FinalDeck:
               ["The untrained model followed the skeleton only loosely", "it never saw our skeleton pictures", "trained on 7,604 pairs", f"joints in place {pct(N.turn_value('untrained', 'side', 'pck@0.1'))} → {pct(N.turn_value('ours', 'side', 'pck@0.1'))}"],
               ["Feet slid while the character waved", "motion copied as angles only", "standing feet are held in place", "automatic test"],
               ["Robes tore, a staff bent like rubber", "parts judged pixel by pixel", "rules for cloth and for things in the hand", "automatic test"],
-              ["Outlines open where an arm lifts off", "the line belonged to both parts", "the missing line is completed", "by eye, 24 drawings"],
+              ["The trained model drew almost like the untrained one", "its training was added into rounded weights", "it stays beside the weights", f"lost while drawing: {N.values().get('rounding.lost', '?')} → nothing"],
               ["Pale pencil drawings lost their arms", "the line was as light as the paper", "faint pencil is strengthened first", "automatic test"]]
     d.table(s, rounds, 0.6, 1.6, 12.13, [3.5, 2.8, 3.4, 2.9], 15, 0.66, first_bold=True)
 

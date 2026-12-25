@@ -331,6 +331,8 @@ def values() -> dict:
         if speed(way):
             out[f"{k}.seconds"], out[f"{k}.gb"], out[f"{k}.loading"] = (f"{speed(way)['seconds_median']:.0f}", f"{speed(way)['card_gb_most']:.1f}", f"{speed(way)['loading_seconds']:.0f}")
     c, q = load("motion/choice.json"), load("turn/side_rule.json")
+    if r := load("turn/rounding.json"):
+        out["rounding.lost"], out["rounding.kept_16"] = f"{100 * (1 - r['kept_8_bit']):.0f}%", f"{100 * r['kept_16_bit']:.0f}%"
     if c:
         out["choice.right"], out["choice.same"], out["choice.pictures"] = pct(c["right"]), pct(c["always_the_same_answer"]), str(c["pictures"])
     if q:

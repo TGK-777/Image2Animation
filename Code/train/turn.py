@@ -3,6 +3,7 @@
   python Code/train/turn.py cache --split train       pictures -> latents, once
   python Code/train/turn.py train --name turn1 --steps 4000
   python Code/train/turn.py facts --name turn1        steps, hours, memory -> Results/turn/training.json
+  python Code/train/turn.py rounding --name turn1     what is lost when the training is added into rounded weights -> Results/turn/rounding.json
   python Code/train/turn.py check --name turn1        error on held-out characters at every 500 steps -> Results/turn/heldout_loss.json
   python Code/train/turn.py look  --name turn1        pictures of held-out characters, with the 4-step model
 
@@ -313,6 +314,37 @@ def facts(a):
     print({k: v for k, v in res.items() if k != "loss"})
 
 
+def rounding(a):
+    """How much of the training would be left if it were added into the weights, as is usual -> Results/turn/rounding.json."""
+    from safetensors import safe_open
+    lora = pathlib.Path(a.lora) if a.lora else newest(a.name)
+    change = K.load_lora(lora)
+    layers = sorted({n.rsplit(".", 1)[0] for n in change})
+    where = {}
+    for f in (K.FAST / "transformer").glob("*.safetensors"):
+        with safe_open(f, "pt") as t:
+            where |= dict.fromkeys(t.keys(), f)
+    kept, wrong, size, small = {"8": 0.0, "16": 0.0}, {"8": 0.0, "16": 0.0}, 0.0, []
+    looked = layers[:: max(1, len(layers) // a.n)]
+    for n in looked:
+        with safe_open(where[n + ".weight"], "pt") as t:
+            w = t.get_tensor(n + ".weight").to(torch.bfloat16)
+        d = change[n + ".up"] @ change[n + ".down"]
+        rest = lambda x: (lambda q, s: q.to(torch.float32) * s.float())(*K.in_8_bits(x))
+        before = rest(w)
+        size += (d * d).sum().item()
+        small.append((d.abs().mean() / w.float().abs().mean()).item())
+        for bits, e in (("8", rest(before + d) - before), ("16", (w.float() + d).to(torch.bfloat16).float() - w.float())):
+            kept[bits] += (e * d).sum().item()
+            wrong[bits] += ((e - d) ** 2).sum().item()
+    res = {"step": int("".join(c for c in lora.stem if c.isdigit()) or 0), "layers": len(looked), "of": len(layers),
+           "change_to_weight": round(float(np.median(small)), 4),
+           **{f"kept_{b}_bit": round(kept[b] / size, 3) for b in kept}, **{f"wrong_{b}_bit": round((wrong[b] / size) ** 0.5, 3) for b in wrong}}
+    f = ROOT / "Results" / "turn" / "rounding.json"
+    f.write_text(json.dumps(res, indent=1))
+    print(res)
+
+
 def look(a):
     """Front picture | skeleton | drawn by the model | true picture, for held-out characters."""
     rows = labels("test")[: a.n]
@@ -343,7 +375,7 @@ def look(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("job", choices=["cache", "train", "facts", "check", "look", "text"])
+    ap.add_argument("job", choices=["cache", "train", "facts", "rounding", "check", "look", "text"])
     ap.add_argument("--split", default="train")
     ap.add_argument("--name", default="turn1")
     ap.add_argument("--steps", type=int, default=4000)
@@ -373,4 +405,4 @@ if __name__ == "__main__":
         for k, p in {**K.PROMPTS, "empty": ""}.items():
             print(k, tuple(K.text_embedding(p).shape))
     else:
-        {"train": train, "facts": facts, "check": check, "look": look}[a.job](a)
+        {"train": train, "facts": facts, "rounding": rounding, "check": check, "look": look}[a.job](a)

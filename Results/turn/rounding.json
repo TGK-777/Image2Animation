@@ -1,0 +1,10 @@
+{
+ "step": 1750,
+ "layers": 14,
+ "of": 70,
+ "change_to_weight": 0.0078,
+ "kept_8_bit": 0.416,
+ "kept_16_bit": 0.997,
+ "wrong_8_bit": 0.883,
+ "wrong_16_bit": 0.185
+}
