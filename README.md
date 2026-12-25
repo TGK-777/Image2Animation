@@ -224,9 +224,10 @@ asks for: [Data/SOURCES.md](Data/SOURCES.md).
   characters is in a training pair. But 8 of them come from a series whose bodies also occur in the training, with other
   clothes ([sisters.json](Results/turn/sisters.json)), so the results are also given without them.
 - **Tuned on other drawings.** The 40 test drawings were taken by a rule written down before any result
-  (`Code/eval/real_set.py`). For looking and tuning we used 24 other drawings and some validation drawings. Two exceptions:
-  one test drawing made the program stop, and we repaired that; and we had seen test results of the untrained model before
-  the last rules (joints on the drawn limbs, capes and hems, background colour) were written.
+  (`Code/eval/real_set.py`). For looking and tuning we used 24 other drawings and some validation drawings. Three
+  exceptions: one test drawing made the program stop and one stick figure lost its back line, and we repaired both; and we
+  had seen test results of the untrained model before the last rules (joints on the drawn limbs, capes and hems, background
+  colour) were written.
 
 ## Models and training
 

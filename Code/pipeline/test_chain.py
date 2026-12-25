@@ -190,6 +190,21 @@ def test_a_thin_arm_with_a_big_hand_stays_whole():
     assert np.mean(on) > 0.95 and PA._pieces(np.isin(out, (PA.UARM_R, PA.FARM_R))) == 1
 
 
+def test_a_stick_figure_keeps_its_back():
+    """Everything but the head is one line of 2 pixels: none of it may be taken for a sliver of an outline."""
+    rest, foot = side()
+    sk = SS.in_pose(rest, library.open_pose("side"), "side", 560, foot)
+    labels, at = np.zeros((620, 400), np.uint8), lambda j: tuple(int(v) for v in sk[j])
+    for bone in (*PA.BONES.items(), (PA.TORSO, ("neck", "pelvis")), (PA.HEAD, ("head_c", "neck"))):
+        cv2.line(labels, at(bone[1][0]), at(bone[1][1]), int(bone[0]), 1)
+    labels = cv2.dilate(labels, np.ones((2, 2), np.uint8))
+    cv2.circle(labels, at("head_c"), 42, int(PA.HEAD), -1)
+    rgba = np.dstack([np.full((*labels.shape, 3), 30, np.uint8), ((labels > 0) * 255).astype(np.uint8)])
+    body = P.build(rgba, labels, sk, "side").layers["body"].tex[..., 3]
+    rows = np.arange(int(sk["neck"][1]) + 5, int(sk["pelvis"][1]) - 5)
+    assert (body[rows].max(1) > 0.5).mean() > 0.95
+
+
 def test_the_old_walk_was_one_fixed_motion():
     """What the first version did: the same formula for everybody. Two different bodies, the same movement."""
     def kp(sk):

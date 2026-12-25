@@ -71,6 +71,18 @@ Nobody knows the true side view of a drawing, so two other questions were asked:
 
 Finding the original by guessing: 2.5%. Source: `Results/turn/real_test.json`
 
+## Learning or memorising
+
+The same pairs and the same noise at every saved step, 60 pairs each.
+
+| Training steps | 0 | 500 | 1,000 | 1,500 | 2,000 | 2,500 | 3,000 |
+|---|---|---|---|---|---|---|---|
+| Error on characters never trained on | 0.25825 | 0.20871 | 0.20312 | 0.20133 | 0.19891 | 0.19713 | 0.19693 |
+| Error on training characters | 0.2657 | 0.22141 | 0.216 | 0.21253 | 0.20988 | 0.20842 | 0.20758 |
+
+The training pairs have the same views, poses and drawing styles as the others, but their characters were reshaped more often: compare each row with its own first number.
+Source: `Results/turn/heldout_loss.json`
+
 ## The other parts of the chain
 
 | What | Measure | Ours | Compared with | File in `Results` |

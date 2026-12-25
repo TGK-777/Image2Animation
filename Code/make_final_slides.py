@@ -132,7 +132,7 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 7
     s = d.slide("Four sources of data, split by character", notes=(
         "Real and synthetic results are never mixed. The split is by character, not by picture: none of the 38 test characters appears in the 7,604 pairs. The 40 real test drawings were taken at random from the public test split, among those that are complete, upright and at least 300 pixels tall. "
-        "For tuning by eye we used 24 other drawings. Two exceptions, to be exact: one test drawing made the program stop, and we repaired that; and we had seen test results of the untrained model before the last rules (joints on the limbs, capes and hems, background colour) were written. "
+        "For tuning by eye we used 24 other drawings. Three exceptions, to be exact: one test drawing made the program stop and one stick figure lost its back line, and we repaired both; and we had seen test results of the untrained model before the last rules (joints on the limbs, capes and hems, background colour) were written. "
         "Eight of the 38 3D characters have the same body as characters in the training, in other clothes. We therefore also give the numbers without them."))
     d.table(s, [["Source", "Used for", "Size", "Licence"],
                 ["Amateur Drawings (Meta), real drawings", "joints; test on real drawings", "6,059 train, 566 validation, 1,176 test; 40 of them for the animation test", "labels CC BY-NC 4.0"],

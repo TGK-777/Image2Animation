@@ -94,8 +94,8 @@ results below are therefore also given without these 8.
 | What is trained | LoRA of rank 32 on all attention and feed-forward layers, 38.8 million numbers | the whole network, 24.5 million numbers |
 | Loss | flow matching (the model predicts the direction from noise to picture), the figure counts 4 times the background | cross-entropy + 0.5 x Dice |
 | Optimiser | AdamW, learning rate 0.0001 with a cosine, 2 pairs per step | AdamW, 0.0006 one-cycle, 5 pictures per step |
-| Length | 3,000 steps, fixed before training; <!-- n:training.hours -->?<!-- end --> hours on one RTX 4080 | 3 epochs |
-| Number format | LoRA in 32 bits. The frozen weights in 16 bits for <!-- n:training.16 -->?<!-- end --> steps and in 8 bits for <!-- n:training.8 -->?<!-- end -->, when other work needed the card | 32 bits, calculated in 16 |
+| Length | 3,000 steps, fixed before training; <!-- n:training.hours -->3.1<!-- end --> hours on one RTX 4080 | 3 epochs |
+| Number format | LoRA in 32 bits. The frozen weights in 16 bits for <!-- n:training.16 -->2,025<!-- end --> steps and in 8 bits for <!-- n:training.8 -->975<!-- end -->, when other work needed the card | 32 bits, calculated in 16 |
 | Used checkpoint | the running average at the last step; **nothing was chosen on test characters** | the last epoch |
 | Against overfitting | held-out characters measured at every 500 steps with the same noise | disturbed skeletons, colours, sizes |
 
@@ -241,7 +241,7 @@ mistake cannot come back unseen.
 | An arm that touched the body stayed glued to it | one sheet of triangles | layers, hidden parts filled in |
 | Feet slid while the character waved | motion copied as angles only | standing feet are held in place |
 | Robes tore, a staff bent like rubber | parts were judged pixel by pixel | rules for cloth and for things in the hand |
-| The trained model drew almost like the untrained one | the training had been added into weights rounded to 8 bits; <!-- n:rounding.lost -->58%<!-- end --> of it was rounded away (`Results/turn/rounding.json`) | the training stays beside the weights |
+| The trained model drew almost like the untrained one | the training had been added into weights rounded to 8 bits; <!-- n:rounding.lost -->55%<!-- end --> of it was rounded away (`Results/turn/rounding.json`) | the training stays beside the weights |
 | Light figures came out pale, white hair vanished | the model turns a green or dark grey background white | light grey behind figures with white in them, it is kept; white on white is cut out like a given picture |
 | Pieces of an outline stayed on the body when the arm moved | the line between two parts was shared out to both | the whole line goes with the part in front |
 | Corners of a tunic swung with the leg | the leg took a strip of everything that touches it along | where a hem is drawn, the strip is only as wide as the leg, and the line stays on the tunic |
@@ -256,6 +256,7 @@ mistake cannot come back unseen.
 | Pale pencil drawings lost their arms | the line was as light as the paper | faint pencil is strengthened first |
 | The edge of a shadow on the photo became part of the drawing | it is darker than the paper, like ink | a dark area that begins at a corner of the photo and has the tint of the paper is evened out first |
 | A picture with a Hebrew file name could not be opened | the image library knows only English names on Windows | files are read by our own code and handed to it |
+| A stick figure lost its back | lines that thin were dropped as leftovers of an outline | where the back itself is only a line, nothing is dropped |
 | One drawing made the program stop | hand and elbow found on the same spot | every bone has a least length, a stretch has a limit |
 
 ## 7. The joint finder
@@ -321,10 +322,11 @@ All tables, per joint and per set: [Results/pose_eval/table.md](Results/pose_eva
 - Joints on finished frames come from our own joint finder. It was trained on drawings and generated pictures, never on
   frames of any system compared here. But the same network also places the joints of the puppet, so a mistake it makes on a
   character can repeat itself in the measurement.
-- The test drawings were not used for tuning, with two exceptions. One of them (number 35) made the program stop, and we
-  repaired that, so "ran to the end" is not a blind number. And we had seen test results of the untrained model before the
-  last rules (joints on the drawn limbs, capes and hems, background colour) were written; those were chosen on the tuning
-  pictures only.
+- The test drawings were not used for tuning, with three exceptions. One of them (number 35) made the program stop, and we
+  repaired that, so "ran to the end" is not a blind number. A second one (number 07, a stick figure) lost the line of its
+  back in the side view, and we repaired that too; no other test picture changed. And we had seen test results of the
+  untrained model before the last rules (joints on the drawn limbs, capes and hems, background colour) were written; those
+  were chosen on the tuning pictures only.
 
 ## References
 

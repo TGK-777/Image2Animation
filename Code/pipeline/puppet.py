@@ -464,7 +464,10 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     core = cv2.morphologyEx((body & solid).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8), iterations=max(1, int(rim / 4)))
     n, lab, stats, _ = cv2.connectedComponentsWithStats(core, connectivity=8)
     big = np.isin(lab, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 0.002 * solid.sum()])
-    body &= cv2.dilate(big.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(2, int(rim / 2))) > 0
+    kept = body & (cv2.dilate(big.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(2, int(rim / 2))) > 0)
+    trunk = slice(*sorted(int(np.clip(sk[j][1], 0, H)) for j in ("neck", "pelvis")))
+    if kept[trunk].any(1).sum() > 0.5 * body[trunk].any(1).sum():  # else the back itself is only a thin line: a stick figure
+        body = kept
     closed = (body & solid).astype(np.uint8)
     hangs = parts == CAPE
     caped = hangs.sum() > 0.002 * solid.sum()
