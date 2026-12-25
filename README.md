@@ -60,7 +60,8 @@ two-legged figure per picture, seen from the front, in any drawing style.
 | 6. Build a layered puppet and move it with a recorded human motion | own bone lengths, planted feet, 52 motions | ours; recordings from CMU and 100STYLE |
 
 - **Nothing is redrawn between frames.** The side view is drawn once and then moved, so colours and details cannot flicker.
-- **Waving and dancing** are seen from the front. If the arms are free, the character's own picture moves, untouched.
+- **Waving and dancing** are seen from the front. If the arms are free, the character's own picture moves, untouched. If not,
+  the model first draws a front view with free arms.
 - **Which motion?** SigLIP 2 compares the picture with 21 kinds of character. A knight marches, a ninja sneaks.
 
 ## Results

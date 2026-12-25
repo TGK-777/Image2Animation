@@ -26,7 +26,8 @@ show the side of the body, so the legs could only slide up and down.
 6. **Motion.** The parts become a paper puppet. A motion recorded from a person moves it, fitted to the character's own
    arm and leg lengths.
 
-For waving and dancing the character is seen from the front, and its own picture moves without being redrawn.
+For waving and dancing the character is seen from the front. If its arms are free, its own picture moves without being
+redrawn. If not, the model first draws it from the front with free arms.
 
 ## The exact prompt
 
