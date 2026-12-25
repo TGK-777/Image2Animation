@@ -8,7 +8,7 @@
 Results/motion/seeds.json: degrees away from the recorded person, for every seed and drawing; seeds that are in the file already
 stay there. Seed 5 takes the side views that motion_eval.py measured, as a check: the same numbers must come out. Only the walk is
 made; it hangs on the side view alone. Results/motion/seeds_by_eye.json: which of these walks went wrong, written by hand. Results/motion/again.json: the pictures of the steps (cut-out, joints, side view, parts) of the
-measurement against those that speed.py made later, share of the pixels that differ.
+measurement against those made later by speed.py and by the live demo, share of the pixels that differ.
 """
 from __future__ import annotations
 
@@ -111,12 +111,14 @@ def look(a):
 
 
 def again(a):
-    first, later, differ = ROOT / ".work" / "out" / "motion_eval" / "real", ROOT / ".work" / "out" / "speed", {}
-    for d in sorted(x for x in later.iterdir() if (x / "steps.png").exists() and (first / x.name / "steps.png").exists()):
-        x, y = (cv2.imread(str(f / d.name / "steps.png")).astype(int) for f in (first, later))
-        differ[d.name] = [int((x != y).any(-1).sum()), x[..., 0].size]
+    out, differ = ROOT / ".work" / "out", {"the card alone": {}, "with 3 GB of the card": {}}
+    for way, later in zip(differ, ("speed", "speed_small")):
+        for f in sorted((out / later).glob("*/steps.png")):
+            x, y = (cv2.imread(str(p)).astype(int) for p in (out / "motion_eval" / "real" / f.parent.name / "steps.png", f))
+            differ[way][f.parent.name] = [int((x != y).any(-1).sum()), x[..., 0].size]
+    both = [v for way in differ.values() for v in way.values()]
     res = {"what": "the same drawing given to the program twice, hours apart: pixels of steps.png that differ at all, and all its pixels",
-           "drawings": len(differ), "exactly_the_same": sum(n == 0 for n, _ in differ.values()), "most": round(max(n / of for n, of in differ.values()), 4), "each": differ}
+           "runs": len(both), "exactly_the_same": sum(n == 0 for n, _ in both), "most": round(max(n / of for n, of in both), 4), "each": differ}
     (ROOT / "Results" / "motion" / "again.json").write_text(json.dumps(res, indent=1))
     print(res)
 

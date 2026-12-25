@@ -209,7 +209,9 @@ def speed_words():
            f"**{a['seconds_median']:.1f} seconds** (median of {a['pictures']} real drawings, "
            f"{a['card'].replace('NVIDIA GeForce ', '')}, up to {a['card_gb_most']:.1f} GB of the card{', ' + format(a['main_memory_gb_most'], '.0f') + ' GB of main memory' if 'main_memory_gb_most' in a else ''}), after {a['loading_seconds']:.0f} seconds for loading the models once. Seconds per step: {steps}." + (f" Meanwhile: {a['note']}." if a.get("note") else ""))
     if b:
-        out += f" Beside other programs, with only {b['card_gb_most']:.1f} GB of the card: {b['seconds_median']:.1f} seconds."
+        out += (f"\n\nWith only {b['card_gb_most']:.1f} GB of the card" + (f" ({b['note']})" if b.get("note") else "") + ": "
+                + (f"{b['seconds_median']:.0f} seconds for the one drawing that was tried" if b["pictures"] == 1 else f"{b['seconds_median']:.0f} seconds (median of {b['pictures']} drawings)")
+                + f", with {b['main_memory_gb_most']:.0f} GB of main memory.")
     return out + "\n"
 
 
@@ -399,7 +401,7 @@ def seed_words() -> str:
                    ["Went wrong, judged by eye ↓", *(f"{v[s]} of {d['drawings']}" for s in (first, *others))]])
             + f"\n- A single drawing can come out better or worse: {num(d['between_seeds'])} degrees between its best and its worst walk, on average.\n"
             + f"- The same {v['always']} drawings went wrong all three times: there the reason lies in the picture or its cut-out, not in bad luck. Only {v['repaired']} of the {v[first]} first failures came out well enough with another seed (`Results/motion/seeds_by_eye.json`).\n"
-            + (f"- The same seed gives the same pictures: {g['drawings']} drawings run again hours later, {g['exactly_the_same']} exactly the same, the others with at most {100 * g['most']:.1f}% of the pixels changed.\n" if g else ""))
+            + (f"- The same seed gives nearly the same pictures: of {g['runs']} runs repeated hours later {g['exactly_the_same']} came out exactly the same, the others with at most {100 * g['most']:.1f}% of the pixels changed.\n" if g else ""))
 
 
 def values() -> dict:
@@ -451,7 +453,7 @@ def values() -> dict:
         for k, name in (("all", ""), ("others", "special_"), ("people", "people_")):
             out |= {f"choice_real.{name}right": str(d[k]["right"]), f"choice_real.{name}same": str(d[k]["always_the_same_answer"]), f"choice_real.{name}all": str(d[k]["drawings"])}
     if g := load("motion/again.json"):
-        out |= {"again.drawings": str(g["drawings"]), "again.same": str(g["exactly_the_same"]), "again.most": f"{100 * g['most']:.1f}%"}
+        out |= {"again.runs": str(g["runs"]), "again.same": str(g["exactly_the_same"]), "again.most": f"{100 * g['most']:.1f}%"}
     if d := load("motion/seeds.json"):
         out |= {f"seeds.{k}": num(x) for k, x in d["mean"].items()} | {"seeds.between": num(d["between_seeds"])} | {f"seeds.wrong.{k}": str(x) for k, x in seed_verdicts().items()}
     f = load("motion/failures.json")

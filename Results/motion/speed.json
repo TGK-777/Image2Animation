@@ -46,5 +46,33 @@
   "front_view_drawn_for": 8,
   "card_gb_most": 6.5,
   "main_memory_gb_most": 15.8
+ },
+ "beside others": {
+  "card": "NVIDIA GeForce RTX 4080",
+  "pictures": 1,
+  "motions": "standing, a walk, run, jump, wave and, for most characters, an action",
+  "motions_each": [
+   5
+  ],
+  "films_each": [
+   4
+  ],
+  "loading_seconds": 100.6,
+  "seconds_median": 75.6,
+  "seconds_each": [
+   75.6
+  ],
+  "steps_seconds_median": {
+   "cut out, joints": 1.9,
+   "choose the motions": 2.7,
+   "side view": 45.0,
+   "front view": 4.2,
+   "all motions": 7.4,
+   "write all files": 14.4
+  },
+  "front_view_drawn_for": 1,
+  "card_gb_most": 3.0,
+  "main_memory_gb_most": 11.1,
+  "note": "another training was running on the same card"
  }
 }

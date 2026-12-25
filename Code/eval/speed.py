@@ -47,12 +47,12 @@ def main():
     t = time.time()
     studio = A.Studio(a.lora, a.parts)
     studio.warm()
-    loading, each, spent, motions, films = time.time() - t, [], {}, [], []
+    loading, each, spent, motions, films, out = time.time() - t, [], {}, [], [], ROOT / ".work" / "out" / ("speed_small" if a.card_gb else "speed")
     for name, path in list(TE.pictures("real").items())[: a.n]:
         marks = []
         c, shows, walk = studio.run(path, say=lambda w: marks.append((time.time(), w)))
         marks.append((time.time(), "Writing"))
-        A.save(c, shows, ROOT / ".work" / "out" / "speed", 0, walk)
+        A.save(c, shows, out, 0, walk)
         marks.append((time.time(), ""))
         for (t0, w), (t1, _) in zip(marks, marks[1:]):
             k = next((v for q, v in STEPS.items() if w.startswith(q)), None)
@@ -60,7 +60,7 @@ def main():
             spent[k or "other"][name] += t1 - t0
         each.append(marks[-1][0] - marks[0][0])
         motions.append(len(shows))
-        films.append(sum((ROOT / ".work" / "out" / "speed" / c["name"] / f"{s['motion']}.mp4").exists() for s in shows))
+        films.append(sum((out / c["name"] / f"{s['motion']}.mp4").exists() for s in shows))
         print(name, [s["motion"] for s in shows], f"{each[-1]:.1f} s", flush=True)
         if time.time() - t > 60 * a.minutes:
             break
