@@ -10,7 +10,30 @@ import cv2
 import numpy as np
 
 
-def flatten(rgb: np.ndarray) -> np.ndarray:
+def _shadow(rest: np.ndarray) -> np.ndarray:
+    """How much light is left in a hard shadow, per pixel and colour (1 = no shadow). rest: the picture divided by its paper.
+
+    The shadow of a phone or a hand, or the table beside the sheet, fills a corner of the photo and has the paper's own tint,
+    only darker. Closing removes the thin lines on it and leaves its edge where it is."""
+    h, w = rest.shape[:2]
+    r, e = max(3, round(0.04 * max(h, w))), max(2, round(0.015 * max(h, w)))
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    soft = cv2.copyMakeBorder(cv2.GaussianBlur(rest, (0, 0), 1), r, r, r, r, cv2.BORDER_REPLICATE)
+    near = np.clip(cv2.morphologyEx(soft, cv2.MORPH_CLOSE, k)[r:-r, r:-r], 0.05, 1)
+    light = np.ones_like(near)
+    for y, x in ((e, e), (e, w - 1 - e), (h - 1 - e, e), (h - 1 - e, w - 1 - e)):
+        dark = 1 - near[y, x]
+        if not 0.1 < dark.max() < 0.75 or np.ptp(dark) > 0.3:
+            continue
+        depth = (1 - near) @ dark / (dark @ dark)
+        tint = np.linalg.norm(1 - near - depth[..., None] * dark, axis=2)
+        _, lab = cv2.connectedComponents(((depth > 0.06) & (depth < 1.35) & (tint < 0.07)).astype(np.uint8))
+        if lab[y, x]:
+            light = np.where((lab == lab[y, x])[..., None], near, light)
+    return light
+
+
+def flatten(rgb: np.ndarray, shadows: bool = True) -> np.ndarray:
     """The drawing as if the paper were evenly lit and white (float RGB, 0..1)."""
     small = 300 / max(rgb.shape[:2])
     x = cv2.resize(rgb, None, fx=small, fy=small, interpolation=cv2.INTER_AREA).astype(np.float32) / 255
@@ -29,6 +52,12 @@ def flatten(rgb: np.ndarray) -> np.ndarray:
         t = max(0.02, 1.2 * spread)
         weight = np.where(edge, 1.0, 0.4) * np.where((r > -t).all(1) & (abs(r) < 4 * t).all(1), 1.0, 0.004)
     paper = np.maximum((A @ M).reshape(h, w, 3), 0.25 * np.percentile(y, 90, axis=0)).astype(np.float32)
+    full = rgb.astype(np.float32) / 255
+    if shadows:
+        light = _shadow(full / np.maximum(cv2.resize(paper, rgb.shape[1::-1], interpolation=cv2.INTER_CUBIC), 0.1))
+        if light.min() < 1:
+            full /= light
+            x = cv2.resize(full, (w, h), interpolation=cv2.INTER_AREA)
     # Folds and soft shadows: a local correction, but never more than 14%, so that painted areas stay painted.
     rest = (x / paper)
     grey = rest.min(2)
@@ -36,7 +65,7 @@ def flatten(rgb: np.ndarray) -> np.ndarray:
     near = cv2.GaussianBlur(cv2.morphologyEx(np.clip(grey, 0, 1.1), cv2.MORPH_CLOSE, k), (0, 0), 6)
     paper = paper * np.clip(np.where(near > 0.80, near, 1.0), 0.86, 1.1)[..., None]
     paper = cv2.resize(cv2.GaussianBlur(paper, (0, 0), 3), rgb.shape[1::-1], interpolation=cv2.INTER_CUBIC)
-    return np.clip(rgb.astype(np.float32) / 255 / np.maximum(paper, 0.1), 0, 1)
+    return np.clip(full / np.maximum(paper, 0.1), 0, 1)
 
 
 def ink(flat: np.ndarray) -> np.ndarray:
@@ -50,7 +79,7 @@ def is_paper(rgb: np.ndarray) -> bool:
     """A photo or scan of a drawing: most of the border is one light, colourless surface."""
     h, w = rgb.shape[:2]
     b = max(4, int(0.05 * min(h, w)))
-    flat = flatten(rgb)
+    flat = flatten(rgb, shadows=False)
     border = np.zeros((h, w), bool)
     border[:b], border[-b:], border[:, :b], border[:, -b:] = True, True, True, True
     clean = ink(flat)[border] < 0.17
@@ -64,6 +93,17 @@ def _threshold(i: np.ndarray) -> float:
     middle = np.median(i)
     grain = np.median(np.abs(i - middle))  # smooth paper allows a lower threshold, for faint pencil
     return float(np.clip(min(0.55 * t / 255 + 0.45 * noise, 0.3, max(middle + 9 * grain, 0.075)), noise + 0.05, 0.35))
+
+
+def _faint(i: np.ndarray, t: float) -> np.ndarray:
+    """Ink of a very faint pencil: weaker places count when they carry on a line that is sure."""
+    soft = cv2.GaussianBlur(i, (0, 0), 1.6)
+    middle = np.median(soft)
+    grain = np.median(np.abs(soft - middle))
+    n, lab, st, _ = cv2.connectedComponentsWithStats((soft > middle + 4.5 * grain).astype(np.uint8), connectivity=8)
+    strong = np.unique(lab[(soft > 0.75 * t)])
+    size = np.hypot(st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT])
+    return np.isin(lab, [k for k in strong if k and size[k] > 0.02 * max(i.shape)]).astype(np.uint8)
 
 
 def _drop_ruling(m: np.ndarray, i: np.ndarray) -> np.ndarray:
@@ -99,27 +139,36 @@ def cut_out(rgb: np.ndarray, net_alpha: np.ndarray | None = None, size: int = 90
     i = cv2.GaussianBlur(ink(flat), (0, 0), 0.8)
     t = _threshold(i)
     rim = np.concatenate([x[:6].reshape(-1, 3), x[-6:].reshape(-1, 3), x[:, :6].reshape(-1, 3), x[:, -6:].reshape(-1, 3)])
-    m = (i > t).astype(np.uint8)
-    if (abs(rim - np.median(rim, 0)).max(1) <= 8).mean() < 0.97:  # the lines of ruled paper would run through the rim, too
-        m = _drop_ruling(m, i)
-    n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
-    m = np.isin(lab, [k for k in range(1, n) if st[k, cv2.CC_STAT_AREA] > 2e-5 * h * w + 6]).astype(np.uint8)
-    best = None
-    for gap in (0.006, 0.012, 0.02, 0.03):  # close larger gaps only if the outline is still open
-        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(gap * h)) + 1,) * 2)
-        shut = cv2.morphologyEx(np.pad(m, 40), cv2.MORPH_CLOSE, k)
-        free = (1 - shut).astype(np.uint8)
-        cv2.floodFill(free, None, (0, 0), 2)
-        solid = (free != 2)[40:-40, 40:-40].astype(np.uint8)
-        solid = np.maximum(cv2.erode(solid, k, iterations=1), m)
-        c = _main(solid)
-        if c is None:
-            continue
-        share = m[c > 0].sum() / c.sum()  # an open outline leaves almost only ink
-        if best is None or c.sum() > 1.25 * best[0].sum():
-            best = c, share
-        if share < 0.5:
-            break
+
+    def figure(m):
+        """(everything inside the outline of the ink m, how much of it is ink itself)."""
+        if (abs(rim - np.median(rim, 0)).max(1) <= 8).mean() < 0.97:  # the lines of ruled paper would run through the rim, too
+            m = _drop_ruling(m, i)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+        m = np.isin(lab, [k for k in range(1, n) if st[k, cv2.CC_STAT_AREA] > 2e-5 * h * w + 6]).astype(np.uint8)
+        best = None
+        for gap in (0.006, 0.012, 0.02, 0.03):  # close larger gaps only if the outline is still open
+            k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(gap * h)) + 1,) * 2)
+            shut = cv2.morphologyEx(np.pad(m, 40), cv2.MORPH_CLOSE, k)
+            free = (1 - shut).astype(np.uint8)
+            cv2.floodFill(free, None, (0, 0), 2)
+            solid = (free != 2)[40:-40, 40:-40].astype(np.uint8)
+            solid = np.maximum(cv2.erode(solid, k, iterations=1), m)
+            c = _main(solid)
+            if c is None:
+                continue
+            share = m[c > 0].sum() / c.sum()  # an open outline leaves almost only ink
+            if best is None or c.sum() > 1.25 * best[0].sum():
+                best = c, share
+            if share < 0.5:
+                break
+        return best
+
+    best = figure((i > t).astype(np.uint8))
+    if t < 0.12:  # a pencil so faint that its outline has holes: follow the lines further down
+        again = figure(_faint(ink(flat), t))
+        if again and (best is None or again[0].sum() > 1.8 * best[0].sum()):
+            best = again
     if best is None:
         return None
     c = best[0]
@@ -138,10 +187,11 @@ def cut_out(rgb: np.ndarray, net_alpha: np.ndarray | None = None, size: int = 90
         white = x.astype(np.float32) / 255  # the colours are right as they are
     else:
         white = np.clip((flat - 0.12) / 0.80, 0, 1)  # paper to pure white, ink a little stronger
-        drawn = 1 - white
-        lines = drawn.max(2)[(c > 0) & (i > t)]
-        if len(lines) and (strong := np.percentile(lines, 85)) < 0.6:  # a faint pencil gets the strength of a normal one
-            white = 1 - np.clip(drawn * min(2.2, 0.6 / strong), 0, 1)
+        drawn, line = 1 - white, (c > 0) & (i > t)
+        if line.any() and np.percentile((1 - flat).max(2)[line], 85) < 0.2:  # hardly to be seen: only the grain of the paper is taken away
+            drawn = np.clip(1 - flat - 0.6 * t, 0, 1)
+        if line.any() and (strong := np.percentile(drawn.max(2)[line], 85)) < 0.6:  # a faint pencil gets the strength of a normal one
+            white = 1 - np.clip(drawn * min(2.2 if strong > 0.12 else 9, 0.6 / max(strong, 0.01)), 0, 1)
     a = np.minimum(a, rim_share(255 * np.linalg.norm(1 - white, axis=2), a > 0.02))
     white = np.where(a[..., None] > 0, 1 - (1 - white) / np.maximum(a[..., None], 0.05), white)  # its own colour, without the paper in it
     return np.dstack([white * 255, a * 255]).clip(0, 255).round().astype(np.uint8)

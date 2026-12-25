@@ -296,6 +296,43 @@ def on_white(sk, im):
     return pic, out != 2, on | line
 
 
+def outlined(strength, noise, holes=False):
+    """A figure in outline on grey paper: (photo, the true figure)."""
+    H, W = 720, 520
+    line, body = np.zeros((H, W), np.uint8), np.zeros((H, W), np.uint8)
+    for im, thick in ((body, -1), (line, 4)):
+        cv2.ellipse(im, (260, 170), (75, 90), 0, 0, 360, 1, thick)
+        cv2.polylines(im, [np.array([[200, 240], [320, 240], [350, 480], [170, 480]])], True, 1, 4) if thick > 0 else cv2.fillPoly(im, [np.array([[200, 240], [320, 240], [350, 480], [170, 480]])], 1)
+        for x in (205, 285):
+            cv2.rectangle(im, (x, 480), (x + 32, 660), 1, thick)
+    if holes:  # the pencil hardly touched the paper here and there
+        for y in range(120, 660, 45):
+            line[y:y + 7] = 0
+    grain = np.random.default_rng(0).normal(0, noise, (H, W, 1))
+    sheet = np.array([196, 188, 178.]) * (1 - strength * cv2.GaussianBlur(line.astype(np.float32), (0, 0), 1)[..., None])
+    return (sheet + grain).clip(0, 255), body > 0
+
+
+def overlap(out, true):
+    got = out[..., 3] > 100
+    return (got & true).sum() / (got | true).sum()
+
+
+def test_a_hard_shadow_on_the_paper_is_not_ink():
+    pic, true = outlined(0.8, 2)
+    y, x = np.mgrid[:pic.shape[0], :pic.shape[1]]
+    dark = np.clip((440 + 0.25 * x - y) / 6, -1, 1)[..., None] * 0.5 + 0.5  # the shadow of a hand: its edge crosses the body
+    out = paper.cut_out((pic * (dark + (1 - dark) * np.array([0.62, 0.58, 0.53]))).astype(np.uint8))
+    assert overlap(out, paper.cut_out(pic.astype(np.uint8))[..., 3] > 100) > 0.98 and overlap(out, true) > 0.9
+    inside = out[cv2.erode(true.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0][:, :3]
+    assert (inside.min(1) > 225).mean() > 0.95, "and the paper inside the figure is white, in the shadow too"
+
+
+def test_a_very_faint_pencil_line_with_holes_still_closes():
+    pic, true = outlined(0.075, 1.6, holes=True)
+    assert overlap(paper.cut_out(pic.astype(np.uint8)), true) > 0.85
+
+
 def test_background_inside_a_ring_of_arm_and_body_is_removed():
     sk, im, _ = person(arm=150)
     sk["l_elb"], sk["l_wri"] = np.array([300.0, 290]), np.array([238.0, 336])  # hand on the hip
