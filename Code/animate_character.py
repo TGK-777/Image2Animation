@@ -308,21 +308,24 @@ def main():
     names = library.load()[1]
     if wrong := [m for m in a.motions if m not in names and a.motions != ["auto"]]:
         ap.error(f"no motion is called {', '.join(wrong)}. The names: {', '.join(names)}")
-    studio, out = Studio(a.lora, a.parts), pathlib.Path(a.out)
+    studio, out, page = Studio(a.lora, a.parts), pathlib.Path(a.out), None
     for f in files:
         t = time.time()
         try:
             c, shows, walk = studio.run(f, a.motions, a.view, seed=a.seed)
-        except Trouble as e:
-            raise SystemExit(str(e)) from None
-        info = save(c, shows, out, time.time() - t, walk)
+        except Trouble as e:  # the other pictures of the folder still get their turn
+            print(e, file=sys.stderr, flush=True)
+            continue
+        info, page = save(c, shows, out, time.time() - t, walk), out / c["name"] / "play.html"
         looks = f"looks like: {c['picked']['type']} ({c['picked']['sure']:.0%} sure); " if "picked" in c else ""
         print(f"{f.name}: {looks}{', '.join(s['motion'] for s in shows)} -> {out / c['name']} ({info['seconds']} s)", flush=True)
         if "warning" in c:
             print("  " + c["warning"], flush=True)
-    if a.show and files:
+    if page is None:
+        sys.exit(1)
+    if a.show:
         import webbrowser
-        webbrowser.open((out / c["name"] / "play.html").resolve().as_uri())
+        webbrowser.open(page.resolve().as_uri())
 
 
 if __name__ == "__main__":

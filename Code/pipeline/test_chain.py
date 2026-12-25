@@ -855,3 +855,31 @@ def test_draw_it_again_starts_from_another_number(monkeypatch, tmp_path):
     job = server.jobs[server.again("cat_101010")["id"]]
     assert job["seed"] == 7 and job["file"].read_bytes() == b"cat_101010" and job["file"].name.startswith("cat_")
     assert "error" in server.again("../given/cat_101010") and "error" in server.again("dog_101010")
+
+
+def test_one_bad_picture_does_not_stop_the_others(monkeypatch, tmp_path, capsys):
+    monkeypatch.syspath_prepend(HERE.parent)
+    import animate_character as A
+    asked = []
+
+    class Studio:
+        def __init__(self, *_):
+            pass
+
+        def run(self, f, motions, view, seed):
+            asked.append((f.name, seed))
+            if f.name == "a.png":
+                raise A.Trouble("No figure was found in a.png.")
+            return {"name": f.stem}, [], "walk"
+
+    monkeypatch.setattr(A, "Studio", Studio)
+    monkeypatch.setattr(A, "save", lambda *_: {"seconds": 1})
+    for n in "ab":
+        (tmp_path / f"{n}.png").write_bytes(b"x")
+    monkeypatch.setattr(sys, "argv", ["animate_character.py", str(tmp_path), "--seed", "7"])
+    A.main()
+    assert asked == [("a.png", 7), ("b.png", 7)] and "No figure" in capsys.readouterr().err
+    monkeypatch.setattr(sys, "argv", ["animate_character.py", str(tmp_path / "a.png")])
+    with pytest.raises(SystemExit) as e:
+        A.main()
+    assert e.value.code == 1 and asked[-1] == ("a.png", 5)
