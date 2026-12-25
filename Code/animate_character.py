@@ -268,6 +268,7 @@ def main():
     ap.add_argument("--parts")
     ap.add_argument("--show", action="store_true", help="open the playable page of the last character when done")
     a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")  # the name of a picture may have letters that the code page of Windows lacks
     src = pathlib.Path(a.picture)
     files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else [src]
     studio, out = Studio(a.lora, a.parts), pathlib.Path(a.out)

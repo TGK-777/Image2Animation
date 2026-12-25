@@ -78,7 +78,7 @@ def build() -> FinalDeck:
     s = d.slide("Our first version gave everybody the same step", notes=(
         "This is what we showed at the interim. The walk was one formula: the same angles, the same 24 frames for every character. The reason was not the joint finder, which is good. "
         "The reason is that a front drawing does not show the side of the body, so the legs could only slide up and down. No prompt took part in the animation. "
-        "The degrees compare arms, legs and body in the frames with a person who was recorded while walking. The old walk is hardly closer to that person than the picture that does not move at all."))
+        "The degrees compare arms, legs and body in the frames with a person who was recorded while walking. The old walk is no closer to that person than a picture that does not move at all. The old walk is compared from the side and from the front, and the better view counts; the still picture here was measured the same way. On the results slide the still picture is compared from the side only, as the new system is, so it reads slightly higher there."))
     pic(d, s, "Results/walk/all_four.gif", 0.6, 1.6, 7.1, 3.6, "The old system: four characters with the same small step")
     off = [[N.num(m.mean(*w, "angle_error")) for m in (real, syn)] for w in (("old", "walk"), ("still", "like_old"))]
     d.fact(s, "1", "motion, the same formula for every character", 8.1, 1.55, 4.63, 1.35)
@@ -89,7 +89,7 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 4
     d.section("Contributions")
     s = d.slide("What we built, and the evidence for each part", notes=(
-        "Five contributions. Each line has a number from a saved result file. Reused: FLUX.2 klein, ViTPose, U-2-Net, SigLIP 2 and the motion recordings. Ours: the pairs, the two trained models, the puppet, the fitting of the motion, and the tests."))
+        "Five contributions. Each line has a number from a saved result file. Reused: FLUX.2 klein, ViTPose, U-2-Net, SigLIP 2 and the motion recordings. Ours: the pairs, three trainings (joints, side view, body parts), the puppet, the fitting of the motion, and the tests."))
     t_iou = [N.turn_value(m, "side", "silhouette_iou") for m in ("untrained", "ours")]
     ang = [syn.mean(w, "walk", "angle_error") for w in ("old", "new")]
     fast = N.speed()
@@ -214,7 +214,7 @@ def build() -> FinalDeck:
 
     # ------------------------------------------------------------------ 13
     s = d.slide("A zombie walks like a zombie, a cat like a cat", notes=(
-        "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and its own action, both recorded from people. "
+        "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and an action that fits, both recorded from people. "
         "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
     pic(d, s, "cast.gif", 0.6, 1.45, 12.13, 4.7, "Twelve characters, each with the way of walking that the program chose for it")
     d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Right on {pct(choice.get('right'))} of {choice.get('pictures')} pictures; always the same answer would be right on {pct(choice.get('always_the_same_answer'))}. "
