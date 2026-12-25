@@ -139,7 +139,7 @@ class Studio:
             drawn = c.get(f"{view}_drawn")
             if drawn is None:
                 drawn = self.turner.draw(TV.on_key(c["front"], c["key"]), [sk], view, seed)[0]
-            rgba = TV.cut_out(drawn, c["key"])
+            rgba = TV.cut_out(drawn, c["key"], c["front"])
             c[f"{view}_drawn"] = drawn
         else:
             rgba, sk = c["front"], c["front_sk"]

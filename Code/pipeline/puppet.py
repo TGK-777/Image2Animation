@@ -48,11 +48,12 @@ def _smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def _spread(rgb: np.ndarray, known: np.ndarray, blur: float) -> np.ndarray:
-    """Colours of the nearest known pixels everywhere, a little blurred outside the known area."""
+def _spread(rgb: np.ndarray, known: np.ndarray, blur: float, steep: float = 1.0) -> np.ndarray:
+    """Colours of the nearest known pixels everywhere, a little blurred outside the known area. steep: how much more a step up or
+    down counts than one to the side. Clothes change from top to bottom: behind an arm the colour of the same height is right."""
     if not known.any():
         return rgb
-    idx = ndimage.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    idx = ndimage.distance_transform_edt(~known, sampling=(steep, 1.0), return_distances=False, return_indices=True)
     out = rgb[idx[0], idx[1]]
     soft = cv2.GaussianBlur(out, (0, 0), max(blur, 0.5))
     return np.where(known[..., None], out, soft)
@@ -63,6 +64,52 @@ def _inside(mask: np.ndarray, depth: float) -> np.ndarray:
     dt = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
     local = ndimage.maximum_filter(dt, size=int(4 * depth) | 1)
     return dt > np.minimum(depth, 0.6 * local)
+
+
+def _grey(rgb: np.ndarray) -> np.ndarray:
+    return (rgb @ np.array([0.3, 0.59, 0.11], np.float32)).astype(np.float32)
+
+
+def _lines(rgb: np.ndarray, where: np.ndarray, size: float, least: float = 0.12) -> np.ndarray:
+    """The dark lines in an area: thinner than about twice `size` and darker than what is beside them."""
+    grey, k = _grey(rgb), np.ones((2 * int(np.ceil(size)) + 1,) * 2, np.uint8)
+    bright = cv2.dilate(np.where(where, grey, 0).astype(np.float32), k)
+    return where & (grey <= cv2.erode(np.where(where, bright, 1).astype(np.float32), k) - least)
+
+
+def _plain(rgb: np.ndarray, known: np.ndarray, size: float, ink=None) -> np.ndarray:
+    """The known pixels without the lines of the drawing: what is filled in takes the colour between the lines."""
+    plain = known & ~_lines(rgb, known, size)
+    if ink is not None:  # also a piece of outline that lies alone
+        plain &= _grey(rgb) > _grey(ink[0]) + 0.15
+    return plain if plain.sum() > 0.25 * known.sum() else known
+
+
+def _line_to_the_front(rgb: np.ndarray, parts: np.ndarray, solid: np.ndarray, width: float, view: str) -> tuple:
+    """The line between two parts belongs to the one in front, with its whole width: an arm keeps its outline when it moves, and
+    leaves none of it on the body. Crumbs of a line beside it get the colour around them. Returns (picture, parts)."""
+    out, line, crumbs = parts.copy(), _lines(rgb, solid, 1.5 * width), np.zeros(parts.shape, bool)
+    of = {**{n: v[0] for n, v in LIMB.items()}, "body": (TORSO, HEAD)}
+    behind = np.isin(parts, sum(of.values(), ()))
+    pen = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(np.ceil(0.75 * width)) + 1,) * 2)
+    for name in reversed([n for n in ORDER[view] if n in of]):  # from the front to the back
+        own = np.isin(parts, of[name])
+        behind &= ~own
+        near = line & behind & (_away(own) < 1.4 * width + 1)
+        near &= cv2.morphologyEx((own | near).astype(np.uint8), cv2.MORPH_OPEN, pen) > 0  # not the start of a line that leads away
+        if own.any() and near.any():
+            idx = ndimage.distance_transform_edt(~own, return_distances=False, return_indices=True)
+            out[near] = parts[idx[0], idx[1]][near]
+            behind &= ~near
+        if own.any():
+            away = _away(own | near)
+            n, comp = cv2.connectedComponents((line & behind).astype(np.uint8), connectivity=8)
+            far = ndimage.maximum(away, comp, np.arange(n))
+            crumbs |= (comp > 0) & (far[comp] < 3 * width + 2)
+    if crumbs.any():
+        known = solid & np.isin(parts, sum(of.values(), ())) & ~line
+        rgb = np.where(crumbs[..., None], _spread(rgb, known, 0.5 * width), rgb) if known.any() else rgb
+    return rgb, out
 
 
 def _disc(shape, centre, r):
@@ -92,7 +139,7 @@ def outline(rgb: np.ndarray, solid: np.ndarray, height: float):
     inner = (dt > 0.03 * height) & (dt < 0.08 * height)
     if inner.sum() < 0.1 * solid.sum():
         return None
-    grey = (rgb @ np.array([0.3, 0.59, 0.11], np.float32)).astype(np.float32)
+    grey = _grey(rgb)
     k = int(0.02 * height) | 1
     dark = cv2.erode(np.where(solid, grey, 1).astype(np.float32), np.ones((k, k), np.uint8))
     rim = solid & (dt < 1.5)
@@ -109,20 +156,21 @@ def _trace(colour: np.ndarray, shape: np.ndarray, where: np.ndarray, ink) -> np.
     """Draw the missing outline along the rim of a shape, only inside `where` and only where there is no line yet."""
     tone, width = ink
     dt = cv2.distanceTransform(np.pad(shape, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
-    grey = np.where(shape, colour @ np.array([0.3, 0.59, 0.11], np.float32), 1).astype(np.float32)
+    grey = np.where(shape, _grey(colour), 1).astype(np.float32)
     k = 2 * int(np.ceil(1.6 * width)) + 1
-    there = cv2.erode(grey, np.ones((k, k), np.uint8)) < tone @ np.array([0.3, 0.59, 0.11]) + 0.15
+    there = cv2.erode(grey, np.ones((k, k), np.uint8)) < _grey(tone) + 0.15
     band = np.clip(width + 0.5 - dt, 0, 1) * (where & shape & ~there)
     band = cv2.GaussianBlur(band.astype(np.float32), (0, 0), 0.6)[..., None]
     return colour * (1 - band) + tone.astype(np.float32) * band
 
 
-def _twin(rgb, parts, labels, joints, other_labels, other_joints, reach):
+def _twin(rgb, parts, labels, joints, other_labels, other_joints, reach, long=1.6):
     """The other arm (or leg) laid over the bones of this one: what it looks like where the picture hides it.
-    Only the limb itself, not what its hand holds. Returns (colours, which bone's piece: 1, 2, ... or 0)."""
+    Only the limb itself, not what its hand holds: long = how far beyond a bone's start, in lengths of the bone.
+    Returns (colours, which bone's piece: 1, 2, ... or 0)."""
     H, W = parts.shape
     gy, gx = np.mgrid[0:H, 0:W].astype(np.float32)
-    colour, where = np.zeros((H, W, 3), np.float32), np.zeros((H, W), np.uint8)
+    colour, where = np.zeros(rgb.shape, np.float32), np.zeros((H, W), np.uint8)
     for k, other in enumerate(other_labels):
         a, d = joints[k], joints[k + 1] - joints[k]
         a2, d2 = other_joints[k], other_joints[k + 1] - other_joints[k]
@@ -132,7 +180,7 @@ def _twin(rgb, parts, labels, joints, other_labels, other_joints, reach):
         qx = (a2[0] + along * l2 / l * u2[0] - across * u2[1]).astype(np.float32)
         qy = (a2[1] + along * l2 / l * u2[1] + across * u2[0]).astype(np.float32)
         there = cv2.remap((parts == other).astype(np.uint8), qx, qy, cv2.INTER_NEAREST) > 0
-        there &= (np.abs(across) < reach) & (along < 1.6 * l) & (where == 0)
+        there &= (np.abs(across) < reach) & (along < long * l) & (where == 0)
         colour[there] = cv2.remap(rgb, qx, qy, cv2.INTER_LINEAR)[there]
         where[there] = k + 1
     return colour, where
@@ -182,7 +230,7 @@ def grown_together(rgb: np.ndarray, solid: np.ndarray, parts: np.ndarray, r: flo
     """Have the legs the colour of the body where they meet it (an animal, trousers)? Not so: a robot, bare legs under a skirt.
     A drawn line between the two counts a little against it. r: half the thickness of a leg."""
     trunk = parts == TORSO
-    grey = rgb @ np.array([0.3, 0.59, 0.11], np.float32)
+    grey = _grey(rgb)
     lab = cv2.cvtColor(rgb.astype(np.float32), cv2.COLOR_RGB2LAB)
     k, z = 2 * max(2, int(0.25 * r)) + 1, 2 * max(2, int(0.06 * r)) + 1
     plain = solid & (grey > cv2.blur(grey, (2 * k + 1,) * 2) - 0.12)
@@ -276,6 +324,8 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     arm_r = 0.03 * height
     rim = max(2.0, 0.012 * height)
     ink = outline(rgb, solid, height)
+    if ink is not None:
+        rgb, parts = _line_to_the_front(rgb, parts, solid, ink[1], view)
     grow = lambda m, r: cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(np.ceil(r)) + 1,) * 2)) > 0
 
     thick = np.mean([half_width((parts == t) & solid, sk[f"{s}_hip"], sk[f"{s}_knee"], 0.035 * height) for s, t in (("l", THIGH_L), ("r", THIGH_R))])
@@ -285,6 +335,10 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
         joints = np.stack([sk[c] for c in chain])
         r0 = half_width(np.isin(parts, labels[:1]) & solid, joints[0], joints[1], 0.035 * height)
         r1 = half_width(np.isin(parts, labels[1:2]) & solid, joints[1], joints[2], 0.7 * r0)
+        if view == "side" and name.endswith("_l"):  # half hidden it looks thinner than it is: about as thick as the near one
+            of, at = LIMB[name[:-1] + "r"][0], [sk[c] for c in LIMB[name[:-1] + "r"][1]]
+            r0 = max(r0, 0.85 * half_width(np.isin(parts, of[:1]) & solid, at[0], at[1], r0))
+            r1 = max(r1, 0.85 * half_width(np.isin(parts, of[1:2]) & solid, at[1], at[2], r1))
         limit = 0.62 * np.linalg.norm(joints[1] - joints[0]) + 2
         r0, r1 = min(r0, limit), min(r1, limit)
         behind = name.startswith("leg") or (name == "arm_l" and view in ("side", "mixed"))
@@ -315,7 +369,7 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
                 cover &= parts != TORSO
             hidden = (top | ((line > 0) & cover)) & ~own
             if name.startswith("leg") and not one_skin:  # also a strip under the edge of the body, or a gap opens there when the leg turns
-                strip = grow(own & solid, 0.45 * r0) & (parts == TORSO)
+                strip = grow(own & solid, 0.45 * r0) & (parts == TORSO) & _disc((H, W), joints[0], 2.6 * r0 + 0.02 * height)  # not at the hem of a robe
                 if view == "front":  # only straight on: a piece at the side would come out under the body
                     d = (joints[1] - joints[0]) / max(np.linalg.norm(joints[1] - joints[0]), 1e-6)
                     strip &= np.abs((np.arange(W) - joints[0][0]) * d[1] - (np.arange(H)[:, None] - joints[0][1]) * d[0]) < r0
@@ -326,8 +380,12 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
             known, source = _inside(own & solid, rim), rgb
             if view == "side" and name.endswith("_l"):  # the far arm and leg look like the near ones
                 near = LIMB[name[:-1] + "r"]
-                look, piece = _twin(rgb, parts, labels, joints, near[0], np.stack([sk[c] for c in near[1]]), 2.2 * r0)
-                there = piece > 0
+                from parts import holds
+                long = 1.6 if name == "leg_l" or holds(parts, sk, "r") else 2.6  # the whole hand, but not a sword in it
+                twin = np.isin(parts, near[0])  # its outline is carried along, to leave it out where it would lie inside this limb
+                edge = twin & (_away(~twin) < 2 * ink[1] + 1) & _lines(rgb, solid, 1.5 * ink[1]) if ink is not None else np.zeros((H, W), bool)
+                look, piece = _twin(np.dstack([rgb, edge.astype(np.float32)]), parts, labels, joints, near[0], np.stack([sk[c] for c in near[1]]), 2.2 * r0, long)
+                there, edge, look = piece > 0, look[..., 3] > 0.2, look[..., :3]
                 if name == "arm_l" and (parts == labels[0]).sum() < 0.6 * (piece == 1).sum() \
                         and _pair(rgb, (parts == labels[1]) & solid, (parts == near[0][1]) & solid, joints, 2.2 * r0):
                     own, hidden = np.zeros_like(own), there.copy()  # most of its upper half is hidden: take the near arm whole
@@ -336,15 +394,19 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
                 hidden |= there
                 own = own & ~there
                 known |= there
+                n, comp = cv2.connectedComponents((own | hidden).astype(np.uint8), connectivity=8)  # nothing of it may hang in the air
+                hidden &= np.isin(comp, np.unique(comp[own])) | ~own.any()
+                if ink is not None:
+                    known &= ~(edge & there & (_away(~(own | hidden)) > 2 * ink[1] + 1))
             mask = own | hidden
-            colour = np.where((own | known | seam)[..., None], source, _spread(source, known, 0.25 * r0))
+            colour = np.where((own | known | seam)[..., None], source, _spread(source, _plain(source, known, 0.02 * height, ink), 0.25 * r0))
             a = np.where(own | seam, alpha, np.where(hidden, 1.0, 0.0))
         if mask.sum() < 30:
             continue
         if ink is not None:  # where the limb was cut from the figure it gets the line that a separate limb would have
             rest = solid & ~own & ~(name.startswith("leg") & (parts == TORSO))  # a leg goes over into the body without a line
             cut = grow(rest, ink[1] + 1) & ~_disc((H, W), joints[0], 1.3 * r0)
-            colour = _trace(colour, own & solid, cut, ink)
+            colour = _trace(colour, own & solid | mask & ~own, cut, ink)
         a = a.astype(np.float32)
         tex = np.dstack([colour * a[..., None], a]).astype(np.float32)
         verts, tris = _mesh(mask, step)
@@ -361,25 +423,35 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     big = np.isin(lab, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 0.002 * solid.sum()])
     body &= cv2.dilate(big.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(2, int(rim / 2))) > 0
     closed = (body & solid).astype(np.uint8)
-    if view == "side":  # the near arm covers a piece of the body: complete the torso to a rounded, unbroken shape
-        torso = (body & solid & (parts == TORSO)).astype(np.uint8)
-        pts = cv2.findNonZero(torso)
-        if pts is not None:
-            hull = np.zeros((H, W), np.uint8)
-            cv2.fillConvexPoly(hull, cv2.convexHull(pts), 1)
-            closed |= hull & np.isin(parts, LIMB["arm_r"][0]).astype(np.uint8)
+    hangs = parts == CAPE
+    caped = hangs.sum() > 0.002 * solid.sum()
+    n, comp, stat, _ = cv2.connectedComponentsWithStats((body & solid & (parts == TORSO)).astype(np.uint8), connectivity=8)
+    if view == "side" and n > 1:  # the near arm covers a piece of the body and the hip: complete them to a rounded, unbroken shape
+        size = stat[:, cv2.CC_STAT_AREA]  # the arm may cut the body in two; a corner of a cape is no part of it
+        torso, whole = (size >= (1.0 if caped else 0.1) * size[1:].max())[comp] & (comp > 0), np.zeros((H, W), np.uint8)
+        if caped:  # what is behind the arm is mostly cape
+            k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(arm_r) + 1,) * 2)
+            whole = cv2.morphologyEx(torso.astype(np.uint8), cv2.MORPH_CLOSE, k)
+        else:
+            cv2.fillConvexPoly(whole, cv2.convexHull(cv2.findNonZero((torso | solid & np.isin(parts, (THIGH_L, THIGH_R))).astype(np.uint8))), 1)
+        closed |= whole & np.isin(parts, LIMB["arm_r"][0]).astype(np.uint8)
     closed = ndimage.binary_fill_holes(closed > 0)
     near = cv2.dilate((body & solid).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
                       iterations=max(1, int(0.12 * arm_r))) > 0
+    front = sum((LIMB[n][0] for n in ORDER[view][ORDER[view].index("body") + 1:] if n in LIMB), ())
     legs = np.isin(parts, LIMB["leg_l"][0] + LIMB["leg_r"][0])  # these go on under the body themselves
-    fill = (closed | near) & ~body & solid & (parts != CAPE) & ~legs
-    colour = np.where(body[..., None], rgb, _spread(rgb, _inside(body & solid, rim), 0.35 * arm_r))
+    fill = (closed | near) & ~body & solid & ~legs & np.isin(parts, front + (0, TORSO, HEAD))  # only what is drawn in front hides it
+    colour = np.where(body[..., None], rgb, _spread(rgb, _plain(rgb, _inside(body & solid, rim), 0.02 * height, ink), 0.35 * arm_r, steep=3.0))
     a = np.where(body, alpha, np.where(fill, 1.0, 0.0)).astype(np.float32)
     # Soften the border between filled and empty, which the picture never showed.
     soft = cv2.GaussianBlur(a, (0, 0), 1.0)
     a = np.where(fill, np.minimum(a, np.clip(soft * 1.6 - 0.3, 0, 1)), a)
     if ink is not None:
         colour = _trace(colour, a > 0.5, grow(fill, ink[1] + 1), ink)
+    if view == "side" and legs.any():  # the thin ends of the body beside the legs go with the legs, which have them as well
+        leg_r = max((layers[n].data["width"][0] for n in ("leg_l", "leg_r") if n in layers), default=0.0)
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(np.ceil(0.4 * leg_r)) + 1,) * 2)
+        a[(a > 0) & (cv2.morphologyEx((a > 0.5).astype(np.uint8), cv2.MORPH_OPEN, k) == 0) & (_away(legs) < 0.45 * leg_r)] = 0
     verts, tris = _mesh(a > 0.05, step)
     head_w = cv2.GaussianBlur((parts == HEAD).astype(np.float32), (0, 0), max(1.5, 0.012 * height))
     near_v = np.clip(verts.round().astype(int), 0, [W - 1, H - 1])
@@ -391,14 +463,19 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
     layers["body"] = Layer("body", tex, verts, tris, {"head": _smooth(w)})
     if one_skin and ("leg_l" in layers or "leg_r" in layers):
         layers["hips"] = _hips(layers, [n for n in ("leg_l", "leg_r") if n in layers], parts, step)
-    hangs = parts == CAPE
-    if hangs.sum() > 0.002 * solid.sum():  # a cape goes on behind the legs, from its left edge to its right one
+    if caped:  # it goes on behind the legs, from its left edge to its right one
         goes_on = np.zeros_like(hangs)
         for y in np.nonzero(hangs.any(1))[0]:
             x = np.nonzero(hangs[y])[0]
             goes_on[y, x[0]: x[-1] + 1] = True
+        pts = cv2.findNonZero(hangs.astype(np.uint8)).reshape(-1, 2)
+        if view == "side":  # it hangs from the shoulders, behind the near arm
+            top = max(0, int(min(sk["neck"][1], sk["r_sho"][1]) - 0.08 * height))
+            back = [(np.nonzero(r)[0][0], y + top) for y, r in enumerate(parts[top: int(sk["r_sho"][1] + 0.05 * height)] == TORSO) if r.any()]
+            pts = np.int32([*pts, sk["r_sho"], sk["neck"], *back])
+            goes_on |= np.isin(parts, LIMB["arm_r"][0])
         hull = np.zeros((H, W), np.uint8)  # and never beyond its own outline
-        cv2.fillConvexPoly(hull, cv2.convexHull(cv2.findNonZero(hangs.astype(np.uint8))), 1)
+        cv2.fillConvexPoly(hull, cv2.convexHull(pts), 1)
         goes_on = (goes_on | grow(hangs, 0.05 * height)) & (hull > 0) & solid & ~hangs & ~np.isin(parts, (FOOT_L, FOOT_R))
         known = _inside(hangs & solid, 0.5 * rim)
         if known.any():  # goes on in its own colour, not in that of its lines

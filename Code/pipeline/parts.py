@@ -293,7 +293,7 @@ def refine(found: np.ndarray, rgb: np.ndarray, sk: dict, view: str, robe: bool =
     if view == "side":
         x = legs(x, rgb, sk)
     x = tidy(sharpen(x, rgb), sk)
-    return cape(x, rgb, sk) if robe else x
+    return cape(x, rgb, sk, view) if robe else x
 
 
 def _around_legs(labels: np.ndarray, sk: dict) -> dict | None:
@@ -415,19 +415,27 @@ def cloth(labels: np.ndarray, rgb: np.ndarray, sk: dict, view: str) -> np.ndarra
         hem = f["hem"]
     out = labels.copy()
     top = out[: hem + 1]
-    top[np.isin(top, (THIGH_L, SHIN_L, THIGH_R, SHIN_R))] = TORSO
+    top[np.isin(top, (THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R))] = TORSO
+    for s, foot in (("l", FOOT_L), ("r", FOOT_R)):  # a corner of the skirt beside a foot and higher than it is no foot
+        ys, xs = np.nonzero(out == foot)
+        far = (ys < sk[f"{s}_ank"][1] - 0.1 * f["leg"]) & (abs(xs - f["bone"](s, ys)) > 0.22 * f["leg"])
+        out[ys[far], xs[far]] = TORSO
     return out
 
 
-def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict) -> np.ndarray:
+def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict, view: str = "front") -> np.ndarray:
     """A cape hangs behind the legs: the same hem, but beside the legs the colour is another one than on them. It becomes a part of
-    its own (CAPE), and what the network gave wrongly to cape or leg is sorted out by the lines of the drawing."""
+    its own (CAPE), and what the network gave wrongly to cape or leg is sorted out by the lines of the drawing. Seen from the side
+    it hangs at the back: nothing before the middle of the body or before the foremost leg is cape."""
     f = _around_legs(labels, sk)
     if f is None or f["hem"] is None or f["hem"] - f["top"] < 0.25 * f["leg"] or f["step"] < 0.12:
         return labels
     other, tone = _beside(rgb, labels, f)
     if other <= 45:
         return labels
+    paint = rgb[labels > 0].astype(int)
+    if ((np.ptp(paint, axis=1) < 25) & ((paint.mean(1) > 215) | (paint.mean(1) < 90))).mean() > 0.85:
+        return labels  # only lines on white: the legs are not darker than the body, they have more lines
     leg = f["leg"]
     lab = cv2.cvtColor(cv2.GaussianBlur(rgb, (0, 0), 1.0), cv2.COLOR_RGB2LAB).astype(np.float32)
     soft = cv2.cvtColor(cv2.GaussianBlur(rgb, (0, 0), 3.0), cv2.COLOR_RGB2LAB).astype(np.float32)  # without the hatching in it
@@ -436,10 +444,15 @@ def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict) -> np.ndarray:
     zone = (labels > 0) & (labels != HEAD)
     zone[: int(min(sk["l_sho"][1], sk["r_sho"][1]))] = False
     zone[int(f["hem"] + 0.12 * leg):] = False
+    if view == "side":
+        y = np.arange(len(labels))
+        body = np.interp(y, [sk["neck"][1], sk["pelvis"][1]], [sk["neck"][0], sk["pelvis"][0]])
+        front = np.where(y < sk["pelvis"][1], body, np.maximum(f["bone"]("l", y), f["bone"]("r", y)))
+        zone &= np.arange(labels.shape[1])[None] < front[:, None]
     ys, xs = np.nonzero(zone)
     pts = np.stack([xs, ys], 1).astype(float)
     names = [n for n in BONES if n not in (FOOT_L, FOOT_R)]
-    away = np.stack([_to_bone(pts, sk[BONES[n][0]], np.asarray(sk[BONES[n][0]], float) + (1.35 if n in (FARM_L, FARM_R) else 1.0)
+    away = np.stack([_to_bone(pts, sk[BONES[n][0]], np.asarray(sk[BONES[n][0]], float) + (1.6 if n in (FARM_L, FARM_R) else 1.0)
                               * (np.asarray(sk[BONES[n][1]], float) - np.asarray(sk[BONES[n][0]], float))) for n in names])
     near = np.full(labels.shape, 1e9)
     near[ys, xs] = away.min(0)
@@ -448,21 +461,43 @@ def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict) -> np.ndarray:
     cv2.fillConvexPoly(trunk, ((core - core.mean(0)) * 0.8 + core.mean(0)).round().astype(np.int32), 1)
     seed = np.zeros(labels.shape, np.int32)
     ball = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    seed[cv2.morphologyEx((zone & like & (near > 0.05 * leg) & (trunk == 0)).astype(np.uint8), cv2.MORPH_OPEN, ball) > 0] = 1
+    hang = (zone & like & (near > 0.05 * leg) & (trunk == 0)).astype(np.uint8)
+    wide = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(0.04 * leg) + 1,) * 2)  # hatching on a leg is narrow, a cape is not
+    seed[(cv2.morphologyEx(hang, cv2.MORPH_OPEN, ball) > 0) & ((near > 0.14 * leg) | (cv2.morphologyEx(hang, cv2.MORPH_OPEN, wide) > 0))] = 1
     seed[zone & ~like & (near < 0.05 * leg)] = 2
     seed[zone & (trunk > 0)] = 2
+    legs = np.isin(labels, (THIGH_L, SHIN_L, THIGH_R, SHIN_R)) & zone & (near < 0.05 * leg) & ~like
+    if legs.sum() > 50:  # what has the colour of the legs is no cape, also where it is far from their bones: belly and hip
+        same = np.linalg.norm((soft - np.median(soft[legs], 0)) * np.float32([0.4, 1, 1]), axis=-1) < min(0.3 * other, 20)
+        seed[cv2.morphologyEx((zone & ~like & same).astype(np.uint8), cv2.MORPH_OPEN, ball) > 0] = 2
     legs_seen = np.isin(labels, (THIGH_L, SHIN_L, THIGH_R, SHIN_R, TORSO)) & (seed == 2)
     if not legs_seen[f["top"]:].any():
         return labels
     edge = np.sqrt(sum(cv2.Sobel(lab[..., i], cv2.CV_32F, 1, 0) ** 2 + cv2.Sobel(lab[..., i], cv2.CV_32F, 0, 1) ** 2 for i in range(3)))
     own = watershed(edge, seed, mask=zone, compactness=10)
+    # A cape has one colour: a hand or a belly that was taken for a second piece of it is none.
+    n, comp, stat, _ = cv2.connectedComponentsWithStats((own == 1).astype(np.uint8), connectivity=8)
+    if n > 1:
+        big = 1 + int(stat[1:, cv2.CC_STAT_AREA].argmax())
+        tint = [np.median(soft[comp == i], 0) for i in range(n)]
+        for i in range(1, n):
+            if stat[i, cv2.CC_STAT_AREA] < 0.02 * stat[big, cv2.CC_STAT_AREA] or np.linalg.norm((tint[i] - tint[big]) * np.float32([0.4, 1, 1])) > 25:
+                own[comp == i] = 0
     out = labels.copy()
     # Leg pixels that had been given to the body go to the nearest bone of a leg.
     of_leg = np.isin(names, (THIGH_L, SHIN_L, THIGH_R, SHIN_R))
     closest = np.array(names)[of_leg][away[of_leg].argmin(0)]
     lost = (own[ys, xs] == 2) & (labels[ys, xs] == TORSO) & (away[of_leg].min(0) < 0.16 * leg) & (ys > f["top"])
     out[ys[lost], xs[lost]] = closest[lost]
-    out[own == 1] = CAPE
+    arm = np.isin(labels, (UARM_L, FARM_L, UARM_R, FARM_R))
+    out[(own == 1) & (~arm | like & (near > 0.08 * leg))] = CAPE  # the sleeve or the hand that lies on it stays whole
+    of_arm = np.isin(names, (UARM_L, FARM_L, UARM_R, FARM_R))
+    sure = cv2.erode((arm & (out != CAPE)).astype(np.uint8), ball) > 0
+    if sure.any():  # and a thumb that looks like the rest of the hand
+        i, j = ndimage.distance_transform_edt(~sure, return_distances=False, return_indices=True)
+        same = np.linalg.norm((soft - soft[i, j]) * np.float32([0.4, 1, 1]), axis=-1) < 20
+        skin = (out[ys, xs] == CAPE) & (~like & same)[ys, xs] & (away[of_arm].min(0) < 0.12 * leg)
+        out[ys[skin], xs[skin]] = np.array(names)[of_arm][away[of_arm].argmin(0)][skin]
     return out
 
 

@@ -7,6 +7,7 @@ import sys
 
 import cv2
 import numpy as np
+import pytest
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "motion"), str(HERE.parent / "synth3d")]
@@ -252,6 +253,161 @@ def test_legs_swing_out_without_a_gap():
     two = one.copy()
     two[np.isin(lab, (P.THIGH_L, P.THIGH_R)), :3] = (40, 60, 220)
     assert "hips" not in P.build(two, lab, sk, "front").layers
+
+
+def seen_from_the_side():
+    """The side skeleton in the open pose, an empty picture and an empty body-part map, and a pen that draws bones into both."""
+    sk, foot = side()
+    sk = SS.in_pose(sk, library.open_pose("side"), "side", 560, foot)
+    im, lab = np.zeros((600, 500, 4), np.uint8), np.zeros((600, 500), np.uint8)
+    shift = np.array([250 - sk["pelvis"][0], 0])
+    sk = {k: v + shift for k, v in sk.items()}
+
+    def pen(n, colour, wide=24):
+        a, b = (tuple(int(round(v)) for v in sk[j]) for j in PA.BONES[n])
+        cv2.line(im, a, b, (*colour, 255), wide)
+        cv2.line(lab, a, b, int(n), wide)
+    return sk, im, lab, pen
+
+
+def test_nothing_of_a_robe_or_of_the_other_boot_sticks_to_a_leg():
+    """Short legs under a robe with a light hem: a leg goes on under the cloth in its own colour, and it is one piece."""
+    sk, im, lab, pen = seen_from_the_side()
+    boot, hem = (90, 55, 25), (190, 150, 230)
+    for s in "lr":
+        for n in {"l": (P.SHIN_L, P.FOOT_L), "r": (P.SHIN_R, P.FOOT_R)}[s]:
+            pen(n, boot, 34)
+    x, low = int(sk["pelvis"][0]), int(0.35 * sk["r_knee"][1] + 0.65 * sk["r_ank"][1])
+    for a, colour in ((0, (90, 50, 140)), (low - int(sk["neck"][1]) - 10, hem)):
+        cv2.rectangle(im, (x - 70, int(sk["neck"][1]) + a), (x + 70, low), (*colour, 255), -1)
+    cv2.rectangle(lab, (x - 70, int(sk["neck"][1])), (x + 70, low), P.TORSO, -1)
+    p = P.build(im, lab, sk, "side")
+    for name in ("leg_l", "leg_r"):
+        tex = p.layers[name].tex
+        on = tex[..., 3] > 0.5
+        colour = tex[on][:, :3] / tex[on][:, 3:] * 255
+        assert np.linalg.norm(colour - np.array(hem), axis=1).min() > 60, f"{name} took the hem along"
+        assert cv2.connectedComponents(on.astype(np.uint8), connectivity=8)[0] == 2, f"a piece of {name} hangs in the air"
+
+
+def test_what_the_arm_hid_has_the_colour_between_the_lines():
+    """Black strokes beside the arm must not run into the piece of the body that comes out when the arm moves away."""
+    sk, im, lab, pen = seen_from_the_side()
+    for n in (P.THIGH_L, P.SHIN_L, P.FOOT_L, P.THIGH_R, P.SHIN_R, P.FOOT_R):
+        pen(n, (60, 60, 200))
+    x, y0, y1 = int(sk["pelvis"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    cv2.rectangle(im, (x - 60, y0), (x + 60, y1), (200, 200, 200, 255), -1)
+    cv2.rectangle(lab, (x - 60, y0), (x + 60, y1), P.TORSO, -1)
+    for k in range(-5, 6):
+        cv2.line(im, (x + 11 * k, y0 + 20), (x + 11 * k, y1 - 20), (0, 0, 0, 255), 4)
+    pen(P.UARM_R, (220, 60, 60), 30)
+    pen(P.FARM_R, (220, 60, 60), 30)
+    body = P.build(im, lab, sk, "side").layers["body"].tex
+    hid = cv2.erode((np.isin(lab, (P.UARM_R, P.FARM_R)) & (body[..., 3] > 0.9)).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    assert hid.sum() > 300 and body[hid][:, :3].mean() > 0.65
+
+
+def caped(cape=(120, 15, 15), body=(240, 215, 30), skin=(240, 190, 150)):
+    """Seen from the side: a cape down to the knees behind a figure whose far thigh is hatched with black lines."""
+    sk, im, lab, pen = seen_from_the_side()
+    x, y0, y1 = int(sk["pelvis"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    hang = np.array([[x - 25, y0], [x + 10, y0], [x + 30, y1 + 110], [x - 170, y1 + 110]])
+    cv2.fillConvexPoly(im, hang, (*cape, 255))
+    cv2.fillConvexPoly(lab, hang, P.TORSO)
+    for n in (P.THIGH_L, P.SHIN_L, P.FOOT_L, P.THIGH_R, P.SHIN_R, P.FOOT_R):
+        pen(n, body, 40)
+    a, b = sk["l_hip"], sk["l_knee"]
+    for t in (0.5, 0.65, 0.8):
+        q = (a + t * (b - a)).round().astype(int)
+        cv2.line(im, (q[0] - 16, q[1] - 6), (q[0] + 16, q[1] + 6), (0, 0, 0, 255), 4)
+    cv2.rectangle(im, (x - 30, y0), (x + 42, y1 + 12), (*body, 255), -1)
+    cv2.rectangle(lab, (x - 30, y0), (x + 42, y1 + 12), P.TORSO, -1)
+    for n in (P.UARM_R, P.FARM_R):
+        pen(n, skin, 26)
+    return sk, im, lab
+
+
+def test_a_cape_seen_from_the_side_hangs_at_the_back():
+    """Neither the hatching on a leg nor the thumb that lies on the cape is cape, and nothing before the body is."""
+    sk, im, lab = caped()
+    hand = cv2.circle(np.zeros_like(lab), tuple(sk["r_wri"].round().astype(int).tolist()), 14, 1, -1) > 0
+    lab[hand & (lab == P.FARM_R) & (np.arange(lab.shape[1])[None] > sk["r_wri"][0] + 3)] = P.TORSO  # the network's mistake
+    out = PA.cape(lab, im[..., :3], sk, "side")
+    red = (im[..., 0] == 120) & (im[..., 1] == 15)
+    assert (out[red] == P.CAPE).mean() > 0.85
+    for name, where in (("legs", np.isin(lab, (P.THIGH_L, P.SHIN_L, P.THIGH_R, P.SHIN_R))), ("hand", hand & ~red)):
+        assert (out[where] == P.CAPE).mean() < 0.05, name
+    p = P.build(im, out, sk, "side")
+    tex = p.layers["cape"].tex
+    y = int(0.5 * (sk["r_sho"][1] + sk["r_elb"][1]))
+    behind = np.nonzero(tex[y, :, 3] > 0.5)[0]
+    assert len(behind) and np.isin(out[y, behind], (P.UARM_R, P.FARM_R)).any(), "it goes on behind the arm, up to the shoulder"
+
+
+def test_a_line_drawing_has_no_cape():
+    """Legs of black lines are darker than a white body. That alone makes the body no cape."""
+    sk, im, lab = caped(cape=(255, 255, 255), body=(255, 255, 255), skin=(255, 255, 255))
+    edge = cv2.morphologyEx((im[..., 3] > 0).astype(np.uint8) * lab, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
+    im[edge & (im[..., 3] > 0)] = (0, 0, 0, 255)
+    assert (PA.cape(lab, im[..., :3], sk, "side") == lab).all()
+
+
+def test_an_outline_moves_with_the_part_in_front():
+    """The line between arm and body goes with the arm, with its whole width."""
+    sk, im, lab, pen = seen_from_the_side()
+    x, y0, y1 = int(sk["pelvis"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    cv2.rectangle(im, (x - 60, y0), (x + 60, y1), (200, 200, 200, 255), -1)
+    cv2.rectangle(lab, (x - 60, y0), (x + 60, y1), P.TORSO, -1)
+    a, b = (tuple(sk[j].round().astype(int).tolist()) for j in PA.BONES[P.UARM_R])
+    cv2.line(im, a, b, (0, 0, 0, 255), 42)
+    pen(P.UARM_R, (220, 60, 60), 30)
+    line = (im[..., :3].max(2) == 0) & (im[..., 3] > 0)
+    assert (line & (lab == P.TORSO)).sum() > 500
+    _, out = P._line_to_the_front(im[..., :3].astype(np.float32) / 255, lab, im[..., 3] > 0, 6.0, "side")
+    assert (out[line & (lab == P.TORSO)] == P.UARM_R).mean() > 0.8
+
+
+def test_the_background_can_be_told_from_the_figure(monkeypatch):
+    """White clothes are redrawn on light grey. White hair on a white background is found by the general cut-out."""
+    import background
+    import turn_view as T
+    sk, im, lab = person()
+    assert T.key_for(im) == (255, 255, 255)
+    im[lab == P.TORSO, :3] = 250
+    assert T.key_for(im) == (200, 200, 200)
+    page = np.full((*lab.shape, 3), 255, np.uint8)
+    page[lab > 0] = im[lab > 0, :3]
+    hair = (lab == P.HEAD) & (np.arange(len(lab))[:, None] < sk["head_c"][1])
+    page[hair] = 255
+    monkeypatch.setattr(background, "cut_out", lambda rgb: np.dstack([rgb, np.uint8(255) * (lab > 0)]))
+    assert (T.cut_out(page, (0, 177, 64))[..., 3][cv2.erode(hair.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] > 200).mean() > 0.95
+
+
+def test_the_whole_training_is_used_while_drawing():
+    """The trained change is far smaller than the weights. Added into weights of 8 bits most of it was rounded away."""
+    torch = pytest.importorskip("torch")
+    import klein as K
+    torch.manual_seed(0)
+
+    class Block(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.attn = torch.nn.Module()
+            self.attn.to_q = torch.nn.Linear(64, 48, bias=False)
+            self.attn.to_q.weight.data = torch.randn(48, 64) * 0.02
+    for small in (False, True):
+        net = torch.nn.Module()
+        net.transformer_blocks = torch.nn.ModuleList([Block()])
+        net.norm = torch.nn.LayerNorm(4)
+        net.to(torch.bfloat16)
+        if small:
+            K._swap(net, K.Small, lambda n: True)
+        up, down = torch.randn(48, 4) * 0.005, torch.randn(4, 64) * 0.01
+        x = torch.randn(16, 64, dtype=torch.bfloat16)
+        before = net.transformer_blocks[0].attn.to_q(x).float()
+        K.wear_lora(net, {"transformer_blocks.0.attn.to_q.down": down, "transformer_blocks.0.attn.to_q.up": up}, 1.0)
+        change, wanted = net.transformer_blocks[0].attn.to_q(x).float() - before, x.float() @ (up @ down).T
+        assert 0.9 < (change * wanted).sum() / (wanted * wanted).sum() < 1.1
 
 
 def page(sk, extra=None):

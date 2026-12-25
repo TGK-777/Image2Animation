@@ -326,7 +326,7 @@ def look(a):
     if a.name != "none":
         f = pathlib.Path(a.lora) if a.lora else newest(a.name)
         print("weights", f)
-        K.fold_lora(net, K.load_lora(f), a.strength)
+        K.wear_lora(net, K.load_lora(f), a.strength)
     out = []
     t0 = time.time()
     for i, r in enumerate(rows):

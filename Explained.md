@@ -60,9 +60,9 @@ walking, plain white background, centered". All of it: `Results/prompts.json`.
 
 | Walking | A picture that does not move | Old | New |
 |---|---|---|---|
-| Real drawings: degrees away from the recorded person (lower is better) | <!-- n:real.still.old_way -->–<!-- end --> | <!-- n:real.old.walk.angle -->34.9<!-- end --> | <!-- n:real.new.walk.angle -->–<!-- end --> |
-| 3D characters: degrees away from the recorded person (lower is better) | <!-- n:synthetic.still.old_way -->–<!-- end --> | <!-- n:synthetic.old.walk.angle -->21.4<!-- end --> | <!-- n:synthetic.new.walk.angle -->–<!-- end --> |
-| 3D characters: overlap with the true frames (1 is perfect) | <!-- n:synthetic.still.walk.iou -->–<!-- end --> | <!-- n:synthetic.old.walk.iou -->0.42<!-- end --> | <!-- n:synthetic.new.walk.iou -->–<!-- end --> |
+| Real drawings: degrees away from the recorded person (lower is better) | <!-- n:real.still.old_way -->35.8<!-- end --> | <!-- n:real.old.walk.angle -->34.9<!-- end --> | <!-- n:real.new.walk.angle -->–<!-- end --> |
+| 3D characters: degrees away from the recorded person (lower is better) | <!-- n:synthetic.still.old_way -->21.2<!-- end --> | <!-- n:synthetic.old.walk.angle -->21.4<!-- end --> | <!-- n:synthetic.new.walk.angle -->–<!-- end --> |
+| 3D characters: overlap with the true frames (1 is perfect) | <!-- n:synthetic.still.walk.iou -->0.41<!-- end --> | <!-- n:synthetic.old.walk.iou -->0.42<!-- end --> | <!-- n:synthetic.new.walk.iou -->–<!-- end --> |
 
 The new system is given the recorded motion. The old one has only its formula, so its walk was compared from the side and
 from the front, and the better one counts (the picture that does not move was treated the same way).

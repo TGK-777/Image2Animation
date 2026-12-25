@@ -5,36 +5,38 @@ Numbers in brackets are 95% ranges over resampled characters. ↑ higher is bett
 
 ## Finished animations, real drawings
 
-|  | Old system | Recorded motion on the front picture |
-|---|---|---|
-| The program ran to the end | 40 of 40 | 39 of 40 |
-| Walking: degrees away from the recorded person ↓ | 34.9 (29.7–40.3) | 21.5 (17.9–25.5) |
-| Running: degrees away from the recorded person ↓ | cannot do it | 32.0 (28.6–35.5) |
-| Jumping: degrees away from the recorded person ↓ | cannot do it | 39.2 (36.4–42.1) |
-| Waving: degrees away from the recorded person ↓ | cannot do it | 22.6 (18.5–26.9) |
-| Same character, walking against running: degrees apart | 0, it has one motion | 21.4 |
-| Same character, walking against jumping: degrees apart | 0, it has one motion | 25.6 |
+|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained |
+|---|---|---|---|---|
+| The program ran to the end | – | 40 of 40 | 39 of 40 | 40 of 40 |
+| Walking: degrees away from the recorded person ↓ | 37.4 (32.8–42.0) | 34.9 (29.7–40.3) | 20.7 (17.1–24.8) | 18.4 (15.6–21.3) |
+| Running: degrees away from the recorded person ↓ | 46.4 (43.2–49.7) | cannot do it | 31.9 (28.7–35.2) | 28.0 (24.9–31.3) |
+| Jumping: degrees away from the recorded person ↓ | 53.8 (50.5–57.2) | cannot do it | 38.9 (35.5–42.4) | 33.2 (29.9–36.4) |
+| Waving: degrees away from the recorded person ↓ | 38.3 (35.0–41.6) | cannot do it | 22.0 (18.4–25.8) | 20.5 (17.4–23.8) |
+| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 21.4 | 23.0 |
+| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 26.0 | 32.3 |
 
+- The old walk against the picture that does not move, both measured the old system's way: 34.9 and 35.8 degrees, no clear difference (+0.9 degrees, 95% range -3.3 to +5.4; better on 17 of 40).
 
 Source: `Results/motion/real.json`
 
 ## Finished animations, 3D characters that no training saw
 
-|  | Old system | Recorded motion on the front picture | New, with the true side view and joints | True frames |
-|---|---|---|---|---|
-| The program ran to the end | 37 of 38 | 38 of 38 | 38 of 38 | – |
-| Walking: degrees away from the recorded person ↓ | 21.4 (19.9–22.9) | 12.1 (9.9–14.4) | 10.0 (7.9–12.6) | 9.7 (7.8–12.0) |
-| Running: degrees away from the recorded person ↓ | cannot do it | 20.8 (17.8–23.9) | 18.3 (14.9–22.0) | 17.2 (13.7–21.1) |
-| Jumping: degrees away from the recorded person ↓ | cannot do it | 28.4 (25.7–31.3) | 21.2 (17.0–25.6) | 20.1 (15.7–24.9) |
-| Waving: degrees away from the recorded person ↓ | cannot do it | 10.7 (9.4–12.1) | 10.8 (9.8–12.0) | 5.2 (4.2–6.4) |
-| Walking: overlap with the true frames ↑ | 0.42 | 0.45 | 0.81 | 1.00 |
-| Running: overlap with the true frames ↑ | cannot do it | 0.40 | 0.74 | 1.00 |
-| Jumping: overlap with the true frames ↑ | cannot do it | 0.29 | 0.52 | 1.00 |
-| Waving: overlap with the true frames ↑ | cannot do it | 0.64 | 0.67 | 1.00 |
-| Walking: difference in look from the true frames (LPIPS) ↓ | 0.487 | 0.471 | 0.136 | 0 |
-| Same character, walking against running: degrees apart | 0, it has one motion | 20.2 | 24.9 | – |
-| Same character, walking against jumping: degrees apart | 0, it has one motion | 27.6 | 35.4 | – |
+|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained | New, with the true side view and joints | True frames |
+|---|---|---|---|---|---|---|
+| The program ran to the end | – | 37 of 38 | 38 of 38 | 38 of 38 | 38 of 38 | – |
+| Walking: degrees away from the recorded person ↓ | 22.4 (21.3–23.5) | 21.4 (19.9–22.9) | 11.2 (9.1–13.5) | 12.9 (10.9–15.2) | 10.2 (8.1–12.7) | 9.7 (7.8–12.0) |
+| Running: degrees away from the recorded person ↓ | 36.8 (36.1–37.5) | cannot do it | 19.1 (16.4–21.9) | 21.5 (18.6–24.6) | 18.9 (15.2–23.0) | 17.2 (13.7–21.1) |
+| Jumping: degrees away from the recorded person ↓ | 43.4 (42.7–44.2) | cannot do it | 26.7 (24.0–29.5) | 24.0 (21.2–27.2) | 21.1 (16.7–25.9) | 20.1 (15.7–24.9) |
+| Waving: degrees away from the recorded person ↓ | 27.8 (27.1–28.4) | cannot do it | 10.0 (8.8–11.4) | 10.7 (9.3–12.1) | 10.9 (9.6–12.4) | 5.2 (4.2–6.4) |
+| Walking: overlap with the true frames ↑ | 0.41 | 0.42 | 0.45 | 0.57 | 0.81 | 1.00 |
+| Running: overlap with the true frames ↑ | 0.34 | cannot do it | 0.40 | 0.52 | 0.74 | 1.00 |
+| Jumping: overlap with the true frames ↑ | 0.27 | cannot do it | 0.29 | 0.43 | 0.53 | 1.00 |
+| Waving: overlap with the true frames ↑ | 0.53 | cannot do it | 0.65 | 0.64 | 0.68 | 1.00 |
+| Walking: difference in look from the true frames (LPIPS) ↓ | 0.504 | 0.487 | 0.470 | 0.365 | 0.132 | 0 |
+| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 20.4 | 22.1 | 24.7 | 25.6 |
+| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 27.7 | 31.1 | 36.4 | 37.0 |
 
+- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (-0.1 degrees, 95% range -0.2 to +0.1; better on 15 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
 
 Source: `Results/motion/synthetic.json`
 

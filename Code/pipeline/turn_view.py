@@ -38,7 +38,19 @@ def place(rgba: np.ndarray, sk: dict, height: float) -> tuple[np.ndarray, dict, 
     return pic, {k: A[:, :2] @ np.asarray(v, float) + A[:, 2] for k, v in sk.items()}, s
 
 
+def _share(rgba: np.ndarray, colour, near: float, thin: bool = False) -> float:
+    """How much of the figure is as good as this colour. thin: also count lines and edges."""
+    on = rgba[..., 3] > 229
+    like = ((np.linalg.norm(rgba[..., :3].astype(np.float32) - np.float32(colour), axis=2) < near) & on).astype(np.uint8)
+    return float((like if thin else cv2.erode(like, np.ones((5, 5), np.uint8))).sum() / max(1, on.sum()))
+
+
 def key_for(rgba: np.ndarray) -> tuple:
+    """The plain colour behind the figure while it is redrawn: white; light grey for a figure with white in it, which could not
+    be told from the paper afterwards; another colour for a figure that has much of both. The soft edges of a pencil line are
+    light grey, too, but they are thin and do not count, and light skin is not grey."""
+    if _share(rgba, (255,) * 3, 60, thin=True) > 0.03 and _share(rgba, (200,) * 3, 45) < 0.05:
+        return (200, 200, 200)
     return looks.key_colour([{"rgb": rgba[..., :3].astype(np.float32), "alpha": rgba[..., 3] / 255.0}])
 
 
@@ -47,8 +59,10 @@ def on_key(rgba: np.ndarray, key: tuple) -> np.ndarray:
     return (rgba[..., :3] * a + np.array(key, np.float32) * (1 - a)).round().clip(0, 255).astype(np.uint8)
 
 
-def cut_out(rgb: np.ndarray, key: tuple, soft: float = 34.0, start: float = 16.0) -> np.ndarray:
-    """Remove the plain background of a drawn picture. Edge pixels get their own colour back."""
+def cut_out(rgb: np.ndarray, key: tuple, given: np.ndarray | None = None, soft: float = 34.0, start: float = 16.0) -> np.ndarray:
+    """Remove the plain background of a drawn picture. Edge pixels get their own colour back. given: the picture (RGBA) it was
+    drawn from. When that has some of the background's colour in it, the method for given pictures is asked as well; so it is
+    when the background came out white, though the figure has white in it."""
     border = np.concatenate([rgb[:10].reshape(-1, 3), rgb[:, :10].reshape(-1, 3), rgb[:, -10:].reshape(-1, 3)]).astype(np.float32)
     back = np.median(border, 0)
     even = (np.linalg.norm(border - back, axis=1) < 24).mean()
@@ -70,6 +84,9 @@ def cut_out(rgb: np.ndarray, key: tuple, soft: float = 34.0, start: float = 16.0
         m, hl, hs, _ = cv2.connectedComponentsWithStats(hole, connectivity=4)
         small = np.isin(hl, [i for i in range(1, m) if hs[i, cv2.CC_STAT_AREA] < (0.0012 if asked else 9) * big])
         a = np.where(small, 1.0, a)
+    if not asked and back.min() > 235 or asked and given is not None and _share(given, key, 45) > 0.002:
+        import background
+        a = np.maximum(a, background.cut_out(rgb)[..., 3] / 255)
     a = np.minimum(a, rim_share(d, a > 0.02))
     c = (x - back * (1 - a[..., None])) / np.maximum(a[..., None], 0.05)
     return np.dstack([np.where(a[..., None] > 0, c, x), a * 255]).clip(0, 255).round().astype(np.uint8)
@@ -82,7 +99,7 @@ def _outside(free: np.ndarray) -> np.ndarray:
 
 
 class Turner:
-    """The drawing model with our training folded in."""
+    """The drawing model with our training."""
 
     def __init__(self, lora=None, small: bool = True, base: bool = False, strength: float = 1.0, room: float | None = None):
         """room: GB of the card that may be used (also: the variable CARD_GB). Under 7 the weights stay in a file and visit
@@ -97,15 +114,11 @@ class Turner:
         self.text = {k: K.text_embedding(p) for k, p in K.PROMPTS.items()}
         self.vae = K.Vae()
         folder = K.BASE if base else K.FAST
-        if self.tight:
-            self.net = K.load_net_from_file(folder)
-            if lora is not None:
-                K.wear_lora(self.net, K.load_lora(lora), strength)
-            self.ahead = K.Ahead(self.net, ring=True)
-            return
-        self.net = K.load_net(folder, small=small)
+        self.net = K.load_net_from_file(folder) if self.tight else K.load_net(folder, small=small)
         if lora is not None:
-            K.fold_lora(self.net, K.load_lora(lora), strength)
+            K.wear_lora(self.net, K.load_lora(lora), strength)
+        if self.tight:
+            self.ahead = K.Ahead(self.net, ring=True)
 
     def draw(self, picture: np.ndarray, poses: list, view: str, seed: int = 5, steps: int = 4, batch: int = 4) -> list:
         """picture: RGB on a plain colour, SIZE. poses: skeletons (joint -> x, y). Returns RGB pictures."""

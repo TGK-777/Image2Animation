@@ -346,7 +346,8 @@ def add_lora(net, rank: int) -> list:
 
 
 def wear_lora(net, state: dict, strength: float = 1.0):
-    """A trained LoRA beside the weights instead of folded in: for weights that stay in a file."""
+    """Put a trained LoRA beside the weights. It is never added into them: the trained change is about 200 times smaller than the
+    weights, and weights in 8 bits would round 70% of it away."""
     rank = next(v for n, v in state.items() if n.endswith(".down")).shape[0]
     add_lora(net, rank)
     with torch.no_grad():
@@ -359,24 +360,6 @@ def wear_lora(net, state: dict, strength: float = 1.0):
 
 def lora_state(net) -> dict:
     return {n: p.detach().float().cpu() for n, p in net.named_parameters() if n.endswith((".down", ".up"))}
-
-
-def fold_lora(net, state: dict, strength: float = 1.0):
-    """Add a trained LoRA into the weights: no extra work while drawing."""
-    names = sorted({n.rsplit(".", 1)[0] for n in state})
-    for n in names:
-        m = net.get_submodule(n)
-        d = (state[n + ".up"].to(m.weight.device) @ state[n + ".down"].to(m.weight.device)) * strength
-        if isinstance(m, Small):
-            lin = nn.Linear(m.in_features, m.out_features, bias=False, device=d.device)
-            lin.weight.data = m.weight.float() + d
-            new = Small(lin, stream="w8" not in dict(m.named_buffers()))
-            new.bias = m.bias
-            parent = net.get_submodule(n.rsplit(".", 1)[0])
-            setattr(parent, n.rsplit(".", 1)[-1], new)
-        else:
-            m.weight.data = (m.weight.float() + d).to(m.weight.dtype)
-    return net
 
 
 def save_lora(net_or_state, path, info: dict):
