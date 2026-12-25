@@ -61,21 +61,22 @@ walking, plain white background, centered". All of it: `Results/prompts.json`.
 
 | Walking | A picture that does not move | Old | New |
 |---|---|---|---|
-| Real drawings: degrees away from the recorded person (lower is better) | <!-- n:real.still.old_way -->35.8<!-- end --> | <!-- n:real.old.walk.angle -->34.9<!-- end --> | <!-- n:real.new.walk.angle -->–<!-- end --> |
-| 3D characters: degrees away from the recorded person (lower is better) | <!-- n:synthetic.still.old_way -->21.2<!-- end --> | <!-- n:synthetic.old.walk.angle -->21.4<!-- end --> | <!-- n:synthetic.new.walk.angle -->–<!-- end --> |
-| 3D characters: overlap with the true frames (1 is perfect) | <!-- n:synthetic.still.walk.iou -->0.41<!-- end --> | <!-- n:synthetic.old.walk.iou -->0.42<!-- end --> | <!-- n:synthetic.new.walk.iou -->–<!-- end --> |
+| Real drawings: degrees away from the recorded person (lower is better) | <!-- n:real.still.old_way -->34.0<!-- end --> | <!-- n:real.old.walk.angle -->34.9<!-- end --> | <!-- n:real.new.walk.angle -->15.1<!-- end --> |
+| 3D characters: degrees away from the recorded person (lower is better) | <!-- n:synthetic.still.old_way -->21.2<!-- end --> | <!-- n:synthetic.old.walk.angle -->21.4<!-- end --> | <!-- n:synthetic.new.walk.angle -->9.1<!-- end --> |
+| 3D characters: overlap with the true frames (1 is perfect) | <!-- n:synthetic.still.walk.iou -->0.41<!-- end --> | <!-- n:synthetic.old.walk.iou -->0.42<!-- end --> | <!-- n:synthetic.new.walk.iou -->0.62<!-- end --> |
 
 The new system is given the recorded motion. The old one has only its formula, so its walk was compared from the side and
 from the front, and the better one counts (the picture that does not move was treated the same way).
 
 - **Did our training help?** On the 38 new 3D characters the drawn side view overlaps the true one by
-  <!-- n:turn.ours.side.iou -->not measured yet<!-- end -->, without our training by <!-- n:turn.untrained.side.iou -->0.54<!-- end -->. Joints in the
-  right place: <!-- n:turn.ours.side.pck -->not measured yet<!-- end --> against <!-- n:turn.untrained.side.pck -->73%<!-- end -->.
+  <!-- n:turn.ours.side.iou -->0.65<!-- end -->, without our training by <!-- n:turn.untrained.side.iou -->0.53<!-- end -->. Joints in the
+  right place: <!-- n:turn.ours.side.pck -->81%<!-- end --> against <!-- n:turn.untrained.side.pck -->73%<!-- end -->. The finished walk on the 40 real drawings
+  is <!-- n:real.new.walk.angle -->15.1<!-- end --> degrees off, without our training <!-- n:real.untrained.walk.angle -->19.3<!-- end -->.
 - **Is it one fixed motion again?** No. For the same real drawing, walking and running differ by
-  <!-- n:real.other.run -->not measured yet<!-- end --> degrees on average. In the old system the difference is 0.
-- **Does everybody get the same skeleton?** No. On the 3D characters the legs take <!-- n:synthetic.legs -->not measured yet<!-- end -->
-  of the height. They are <!-- n:synthetic.legs.off -->not measured yet<!-- end --> points away from the true ones on average; with one skeleton for everybody
-  it would be <!-- n:synthetic.legs.same -->not measured yet<!-- end --> points.
+  <!-- n:real.other.run -->26.3<!-- end --> degrees on average. In the old system the difference is 0.
+- **Does everybody get the same skeleton?** No. On the 3D characters the legs take <!-- n:synthetic.legs -->16% to 60%<!-- end -->
+  of the height. They are <!-- n:synthetic.legs.off -->3.1<!-- end --> points away from the true ones on average; with one skeleton for everybody
+  it would be <!-- n:synthetic.legs.same -->6.9<!-- end --> points.
 
 ## If the professor asks
 
@@ -92,4 +93,4 @@ from the front, and the better one counts (the picture that does not move was tr
 - **"What were the 2% or 4%?"** No result file holds such a score. The nearest numbers in our files are gains of the joint
   finder: +1.7 points (DreamShaper against Stable Diffusion) and +3.2 points (generated labels against no training). That
   is our best guess, not a fact.
-- **"Where does it fail?"** <!-- n:failures -->not measured yet<!-- end -->
+- **"Where does it fail?"** <!-- n:failures -->Of the 40 real drawings 18 look right, 13 have a flaw in one part and 9 went wrong. In 4 of the 9 the cut-out had lost a part of the character. The program itself warned about 5 of the 9. Judged by one viewer who knew the system.<!-- end -->

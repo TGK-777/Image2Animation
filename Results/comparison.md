@@ -5,38 +5,53 @@ Numbers in brackets are 95% ranges over resampled characters. ↑ higher is bett
 
 ## Finished animations, real drawings
 
-|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained |
-|---|---|---|---|---|
-| The program ran to the end | – | 40 of 40 | 39 of 40 | 40 of 40 |
-| Walking: degrees away from the recorded person ↓ | 37.4 (32.8–42.0) | 34.9 (29.7–40.3) | 20.7 (17.1–24.8) | 18.4 (15.6–21.3) |
-| Running: degrees away from the recorded person ↓ | 46.4 (43.2–49.7) | cannot do it | 31.9 (28.7–35.2) | 28.0 (24.9–31.3) |
-| Jumping: degrees away from the recorded person ↓ | 53.8 (50.5–57.2) | cannot do it | 38.9 (35.5–42.4) | 33.2 (29.9–36.4) |
-| Waving: degrees away from the recorded person ↓ | 38.3 (35.0–41.6) | cannot do it | 22.0 (18.4–25.8) | 20.5 (17.4–23.8) |
-| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 21.4 | 23.0 |
-| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 26.0 | 32.3 |
+|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained | New system |
+|---|---|---|---|---|---|
+| The program ran to the end | – | 40 of 40 | 40 of 40 | 40 of 40 | 40 of 40 |
+| Walking: degrees away from the recorded person ↓ | 35.5 (31.6–39.6) | 34.9 (29.7–40.3) | 20.6 (16.9–24.6) | 19.3 (16.2–22.6) | 15.1 (12.3–18.2) |
+| Running: degrees away from the recorded person ↓ | 44.9 (42.2–47.6) | cannot do it | 31.8 (28.6–35.0) | 28.8 (25.3–32.5) | 24.2 (20.7–27.8) |
+| Jumping: degrees away from the recorded person ↓ | 52.6 (49.7–55.6) | cannot do it | 38.6 (35.3–42.0) | 35.5 (32.2–38.9) | 31.6 (27.9–35.3) |
+| Waving: degrees away from the recorded person ↓ | 37.1 (34.2–40.0) | cannot do it | 21.7 (18.1–25.4) | 20.6 (17.2–24.1) | 20.4 (17.0–24.1) |
+| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 20.5 | 23.9 | 26.3 |
+| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 25.4 | 32.3 | 33.9 |
 
-- The old walk against the picture that does not move, both measured the old system's way: 34.9 and 35.8 degrees, no clear difference (+0.9 degrees, 95% range -3.3 to +5.4; better on 17 of 40).
+- The new walk against the picture that does not move: 20.4 degrees closer to the recorded person (95% range 16.0 to 24.8; better on 38 of 40).
+- The new walk against the old system: 19.8 degrees closer to the recorded person (95% range 14.2 to 25.5; better on 33 of 40).
+- The new walk against recorded motion on the front picture: 5.4 degrees closer to the recorded person (95% range 2.4 to 8.7; better on 29 of 40).
+- The new walk against the untrained drawing model: 4.2 degrees closer to the recorded person (95% range 1.4 to 6.9; better on 29 of 40).
+- The old walk against the picture that does not move, both measured the old system's way: 34.9 and 34.0 degrees, no clear difference (-0.9 degrees, 95% range -4.4 to +2.5; better on 19 of 40).
+- Every character gets its own skeleton: the legs take 7% to 45% of the height. Compared with the joints that people marked they are 5.3 points off on average; with one skeleton for everybody it would be 7.6 points.
 
 Source: `Results/motion/real.json`
 
 ## Finished animations, 3D characters that no training saw
 
-|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained | New, with the true side view and joints | True frames |
-|---|---|---|---|---|---|---|
-| The program ran to the end | – | 37 of 38 | 38 of 38 | 38 of 38 | 38 of 38 | – |
-| Walking: degrees away from the recorded person ↓ | 22.4 (21.3–23.5) | 21.4 (19.9–22.9) | 11.2 (9.1–13.5) | 12.9 (10.9–15.2) | 10.2 (8.1–12.7) | 9.7 (7.8–12.0) |
-| Running: degrees away from the recorded person ↓ | 36.8 (36.1–37.5) | cannot do it | 19.1 (16.4–21.9) | 21.5 (18.6–24.6) | 18.9 (15.2–23.0) | 17.2 (13.7–21.1) |
-| Jumping: degrees away from the recorded person ↓ | 43.4 (42.7–44.2) | cannot do it | 26.7 (24.0–29.5) | 24.0 (21.2–27.2) | 21.1 (16.7–25.9) | 20.1 (15.7–24.9) |
-| Waving: degrees away from the recorded person ↓ | 27.8 (27.1–28.4) | cannot do it | 10.0 (8.8–11.4) | 10.7 (9.3–12.1) | 10.9 (9.6–12.4) | 5.2 (4.2–6.4) |
-| Walking: overlap with the true frames ↑ | 0.41 | 0.42 | 0.45 | 0.57 | 0.81 | 1.00 |
-| Running: overlap with the true frames ↑ | 0.34 | cannot do it | 0.40 | 0.52 | 0.74 | 1.00 |
-| Jumping: overlap with the true frames ↑ | 0.27 | cannot do it | 0.29 | 0.43 | 0.53 | 1.00 |
-| Waving: overlap with the true frames ↑ | 0.53 | cannot do it | 0.65 | 0.64 | 0.68 | 1.00 |
-| Walking: difference in look from the true frames (LPIPS) ↓ | 0.504 | 0.487 | 0.470 | 0.365 | 0.132 | 0 |
-| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 20.4 | 22.1 | 24.7 | 25.6 |
-| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 27.7 | 31.1 | 36.4 | 37.0 |
+|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained | New system | New, with the true side view and joints | True frames |
+|---|---|---|---|---|---|---|---|
+| The program ran to the end | – | 37 of 38 | 38 of 38 | 38 of 38 | 38 of 38 | 38 of 38 | – |
+| Walking: degrees away from the recorded person ↓ | 22.4 (21.3–23.6) | 21.4 (19.9–22.9) | 11.1 (9.0–13.5) | 11.2 (9.2–13.5) | 9.1 (7.1–11.4) | 10.3 (8.0–13.1) | 9.7 (7.8–12.0) |
+| Running: degrees away from the recorded person ↓ | 36.8 (36.1–37.5) | cannot do it | 19.2 (16.6–22.0) | 18.6 (15.8–21.6) | 17.3 (13.9–21.0) | 18.0 (14.4–21.9) | 17.2 (13.7–21.1) |
+| Jumping: degrees away from the recorded person ↓ | 43.5 (42.7–44.2) | cannot do it | 26.8 (24.2–29.6) | 22.4 (18.8–26.4) | 19.3 (15.6–23.2) | 21.0 (16.7–25.6) | 20.1 (15.7–24.9) |
+| Waving: degrees away from the recorded person ↓ | 27.8 (27.1–28.4) | cannot do it | 10.0 (8.8–11.4) | 9.9 (8.7–11.3) | 9.9 (8.6–11.2) | 10.9 (9.6–12.5) | 5.2 (4.2–6.4) |
+| Walking: overlap with the true frames ↑ | 0.41 | 0.42 | 0.45 | 0.58 | 0.62 | 0.81 | 1.00 |
+| Running: overlap with the true frames ↑ | 0.34 | cannot do it | 0.40 | 0.54 | 0.58 | 0.75 | 1.00 |
+| Jumping: overlap with the true frames ↑ | 0.27 | cannot do it | 0.29 | 0.44 | 0.48 | 0.53 | 1.00 |
+| Waving: overlap with the true frames ↑ | 0.53 | cannot do it | 0.65 | 0.65 | 0.65 | 0.68 | 1.00 |
+| Walking: difference in look from the true frames (LPIPS) ↓ | 0.504 | 0.487 | 0.470 | 0.354 | 0.316 | 0.133 | 0 |
+| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 20.3 | 22.3 | 24.7 | 25.5 | 25.6 |
+| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 27.7 | 32.7 | 34.8 | 36.5 | 37.0 |
 
-- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (-0.1 degrees, 95% range -0.2 to +0.1; better on 15 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
+- The new walk against the picture that does not move: 13.3 degrees closer to the recorded person (95% range 11.2 to 15.3; better on 36 of 38).
+  Overlap with the true frames: 0.22 more (95% range 0.18 to 0.25; better on 36 of 38).
+- The new walk against the old system: 12.2 degrees closer to the recorded person (95% range 9.8 to 14.4; better on 35 of 37).
+  Overlap with the true frames: 0.20 more (95% range 0.16 to 0.24; better on 35 of 37).
+- The new walk against recorded motion on the front picture: 2.0 degrees closer to the recorded person (95% range 0.3 to 4.0; better on 31 of 38).
+  Overlap with the true frames: 0.17 more (95% range 0.14 to 0.20; better on 37 of 38).
+- The new walk against the untrained drawing model: 2.1 degrees closer to the recorded person (95% range 0.9 to 3.4; better on 25 of 38).
+  Overlap with the true frames: 0.04 more (95% range 0.03 to 0.06; better on 29 of 38).
+- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (-0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
+- Every character gets its own skeleton: the legs take 16% to 60% of the height. Compared with the true ones they are 3.1 points off on average; with one skeleton for everybody it would be 6.9 points.
+- 8 of the 38 characters have the body of a training character, in other clothes ([sisters.json](turn/sisters.json)). Without them the new walk is 9.9 degrees off and overlaps the true frames by 0.61.
 
 Source: `Results/motion/synthetic.json`
 
@@ -46,17 +61,21 @@ How to read the table. The new system and its versions are given the recorded mo
 
 | 38 3D characters | Overlap with the true silhouette (IoU) ↑ | Difference in look (LPIPS) ↓ | Joints in the right place (PCK@0.1) ↑ |
 |---|---|---|---|
-| Front picture as it is | 0.420 (0.379–0.459) | 0.462 (0.441–0.484) | 39.7% |
-| FLUX.2 [klein], not trained | 0.537 (0.492–0.581) | 0.369 (0.344–0.394) | 72.6% |
+| Front picture as it is | 0.420 (0.379–0.459) | 0.462 (0.440–0.484) | 39.7% |
+| FLUX.2 [klein], not trained | 0.533 (0.488–0.577) | 0.367 (0.342–0.391) | 72.6% |
+| FLUX.2 [klein], our training | 0.646 (0.592–0.692) | 0.270 (0.244–0.298) | 81.1% |
 | True side view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 87.1% |
 
+- Our training against none, on the same characters: overlap 0.11 higher (95% range 0.09 to 0.14; better on 35 of 38).
+- 8 of the 38 characters have the body of a training character, in other clothes. On the other 30: overlap 0.62 after our training, 0.51 without it.
 
 The front view with free arms:
 
 | 38 3D characters | Overlap with the true silhouette (IoU) ↑ | Difference in look (LPIPS) ↓ | Joints in the right place (PCK@0.1) ↑ |
 |---|---|---|---|
 | Front picture as it is | 0.685 (0.632–0.734) | 0.198 (0.170–0.227) | 92.3% |
-| FLUX.2 [klein], not trained | 0.714 (0.679–0.750) | 0.193 (0.170–0.217) | 96.5% |
+| FLUX.2 [klein], not trained | 0.715 (0.679–0.752) | 0.190 (0.167–0.215) | 96.3% |
+| FLUX.2 [klein], our training | 0.770 (0.737–0.801) | 0.134 (0.118–0.153) | 97.4% |
 | True front view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 99.1% |
 
 Source: `Results/turn/synthetic_test.json`
@@ -67,7 +86,8 @@ Nobody knows the true side view of a drawing, so two other questions were asked:
 
 | 40 real drawings | Joints where the skeleton asked for them ↑ | Recognised as the same character: first of all 40 ↑ | among the first three ↑ |
 |---|---|---|---|
-| FLUX.2 [klein], not trained | 57.7% | 70.0% | 80.0% |
+| FLUX.2 [klein], not trained | 61.5% | 75.0% | 77.5% |
+| FLUX.2 [klein], our training | 75.0% | 82.5% | 92.5% |
 
 Finding the original by guessing: 2.5%. Source: `Results/turn/real_test.json`
 

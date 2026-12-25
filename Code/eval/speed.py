@@ -22,6 +22,13 @@ sys.path[:0] = [str(ROOT / "Code" / d) for d in ("", "pipeline", "synth3d", "mot
 STEPS = {"Cutting": "cut out, joints", "Choosing": "choose the motions", "Drawing": "side view", "Getting": "front view", "Moving": "all motions", "Writing": "write all files"}
 
 
+def main_memory():
+    """The most main memory this program has asked for so far, in GB."""
+    import psutil
+    m = psutil.Process().memory_info()
+    return round(getattr(m, "peak_pagefile", m.rss) / 1e9, 1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n", type=int, default=8)
@@ -59,7 +66,7 @@ def main():
         "card": torch.cuda.get_device_name(), "pictures": len(each), "motions": "standing, a walk, run, jump, wave and, for most characters, an action", "motions_each": motions, "films_each": films, "loading_seconds": round(loading, 1),
         "seconds_median": round(float(np.median(each)), 1), "seconds_each": [round(x, 1) for x in each],
         "steps_seconds_median": {k: round(float(np.median(list(v.values()))), 1) for k, v in spent.items()},
-        "front_view_drawn_for": len(spent.get("front view", {})), "card_gb_most": round(torch.cuda.max_memory_reserved() / 1e9, 1), **({"note": a.note} if a.note else {})}
+        "front_view_drawn_for": len(spent.get("front view", {})), "card_gb_most": round(torch.cuda.max_memory_reserved() / 1e9, 1), "main_memory_gb_most": main_memory(), **({"note": a.note} if a.note else {})}
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))

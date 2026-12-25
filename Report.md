@@ -123,17 +123,22 @@ How to read the table. The new system and its versions are given the recorded mo
 
 <!-- table:motion-real -->
 
-|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained |
-|---|---|---|---|---|
-| The program ran to the end | – | 40 of 40 | 39 of 40 | 40 of 40 |
-| Walking: degrees away from the recorded person ↓ | 37.4 (32.8–42.0) | 34.9 (29.7–40.3) | 20.7 (17.1–24.8) | 18.4 (15.6–21.3) |
-| Running: degrees away from the recorded person ↓ | 46.4 (43.2–49.7) | cannot do it | 31.9 (28.7–35.2) | 28.0 (24.9–31.3) |
-| Jumping: degrees away from the recorded person ↓ | 53.8 (50.5–57.2) | cannot do it | 38.9 (35.5–42.4) | 33.2 (29.9–36.4) |
-| Waving: degrees away from the recorded person ↓ | 38.3 (35.0–41.6) | cannot do it | 22.0 (18.4–25.8) | 20.5 (17.4–23.8) |
-| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 21.4 | 23.0 |
-| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 26.0 | 32.3 |
+|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained | New system |
+|---|---|---|---|---|---|
+| The program ran to the end | – | 40 of 40 | 40 of 40 | 40 of 40 | 40 of 40 |
+| Walking: degrees away from the recorded person ↓ | 35.5 (31.6–39.6) | 34.9 (29.7–40.3) | 20.6 (16.9–24.6) | 19.3 (16.2–22.6) | 15.1 (12.3–18.2) |
+| Running: degrees away from the recorded person ↓ | 44.9 (42.2–47.6) | cannot do it | 31.8 (28.6–35.0) | 28.8 (25.3–32.5) | 24.2 (20.7–27.8) |
+| Jumping: degrees away from the recorded person ↓ | 52.6 (49.7–55.6) | cannot do it | 38.6 (35.3–42.0) | 35.5 (32.2–38.9) | 31.6 (27.9–35.3) |
+| Waving: degrees away from the recorded person ↓ | 37.1 (34.2–40.0) | cannot do it | 21.7 (18.1–25.4) | 20.6 (17.2–24.1) | 20.4 (17.0–24.1) |
+| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 20.5 | 23.9 | 26.3 |
+| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 25.4 | 32.3 | 33.9 |
 
-- The old walk against the picture that does not move, both measured the old system's way: 34.9 and 35.8 degrees, no clear difference (+0.9 degrees, 95% range -3.3 to +5.4; better on 17 of 40).
+- The new walk against the picture that does not move: 20.4 degrees closer to the recorded person (95% range 16.0 to 24.8; better on 38 of 40).
+- The new walk against the old system: 19.8 degrees closer to the recorded person (95% range 14.2 to 25.5; better on 33 of 40).
+- The new walk against recorded motion on the front picture: 5.4 degrees closer to the recorded person (95% range 2.4 to 8.7; better on 29 of 40).
+- The new walk against the untrained drawing model: 4.2 degrees closer to the recorded person (95% range 1.4 to 6.9; better on 29 of 40).
+- The old walk against the picture that does not move, both measured the old system's way: 34.9 and 34.0 degrees, no clear difference (-0.9 degrees, 95% range -4.4 to +2.5; better on 19 of 40).
+- Every character gets its own skeleton: the legs take 7% to 45% of the height. Compared with the joints that people marked they are 5.3 points off on average; with one skeleton for everybody it would be 7.6 points.
 
 <!-- end -->
 
@@ -141,22 +146,32 @@ How to read the table. The new system and its versions are given the recorded mo
 
 <!-- table:motion-synthetic -->
 
-|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained | New, with the true side view and joints | True frames |
-|---|---|---|---|---|---|---|
-| The program ran to the end | – | 37 of 38 | 38 of 38 | 38 of 38 | 38 of 38 | – |
-| Walking: degrees away from the recorded person ↓ | 22.4 (21.3–23.5) | 21.4 (19.9–22.9) | 11.2 (9.1–13.5) | 12.9 (10.9–15.2) | 10.2 (8.1–12.7) | 9.7 (7.8–12.0) |
-| Running: degrees away from the recorded person ↓ | 36.8 (36.1–37.5) | cannot do it | 19.1 (16.4–21.9) | 21.5 (18.6–24.6) | 18.9 (15.2–23.0) | 17.2 (13.7–21.1) |
-| Jumping: degrees away from the recorded person ↓ | 43.4 (42.7–44.2) | cannot do it | 26.7 (24.0–29.5) | 24.0 (21.2–27.2) | 21.1 (16.7–25.9) | 20.1 (15.7–24.9) |
-| Waving: degrees away from the recorded person ↓ | 27.8 (27.1–28.4) | cannot do it | 10.0 (8.8–11.4) | 10.7 (9.3–12.1) | 10.9 (9.6–12.4) | 5.2 (4.2–6.4) |
-| Walking: overlap with the true frames ↑ | 0.41 | 0.42 | 0.45 | 0.57 | 0.81 | 1.00 |
-| Running: overlap with the true frames ↑ | 0.34 | cannot do it | 0.40 | 0.52 | 0.74 | 1.00 |
-| Jumping: overlap with the true frames ↑ | 0.27 | cannot do it | 0.29 | 0.43 | 0.53 | 1.00 |
-| Waving: overlap with the true frames ↑ | 0.53 | cannot do it | 0.65 | 0.64 | 0.68 | 1.00 |
-| Walking: difference in look from the true frames (LPIPS) ↓ | 0.504 | 0.487 | 0.470 | 0.365 | 0.132 | 0 |
-| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 20.4 | 22.1 | 24.7 | 25.6 |
-| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 27.7 | 31.1 | 36.4 | 37.0 |
+|  | Given picture, not moving | Old system | Recorded motion on the front picture | New, drawing model not trained | New system | New, with the true side view and joints | True frames |
+|---|---|---|---|---|---|---|---|
+| The program ran to the end | – | 37 of 38 | 38 of 38 | 38 of 38 | 38 of 38 | 38 of 38 | – |
+| Walking: degrees away from the recorded person ↓ | 22.4 (21.3–23.6) | 21.4 (19.9–22.9) | 11.1 (9.0–13.5) | 11.2 (9.2–13.5) | 9.1 (7.1–11.4) | 10.3 (8.0–13.1) | 9.7 (7.8–12.0) |
+| Running: degrees away from the recorded person ↓ | 36.8 (36.1–37.5) | cannot do it | 19.2 (16.6–22.0) | 18.6 (15.8–21.6) | 17.3 (13.9–21.0) | 18.0 (14.4–21.9) | 17.2 (13.7–21.1) |
+| Jumping: degrees away from the recorded person ↓ | 43.5 (42.7–44.2) | cannot do it | 26.8 (24.2–29.6) | 22.4 (18.8–26.4) | 19.3 (15.6–23.2) | 21.0 (16.7–25.6) | 20.1 (15.7–24.9) |
+| Waving: degrees away from the recorded person ↓ | 27.8 (27.1–28.4) | cannot do it | 10.0 (8.8–11.4) | 9.9 (8.7–11.3) | 9.9 (8.6–11.2) | 10.9 (9.6–12.5) | 5.2 (4.2–6.4) |
+| Walking: overlap with the true frames ↑ | 0.41 | 0.42 | 0.45 | 0.58 | 0.62 | 0.81 | 1.00 |
+| Running: overlap with the true frames ↑ | 0.34 | cannot do it | 0.40 | 0.54 | 0.58 | 0.75 | 1.00 |
+| Jumping: overlap with the true frames ↑ | 0.27 | cannot do it | 0.29 | 0.44 | 0.48 | 0.53 | 1.00 |
+| Waving: overlap with the true frames ↑ | 0.53 | cannot do it | 0.65 | 0.65 | 0.65 | 0.68 | 1.00 |
+| Walking: difference in look from the true frames (LPIPS) ↓ | 0.504 | 0.487 | 0.470 | 0.354 | 0.316 | 0.133 | 0 |
+| Same character, walking against running: degrees apart | 0 | 0, it has one motion | 20.3 | 22.3 | 24.7 | 25.5 | 25.6 |
+| Same character, walking against jumping: degrees apart | 0 | 0, it has one motion | 27.7 | 32.7 | 34.8 | 36.5 | 37.0 |
 
-- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (-0.1 degrees, 95% range -0.2 to +0.1; better on 15 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
+- The new walk against the picture that does not move: 13.3 degrees closer to the recorded person (95% range 11.2 to 15.3; better on 36 of 38).
+  Overlap with the true frames: 0.22 more (95% range 0.18 to 0.25; better on 36 of 38).
+- The new walk against the old system: 12.2 degrees closer to the recorded person (95% range 9.8 to 14.4; better on 35 of 37).
+  Overlap with the true frames: 0.20 more (95% range 0.16 to 0.24; better on 35 of 37).
+- The new walk against recorded motion on the front picture: 2.0 degrees closer to the recorded person (95% range 0.3 to 4.0; better on 31 of 38).
+  Overlap with the true frames: 0.17 more (95% range 0.14 to 0.20; better on 37 of 38).
+- The new walk against the untrained drawing model: 2.1 degrees closer to the recorded person (95% range 0.9 to 3.4; better on 25 of 38).
+  Overlap with the true frames: 0.04 more (95% range 0.03 to 0.06; better on 29 of 38).
+- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (-0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
+- Every character gets its own skeleton: the legs take 16% to 60% of the height. Compared with the true ones they are 3.1 points off on average; with one skeleton for everybody it would be 6.9 points.
+- 8 of the 38 characters have the body of a training character, in other clothes ([sisters.json](Results/turn/sisters.json)). Without them the new walk is 9.9 degrees off and overlaps the true frames by 0.61.
 
 <!-- end -->
 
@@ -166,10 +181,13 @@ How to read the table. The new system and its versions are given the recorded mo
 
 | 38 3D characters | Overlap with the true silhouette (IoU) ↑ | Difference in look (LPIPS) ↓ | Joints in the right place (PCK@0.1) ↑ |
 |---|---|---|---|
-| Front picture as it is | 0.420 (0.379–0.459) | 0.462 (0.441–0.484) | 39.7% |
-| FLUX.2 [klein], not trained | 0.537 (0.492–0.581) | 0.369 (0.344–0.394) | 72.6% |
+| Front picture as it is | 0.420 (0.379–0.459) | 0.462 (0.440–0.484) | 39.7% |
+| FLUX.2 [klein], not trained | 0.533 (0.488–0.577) | 0.367 (0.342–0.391) | 72.6% |
+| FLUX.2 [klein], our training | 0.646 (0.592–0.692) | 0.270 (0.244–0.298) | 81.1% |
 | True side view | 1.000 (1.000–1.000) | 0.000 (0.000–0.000) | 87.1% |
 
+- Our training against none, on the same characters: overlap 0.11 higher (95% range 0.09 to 0.14; better on 35 of 38).
+- 8 of the 38 characters have the body of a training character, in other clothes. On the other 30: overlap 0.62 after our training, 0.51 without it.
 
 <!-- end -->
 
@@ -177,7 +195,8 @@ How to read the table. The new system and its versions are given the recorded mo
 
 | 40 real drawings | Joints where the skeleton asked for them ↑ | Recognised as the same character: first of all 40 ↑ | among the first three ↑ |
 |---|---|---|---|
-| FLUX.2 [klein], not trained | 57.7% | 70.0% | 80.0% |
+| FLUX.2 [klein], not trained | 61.5% | 75.0% | 77.5% |
+| FLUX.2 [klein], our training | 75.0% | 82.5% | 92.5% |
 
 <!-- end -->
 
@@ -204,14 +223,16 @@ Not measured yet.
 
 ### How to read this
 
-- The measuring tool has its own error. On the true frames of a 3D character it is still
-  <!-- n:synthetic.true.walk.angle -->9.7<!-- end --> degrees off for walking. A system is not expected to get much below that.
-- With the true side view the puppet reaches <!-- n:synthetic.perfect.walk.angle -->10.2<!-- end --> degrees and an overlap of
-  <!-- n:synthetic.perfect.walk.iou -->0.81<!-- end -->. So the animation part is close to what can be measured, and what is left
-  depends on the drawn side view.
-- In degrees, a side view gains little over moving the front picture: even the true one takes the walk only from
-  <!-- n:synthetic.flat.walk.angle -->11.2<!-- end --> to <!-- n:synthetic.perfect.walk.angle -->10.2<!-- end -->. What it gains is the shape. The overlap with the true
-  frames goes from <!-- n:synthetic.flat.walk.iou -->0.45<!-- end --> to <!-- n:synthetic.perfect.walk.iou -->0.81<!-- end -->.
+- **The measuring tool has its own error.** On the true frames of a 3D character it is still <!-- n:synthetic.true.walk.angle -->9.7<!-- end --> degrees
+  off for walking. The new system, with <!-- n:synthetic.new.walk.angle -->9.1<!-- end -->, is at that level: in degrees nothing more can be seen there.
+- **What is left is the shape.** With our drawn side view the frames overlap the true ones by <!-- n:synthetic.new.walk.iou -->0.62<!-- end -->, with the
+  true side view by <!-- n:synthetic.perfect.walk.iou -->0.81<!-- end -->. So the next gain has to come from the drawing, not from the motion.
+- **What the side view gives.** Against moving the front picture it is little in degrees on 3D characters
+  (<!-- n:synthetic.flat.walk.angle -->11.1<!-- end --> to <!-- n:synthetic.new.walk.angle -->9.1<!-- end -->) and more on real drawings (<!-- n:real.flat.walk.angle -->20.6<!-- end --> to <!-- n:real.new.walk.angle -->15.1<!-- end -->). What it gives most is the
+  shape: the overlap goes from <!-- n:synthetic.flat.walk.iou -->0.45<!-- end --> to <!-- n:synthetic.new.walk.iou -->0.62<!-- end -->.
+- **What our training gives.** The walk on real drawings goes from <!-- n:real.untrained.walk.angle -->19.3<!-- end --> to <!-- n:real.new.walk.angle -->15.1<!-- end --> degrees, on 3D characters from
+  <!-- n:synthetic.untrained.walk.angle -->11.2<!-- end --> to <!-- n:synthetic.new.walk.angle -->9.1<!-- end -->. For waving it gives nothing (<!-- n:real.untrained.wave.angle -->20.6<!-- end --> and <!-- n:real.new.wave.angle -->20.4<!-- end --> on drawings), and that is expected: there
+  the character's own picture moves, and it is redrawn only when the arms are not free.
 - Overlap for jumping is lower than for walking even with the true side view, because our head stays upright while the
   person looks down before the jump. We kept it: it looks better on a drawing.
 - On real drawings the numbers of every system are worse than on 3D characters. Part of that is the measuring tool, which
@@ -221,7 +242,23 @@ Not measured yet.
 
 <!-- table:failures -->
 
-Not looked through yet.
+Of the 40 real drawings 18 look right, 13 have a flaw in one part and 9 went wrong. In 4 of the 9 the cut-out had lost a part of the character. The program itself warned about 5 of the 9. Judged by one viewer who knew the system.
+
+All four motions of every drawing were looked at, on white and on a coloured ground, where holes and torn pieces are seen. "Went wrong" means that the animated figure is no longer the character of the drawing, that something which is not part of it moves along, or that a leg does not move with it. The other five of the nine: three drawings do not show a standing figure with arms and legs (a cup with loose hands, hair far bigger than its figure, a shape without limbs), on one page of an exercise book the ruled lines were taken for the drawing, and in one faint pencil drawing the legs could not be told from the body. The warning (mean certainty of the joints below 0.5) also came for 2 of the other 31. Of the 38 3D characters none went wrong; the most visible flaw there is that stiff bodies, such as a coffee cup, bend in the crouch before a jump. The verdict on every drawing is in `Results/motion/failures.json`. A blind vote by other people is prepared (`Code/eval/vote.py`) but not done yet.
+
+The measured degrees agree with the eye. The new walk is 12.5 degrees away from the recorded person on the drawings that look right, 14.1 on those with a flaw in one part and 22.0 on those that went wrong.
+
+| What is seen | Why |
+|---|---|
+| Another person came out | The pencil outline is open. The cut-out lost the inside, the model invented the rest. |
+| The ruled lines came along | An exercise book: lines that touch the figure were taken for a part of it. |
+| One hand floats in the air | The cup has hands but no arms. The model added arms with new hands and kept an old one. |
+| The floor follows the foot | The line under the character touches its foot and was taken for a part of the leg. |
+| The hair moves, nobody walks | The hair is far bigger than the figure. The program expects a standing figure with arms and legs. |
+| A leg stays behind | A faint pencil line, white on white: the legs cannot be told from the body. |
+| A long dress splits between the legs | Cloth follows the leg it lies on. It does not swing by itself. |
+| A tail or a staff is lost | The drawing model left it out of the side view. |
+| A coffee cup bends like rubber | In a crouch the back of every character bends. The program does not know what is stiff. |
 
 <!-- end -->
 
@@ -307,18 +344,19 @@ All tables, per joint and per set: [Results/pose_eval/table.md](Results/pose_eva
 ## 8. Conclusion
 
 **The goal is met, with limits.** One picture goes in, one command runs, and a character that walks, runs, jumps and waves
-comes out. The new system ran to the end on <!-- n:real.new.made -->?<!-- end --> real drawings. Its walk is <!-- n:real.new.walk.angle -->?<!-- end --> degrees away from the
-recorded person, the old one <!-- n:real.old.walk.angle -->?<!-- end -->, a picture that does not move <!-- n:real.still.old_way -->?<!-- end -->. One character can do different things:
-walking and running are <!-- n:real.other.run -->?<!-- end --> degrees apart. In the old system it was 0.
+comes out. The new system ran to the end on <!-- n:real.new.made -->40 of 40<!-- end --> real drawings. Its walk is <!-- n:real.new.walk.angle -->15.1<!-- end --> degrees away from the
+recorded person, the old one <!-- n:real.old.walk.angle -->34.9<!-- end -->, a picture that does not move <!-- n:real.still.old_way -->34.0<!-- end -->. One character can do different things:
+walking and running are <!-- n:real.other.run -->26.3<!-- end --> degrees apart. In the old system it was 0.
 
 **What brought the gain.**
 
 1. Recorded motion on the character's own bones. The front picture alone, moved that way, already comes to
-   <!-- n:real.flat.walk.angle -->?<!-- end --> degrees on real drawings.
+   <!-- n:real.flat.walk.angle -->20.6<!-- end --> degrees on real drawings.
 2. A drawn side view. It gives the shape: on 3D characters the overlap with the true frames goes from
-   <!-- n:synthetic.flat.walk.iou -->?<!-- end --> to <!-- n:synthetic.new.walk.iou -->?<!-- end -->.
-3. Our training of the drawing model. The side view overlaps the true one by <!-- n:turn.ours.side.iou -->?<!-- end --> instead of <!-- n:turn.untrained.side.iou -->?<!-- end -->, and
-   <!-- n:turn.ours.side.pck -->?<!-- end --> of the joints are in the right place instead of <!-- n:turn.untrained.side.pck -->?<!-- end -->.
+   <!-- n:synthetic.flat.walk.iou -->0.45<!-- end --> to <!-- n:synthetic.new.walk.iou -->0.62<!-- end -->.
+3. Our training of the drawing model. The side view overlaps the true one by <!-- n:turn.ours.side.iou -->0.65<!-- end --> instead of <!-- n:turn.untrained.side.iou -->0.53<!-- end -->, and
+   <!-- n:turn.ours.side.pck -->81%<!-- end --> of the joints are in the right place instead of <!-- n:turn.untrained.side.pck -->73%<!-- end -->. The finished walk on real
+   drawings goes from <!-- n:real.untrained.walk.angle -->19.3<!-- end --> to <!-- n:real.new.walk.angle -->15.1<!-- end --> degrees.
 
 **What the generated data taught us.** Pictures made from a prompt were a weak teacher for joints ([section 7](#7-the-joint-finder)): nobody
 knows exactly where the elbow is in them. Pictures rendered from 3D characters were a good teacher for turning a character:

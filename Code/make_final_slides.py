@@ -96,7 +96,7 @@ def build() -> FinalDeck:
     rows = [["Contribution", "Evidence"],
             ["A model that draws a character from the side, given its front picture", f"Overlap with the true side view {N.num(t_iou[1], 2)}, untrained model {N.num(t_iou[0], 2)} (38 new characters)"],
             ["Front and side pairs with skeletons and body parts", "7,604 pairs of 350 characters in 11 drawing styles, all from CC0 avatars; script in the repository"],
-            ["Recorded human motion on any body", f"52 motions; {N.num(ang[1])}° away from the recorded person, old system {N.num(ang[0])}° (3D characters, walking)"],
+            ["Recorded human motion on any body", f"52 motions. Walking is {N.num(real.mean('new', 'walk', 'angle_error'))}° away from the recorded person on real drawings (before {N.num(real.mean('old', 'walk', 'angle_error'))}°), {N.num(ang[1])}° on 3D characters (before {N.num(ang[0])}°)"],
             ["A motion that suits the character", f"Kind of character recognised in {pct(choice.get('right'))} of {choice.get('pictures')} pictures; always the same answer: {pct(choice.get('always_the_same_answer'))}"],
             ["One command from the picture to a game-ready file", f"{fast['seconds_median']:.0f} seconds from the picture to {N.span(fast['films_each'])} films on one RTX 4080 (median of {fast['pictures']} drawings)" if fast else "–"]]
     d.table(s, rows, 0.6, 1.65, 12.13, [5, 7.1], 17, 0.78, first_bold=True)
@@ -194,10 +194,11 @@ def build() -> FinalDeck:
         d.bars(s, 0.6, 1.5, 6.2, 3.9, ["40 real drawings", "38 3D characters"], [(n, [real.mean(w, "walk", "angle_error"), syn.mean(w, "walk", "angle_error")], c) for w, n, c in who], "Walking: degrees away from the recorded person", "0.0", better="lower is better")
         both = [w for w in who if w[0] != "still"] + ([("perfect", "Limit: true side view", GREEN)] if syn.has("perfect") else [])
         d.bars(s, 7.0, 1.5, 5.73, 3.9, ["walking", "running", "jumping"], [(n, [syn.mean(w, m, "iou") for m in ("walk", "run", "jump")], c) for w, n, c in both], "3D characters: overlap with the true frames", "0.00", better="higher is better")
-    b = [m.better("new", "old") for m in (real, syn)]
+    b = [real.better("new", "old"), syn.better("new", "old"), real.better("new", "untrained")]
     if all(b):
-        d.text(s, [P(f"Against the old system on {name}: {N.said(x, 'closer', 'further away', '°')}.", bullet=True) for x, name in zip(b, ("real drawings", "3D characters"))]
-               + [P(f"The true frames of the 3D characters are {N.num(syn.mean('true', 'walk', 'angle_error'))}° off by the same measure: that is the error of the measuring tool.", bullet=True)], 0.6, 5.55, 12.13, 1.35, 16)
+        d.text(s, [P(f"{name}: {N.said(x, 'closer', 'further away', '°')}.", bullet=True)
+                   for x, name in zip(b, ("Against the old system, real drawings", "Against the old system, 3D characters", "What our training adds, real drawings"))]
+               + [P(f"The true frames of the 3D characters are {N.num(syn.mean('true', 'walk', 'angle_error'))}° off by the same measure. No system can be expected to get much below that.", bullet=True)], 0.6, 5.45, 12.13, 1.5, 15)
 
     # ------------------------------------------------------------------ 12
     s = d.slide("Two motions, two results; two bodies, two skeletons", notes=(
