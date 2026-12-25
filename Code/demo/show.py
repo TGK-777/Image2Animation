@@ -140,8 +140,8 @@ def gif(make, total: int, path: pathlib.Path, step: int = 2, back=WHITE):
     print(path.name, f"{path.stat().st_size / 1e6:.1f} MB", pics[0].size)
 
 
-def row_gif(items: list, path, w: int, h: int, body: int, back, total: int = 90, across: int | None = None, labels=None, color=INK, lead=None):
-    """items: (character, motion). labels: a line under each. lead: still pictures shown above each."""
+def row_gif(items: list, path, w: int, h: int, body: int, back, total: int = 90, across: int | None = None, labels=None, color=INK, lead=None, size: int = 21):
+    """items: (character, motion). labels: a line under each, `size` pixels high. lead: still pictures shown above each."""
     across = across or len(items)
     down = int(np.ceil(len(items) / across))
     top = lead[0].shape[0] if lead else 0
@@ -158,7 +158,7 @@ def row_gif(items: list, path, w: int, h: int, body: int, back, total: int = 90,
                 im[y:y + top, x:x + w] = lead[k]
             im[y + top:y + top + h, x:x + w] = cell(c, m, (t * turns(n, total) / total) % 1.0, w, h, body, back)
         if labels:
-            im = write(im, [(labels[k], (k % across + 0.5) * w, (k // across) * H + top + h + 2, 21, False, color) for k in range(len(items))])
+            im = write(im, [(labels[k], (k % across + 0.5) * w, (k // across) * H + top + h + 2, size, False, color) for k in range(len(items))])
         return im
     gif(make, total, pathlib.Path(path), back=back)
 
@@ -189,7 +189,7 @@ def cast(across=6):
     """Characters of many kinds, each with the way of walking that the program chose for it."""
     chars = recorded("cast")
     items = [(c, c.own()[0]) for c in chars]
-    row_gif(items, OUT / "cast.gif", 215, 262, 205, WHITE, across=across, labels=[words(m) for _, m in items], color=MUTED)
+    row_gif(items, OUT / "cast.gif", 215, 262, 205, WHITE, across=across, labels=[words(m) for _, m in items], color=MUTED, size=18)
 
 
 def steps(which="team", name=None):
@@ -246,9 +246,9 @@ def old_new():
 def real(n=8):
     """The first drawings of the test list: the picture above, its own motions below."""
     chars = recorded("real")[:n]
-    lead = [np.pad(fit(c.picture, 190, 200), ((6, 10), (10, 10), (0, 0)), constant_values=255) for c in chars]
+    lead = [np.pad(fit(c.picture, 172, 214), ((4, 8), (9, 9), (0, 0)), constant_values=255) for c in chars]
     items = [(c, m) for c, m in zip(chars, ("walk", "wave", "run", "dance", "walk", "jump", "wave", "run"))]
-    row_gif(items, OUT / "real.gif", 210, 250, 200, WHITE, lead=lead, labels=[words(m) for _, m in items], color=MUTED)
+    row_gif(items, OUT / "real.gif", 190, 268, 222, WHITE, lead=lead, labels=[words(m) for _, m in items], color=MUTED)
 
 
 def cheat():
@@ -275,8 +275,11 @@ def turn(n=5, seed=1):
     names = [names[i] for i in sorted(np.random.default_rng(seed).choice(len(names), n, False))]
     get = lambda who, x: film.over(TE.read(TE.folder("synthetic", who) / f"{x}_side.png"), WHITE)
     true = lambda x, f: film.over(TE.read(TE.TEST / x / f), WHITE)
-    rows = [[true(x, "front.png") for x in names], [get("untrained", x) for x in names], [get("ours", x) for x in names], [true(x, "side.png") for x in names]]
-    cv2.imwrite(str(OUT / "turn.png"), np.vstack([np.hstack([fit(p, 210, 250) for p in r]) for r in rows])[..., ::-1])
+    columns = [[true(x, "front.png"), get("untrained", x), get("ours", x), true(x, "side.png")] for x in names]
+    for i, pics in enumerate(columns):  # one box for the four pictures of a character, so that all four keep the same scale
+        ys, xs = np.nonzero(np.any([(p < 250).any(2) for p in pics], 0))
+        columns[i] = np.vstack([np.pad(fit(p[ys.min():ys.max() + 1, xs.min():xs.max() + 1], 188, 276), ((10, 10), (6, 6), (0, 0)), constant_values=255) for p in pics])
+    cv2.imwrite(str(OUT / "turn.png"), np.hstack(columns)[..., ::-1])
 
 
 def turn_real(n=8):

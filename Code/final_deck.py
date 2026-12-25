@@ -86,9 +86,12 @@ class FinalDeck(Deck):
         """Bars side by side. series: (name, values, colour); None = no bar."""
         s["shapes"].append(("bars", dict(x=x, y=y, w=w, h=h, groups=groups, series=series, title=title, form=form, top=top, better=better)))
 
-    def lines(self, s, x, y, w, h, series, title, xname, yname, form="0.00", low=None, high=None):
-        """series: (name, [(x, y), ...], colour)."""
-        s["shapes"].append(("lines", dict(x=x, y=y, w=w, h=h, series=series, title=title, xname=xname, yname=yname, form=form, low=low, high=high)))
+    def lines(self, s, x, y, w, h, series, title, xname, yname, form="0.00"):
+        """series: (name, [(x, y), ...], colour). The scale has round numbers and does not have to begin at zero."""
+        low, high = (f(p[1] for _, pts, _ in series for p in pts) for f in (min, max))
+        step = min((a * 10.0 ** k for k in range(-6, 6) for a in (1, 2, 5)), key=lambda d: abs((high - low) / d - 4.5))
+        low, high = step * math.floor(low / step + 1e-6), step * math.ceil(high / step - 1e-6)
+        s["shapes"].append(("lines", dict(x=x, y=y, w=w, h=h, series=series, title=title, xname=xname, yname=yname, form=form, low=low, high=high, step=step)))
 
     # ---------------------------------------------------------------- pptx
     def save_pptx(self, path):
@@ -338,7 +341,7 @@ class FinalDeck(Deck):
             dl.font.size, dl.font.bold = Pt(12), True
             paint(dl.font.color, INK)
 
-    def _pptx_lines(self, s, x, y, w, h, series, title, xname, yname, form, low, high):
+    def _pptx_lines(self, s, x, y, w, h, series, title, xname, yname, form, low, high, step):
         d = XyChartData()
         for name, pts, _ in series:
             q = d.add_series(name)
@@ -353,10 +356,7 @@ class FinalDeck(Deck):
         va.has_major_gridlines, ca.has_major_gridlines = True, False
         paint(va.major_gridlines.format.line.color, SOFT)
         va.tick_labels.number_format, va.tick_labels.number_format_is_linked = form, False
-        if low is not None:
-            va.minimum_scale = low
-        if high is not None:
-            va.maximum_scale = high
+        va.minimum_scale, va.maximum_scale, va.major_unit = round(low, 9), round(high, 9), round(step, 9)
         ca.minimum_scale, ca.maximum_scale = 0, max(p[0] for _, pts, _ in series for p in pts)
         for ax, name in ((ca, xname), (va, yname)):
             self._axis(ax)
@@ -491,15 +491,13 @@ window.addEventListener('load', () => {{
                 at += 26 + 7.4 * len(n)
         return f'<svg class="chart" style="left:{x}in;top:{y}in;font-family:{BODY_FONT}" width="{px}" height="{py}">{"".join(o)}</svg>'
 
-    def _html_lines(self, x, y, w, h, series, title, xname, yname, form, low, high):
-        px, py, l, r, t, b = w * 96, h * 96, 66, 16, 34, 72
-        xs, ys = [p[0] for _, q, _ in series for p in q], [p[1] for _, q, _ in series for p in q]
-        lo, hi, xm = (min(ys) if low is None else low), (max(ys) if high is None else high), max(xs)
+    def _html_lines(self, x, y, w, h, series, title, xname, yname, form, low, high, step):
+        px, py, l, r, t, b = w * 96, h * 96, 66, 32, 34, 72
+        lo, hi, xm = low, high, max(p[0] for _, q, _ in series for p in q)
         X = lambda v: l + (px - l - r) * v / xm
         Y = lambda v: t + (py - t - b) * (hi - v) / (hi - lo)
         o = [f'<text x="{px / 2}" y="20" text-anchor="middle" font-size="14pt" font-weight="bold" fill="#{INK}">{html.escape(title)}</text>']
-        for i in range(5):
-            v = lo + (hi - lo) * i / 4
+        for v in (lo + step * i for i in range(round((hi - lo) / step) + 1)):
             o.append(f'<line x1="{l}" x2="{px - r}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="#DDE0E8"/><text x="{l - 8}" y="{Y(v) + 4:.1f}" text-anchor="end" font-size="12pt" fill="#{MUTED}">{self._form(v, form)}</text>')
         for v in sorted({p[0] for _, q, _ in series for p in q}):
             if v % 1000 == 0 or v == xm:

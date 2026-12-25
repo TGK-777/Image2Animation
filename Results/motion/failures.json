@@ -1,0 +1,206 @@
+{
+ "count": "Of the 40 real drawings 18 look right, 13 have a flaw in one part and 9 went wrong. In 4 of the 9 the cut-out had lost a part of the character. The program itself warned about 5 of the 9. Judged by one viewer who knew the system.",
+ "count_he": "מתוך 40 ציורים אמיתיים 18 נראים נכון, ל-13 יש פגם בחלק אחד, ו-9 נכשלו. ב-4 מתוך ה-9 כבר הגזירה מהרקע איבדה חלק מהדמות. התוכנה עצמה הזהירה על 5 מתוך ה-9. שפט צופה אחד שהכיר את המערכת.",
+ "more": "All four motions of every drawing were looked at, on white and on a coloured ground, where holes and torn pieces are seen. \"Went wrong\" means that the animated figure is no longer the character of the drawing, that something which is not part of it moves along, or that a leg does not move with it. The other five of the nine: three drawings do not show a standing figure with arms and legs (a cup with loose hands, hair far bigger than its figure, a shape without limbs), on one page of an exercise book the ruled lines were taken for the drawing, and in one faint pencil drawing the legs could not be told from the body. The warning (mean certainty of the joints below 0.5) also came for 2 of the other 31. Of the 38 3D characters none went wrong; the most visible flaw there is that stiff bodies, such as a coffee cup, bend in the crouch before a jump. The verdict on every drawing is in `Results/motion/failures.json`. A blind vote by other people is prepared (`Code/eval/vote.py`) but not done yet.",
+ "notes": "Failures are shown as they came out. All 40 test drawings were looked at with all four motions, on white and on a coloured ground: 18 look right, 13 have a flaw in one part, 9 went wrong. This was one viewer who knew the system, not a blind vote. The full list is in Results/motion/failures.json.",
+ "items": [
+  {
+   "set": "real",
+   "name": "real24",
+   "motion": "walk",
+   "what": "Another person came out",
+   "why": "The pencil outline is open. The cut-out lost the inside, the model invented the rest."
+  },
+  {
+   "set": "real",
+   "name": "real25",
+   "motion": "walk",
+   "what": "The ruled lines came along",
+   "why": "An exercise book: lines that touch the figure were taken for a part of it."
+  },
+  {
+   "set": "real",
+   "name": "real10",
+   "motion": "walk",
+   "what": "One hand floats in the air",
+   "why": "The cup has hands but no arms. The model added arms with new hands and kept an old one."
+  },
+  {
+   "set": "real",
+   "name": "real37",
+   "motion": "run",
+   "what": "The floor follows the foot",
+   "why": "The line under the character touches its foot and was taken for a part of the leg."
+  },
+  {
+   "what": "The hair moves, nobody walks",
+   "why": "The hair is far bigger than the figure. The program expects a standing figure with arms and legs."
+  },
+  {
+   "what": "A leg stays behind",
+   "why": "A faint pencil line, white on white: the legs cannot be told from the body."
+  },
+  {
+   "what": "A long dress splits between the legs",
+   "why": "Cloth follows the leg it lies on. It does not swing by itself."
+  },
+  {
+   "what": "A tail or a staff is lost",
+   "why": "The drawing model left it out of the side view."
+  },
+  {
+   "what": "A coffee cup bends like rubber",
+   "why": "In a crouch the back of every character bends. The program does not know what is stiff."
+  }
+ ],
+ "looked_at": {
+  "real00": {
+   "verdict": "right"
+  },
+  "real01": {
+   "verdict": "right"
+  },
+  "real02": {
+   "verdict": "right"
+  },
+  "real03": {
+   "verdict": "flaw in one part",
+   "why": "the neck opens in the deepest crouch"
+  },
+  "real04": {
+   "verdict": "flaw in one part",
+   "why": "the thin neck opens in the deepest crouch"
+  },
+  "real05": {
+   "verdict": "right"
+  },
+  "real06": {
+   "verdict": "right"
+  },
+  "real07": {
+   "verdict": "right"
+  },
+  "real08": {
+   "verdict": "right"
+  },
+  "real09": {
+   "verdict": "right"
+  },
+  "real10": {
+   "verdict": "wrong",
+   "why": "hands drawn without arms: one of them floats beside the new ones"
+  },
+  "real11": {
+   "verdict": "wrong",
+   "why": "the cut-out lost part of the white dress, the hem is torn"
+  },
+  "real12": {
+   "verdict": "flaw in one part",
+   "why": "a grey smudge beside the legs moves with the leg"
+  },
+  "real13": {
+   "verdict": "flaw in one part",
+   "why": "the long dress splits between the legs"
+  },
+  "real14": {
+   "verdict": "wrong",
+   "why": "a faint pencil line, white on white: one leg stays with the body, the far leg is in pieces"
+  },
+  "real15": {
+   "verdict": "flaw in one part",
+   "why": "a strip of paper between the legs stays"
+  },
+  "real16": {
+   "verdict": "wrong",
+   "why": "the cut-out kept only the head and one arm of the monster, the body is invented"
+  },
+  "real17": {
+   "verdict": "right"
+  },
+  "real18": {
+   "verdict": "flaw in one part",
+   "why": "the outline of the dress is open where the far arm was"
+  },
+  "real19": {
+   "verdict": "right"
+  },
+  "real20": {
+   "verdict": "right"
+  },
+  "real21": {
+   "verdict": "flaw in one part",
+   "why": "a light reflection in the photo became a hole beside the mouth"
+  },
+  "real22": {
+   "verdict": "right"
+  },
+  "real23": {
+   "verdict": "right"
+  },
+  "real24": {
+   "verdict": "wrong",
+   "why": "open pencil outline: the cut-out lost the inside, the model drew another person"
+  },
+  "real25": {
+   "verdict": "wrong",
+   "why": "exercise book: ruled lines and the space between them were taken for the drawing"
+  },
+  "real26": {
+   "verdict": "flaw in one part",
+   "why": "the white sleeves are torn at the elbow"
+  },
+  "real27": {
+   "verdict": "right"
+  },
+  "real28": {
+   "verdict": "wrong",
+   "why": "the cut-out kept only the legs, the rest is invented and has holes"
+  },
+  "real29": {
+   "verdict": "right"
+  },
+  "real30": {
+   "verdict": "flaw in one part",
+   "why": "the tail is lost in the side view"
+  },
+  "real31": {
+   "verdict": "flaw in one part",
+   "why": "a line of the drawing moves with the hand like a stick"
+  },
+  "real32": {
+   "verdict": "flaw in one part",
+   "why": "a scrap of paper behind the back"
+  },
+  "real33": {
+   "verdict": "flaw in one part",
+   "why": "an extra flap behind the shorts"
+  },
+  "real34": {
+   "verdict": "wrong",
+   "why": "the hair is far bigger than the figure, there is nothing that could walk"
+  },
+  "real35": {
+   "verdict": "wrong",
+   "why": "a shape without a face, arms or legs: they are invented"
+  },
+  "real36": {
+   "verdict": "right"
+  },
+  "real37": {
+   "verdict": "flaw in one part",
+   "why": "the floor line under the character swings with its foot"
+  },
+  "real38": {
+   "verdict": "right"
+  },
+  "real39": {
+   "verdict": "right"
+  }
+ },
+ "looked_at_by": "one viewer who knew the system, not blind",
+ "synthetic": {
+  "looked_at": 38,
+  "wrong": 0,
+  "note": "all four motions; flaws: stiff bodies bend in the deepest crouch, a thin halo and small faces are lost from the side"
+ }
+}

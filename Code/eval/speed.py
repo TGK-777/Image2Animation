@@ -28,6 +28,7 @@ def main():
     ap.add_argument("--card_gb", type=float, help="use no more than this")
     ap.add_argument("--lora")
     ap.add_argument("--parts")
+    ap.add_argument("--note", default="", help="what else the computer was doing; it is kept beside the numbers")
     a = ap.parse_args()
     if a.card_gb:
         os.environ["CARD_GB"] = str(a.card_gb)
@@ -58,7 +59,7 @@ def main():
         "card": torch.cuda.get_device_name(), "pictures": len(each), "motions": "standing, a walk, run, jump, wave and, for most characters, an action", "motions_each": motions, "films_each": films, "loading_seconds": round(loading, 1),
         "seconds_median": round(float(np.median(each)), 1), "seconds_each": [round(x, 1) for x in each],
         "steps_seconds_median": {k: round(float(np.median(list(v.values()))), 1) for k, v in spent.items()},
-        "front_view_drawn_for": len(spent.get("front view", {})), "card_gb_most": round(torch.cuda.max_memory_reserved() / 1e9, 1)}
+        "front_view_drawn_for": len(spent.get("front view", {})), "card_gb_most": round(torch.cuda.max_memory_reserved() / 1e9, 1), **({"note": a.note} if a.note else {})}
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))

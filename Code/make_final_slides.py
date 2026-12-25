@@ -139,7 +139,7 @@ def build() -> FinalDeck:
                 ["Generated characters (Stable Diffusion 1.5, DreamShaper 8)", "joints", "2 x 2,000 pictures, labels from the skeleton", "OpenRAIL-M"],
                 ["3D avatars, drawn in 11 styles", "front and side pairs, body parts, synthetic test", "350 characters, 7,604 pairs; 38 others for the test", "CC0"],
                 ["Motion capture: CMU and 100STYLE", "the motions", "52 repeating motions, checked by eye", "free with credit; CC BY 4.0"]], 0.6, 1.6, 12.13, [3.6, 2.9, 4.1, 2.0], 15, 0.62, first_bold=True)
-    for i, (a, b) in enumerate((("Checked for leakage", "0 of the 38 test characters are in the training; 8 have a body that is, in other clothes"), ("Tuned on other drawings", "24 others; one test drawing stopped the program and was repaired"), ("No mixing", "real and synthetic results are always reported apart"))):
+    for i, (a, b) in enumerate((("Checked for leakage", "0 of the 38 test characters are in the training; 8 have a body that is, in other clothes"), ("Tuned on other drawings", "24 others; two test drawings led to repairs and are named in the report"), ("No mixing", "real and synthetic results are always reported apart"))):
         d.text(s, [P(a, size=18, bold=True, color=ORANGE), P(b, size=15)], 0.6 + i * 4.11, 5.2, 3.91, 1.35, fill="F3F4F8", anchor="middle")
 
     # ------------------------------------------------------------------ 8
@@ -160,7 +160,7 @@ def build() -> FinalDeck:
     h = N.load("turn/heldout_loss.json")
     if h:
         d.lines(s, 6.6, 1.55, 6.13, 5.2, [("characters never trained on", list(zip(h["steps"], h["held_out"])), ORANGE), ("training characters", list(zip(h["steps"], h["training"])), BLUE)],
-                f"Error of the drawing model, {h['pairs']} pairs each", "training steps", "mean squared error", "0.00" if max(h["held_out"]) > 0.2 else "0.000")
+                f"Error of the drawing model, {h['pairs']} pairs each", "training steps", "mean squared error")
     else:
         pic(d, s, "heldout_loss", 6.6, 1.6, 6.13, 5.1, "")
 
@@ -180,8 +180,8 @@ def build() -> FinalDeck:
     r = N.load("turn/real_test.json")
     if r:
         short = {"untrained": "Untrained", "ours": "Ours"}
-        d.table(s, [["40 real drawings", "Pose followed ↑", "Same character ↑"]] + [[short[m], pct(v["side"]["pose_pck@0.1"]), pct(v["side"]["own_picture_found_first"])] for m, v in r["methods"].items()],
-                7.0, 4.0, 5.73, [2.2, 1.7, 1.7], 15, 0.42, first_bold=True)
+        d.table(s, [["40 real drawings", "Pose followed ↑", "Same character ↑"]] + [[short[m], pct(v["side"]["pose_pck@0.1"], 1), pct(v["side"]["own_picture_found_first"], 1)] for m, v in r["methods"].items()],
+                7.0, 4.0, 5.73, [1.9, 1.75, 2.0], 15, 0.42, first_bold=True, marks={(1 + list(r["methods"]).index("ours"), j) for j in (1, 2)} if "ours" in r["methods"] else None)
     d.text(s, "Overlap: shared area of the two silhouettes. LPIPS: how different two pictures look to a network. Same character: a model that knows nothing of our work must find the original among all 40 (guessing: 2.5%).", 7.0, 5.5, 5.73, 1.3, 14, MUTED)
 
     # ------------------------------------------------------------------ 11
@@ -212,7 +212,7 @@ def build() -> FinalDeck:
     d.text(s, "Both checks are automatic tests in the repository.", 0.6, 6.45, 12.13, 0.45, 16, MUTED)
 
     # ------------------------------------------------------------------ 13
-    s = d.slide("A zombie walks like a zombie: the motion suits the character", notes=(
+    s = d.slide("A zombie walks like a zombie, a cat like a cat", notes=(
         "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and its own action, both recorded from people. "
         "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
     pic(d, s, "cast.gif", 0.6, 1.45, 12.13, 4.7, "Twelve characters, each with the way of walking that the program chose for it")
@@ -250,8 +250,9 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 17
     d.section("Conclusion")
     s = d.slide("Conclusion: the goal is met, with limits we can name", notes="The conclusion uses only numbers from the slides before. The next steps are concrete, with a size and a measure.")
-    for i, (a, c, body) in enumerate((("Achieved", GREEN, f.get("achieved") or ["Every character moves in its own way", "One command, from picture to game file", "A trained side view that beats the untrained model"]),
-                                      ("Learned", BLUE, ["The motion needs the side view; the joints were never the problem", "3D characters drawn in many styles teach a model that works on real drawings", "Moving one drawing keeps the art; redrawing frames loses it"]),
+    for i, (a, c, body) in enumerate((("Achieved", GREEN, [f"Walking is {N.num(real.mean('new', 'walk', 'angle_error'))}° away from the recorded person, before {N.num(real.mean('old', 'walk', 'angle_error'))}° (real drawings)",
+                                                             f"The trained side view beats the untrained one: overlap {N.num(t_iou[1], 2)} against {N.num(t_iou[0], 2)}", "One command, from the picture to a game-ready file"]),
+                                      ("Learned", BLUE, ["Recorded motion gives the angles, the side view gives the shape; finding the joints was never the problem", "3D characters drawn in many styles teach a model that works on real drawings", "One drawing that is moved cannot flicker: nothing is redrawn between frames"]),
                                       ("Next", ORANGE, ["Blind vote, old against new: the page is ready, we need 20 people", "100 front and side pairs drawn by people, to measure overlap on real art", "Hair and cloth as parts that swing by themselves"]))):
         d.dot(s, i + 1, 0.6 + i * 4.11, 1.65, c)
         d.text(s, a, 1.15 + i * 4.11, 1.62, 3.2, 0.48, 22, c, bold=True, anchor="middle")

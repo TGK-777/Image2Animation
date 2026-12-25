@@ -191,7 +191,7 @@ def speed_words():
     steps = ", ".join(f"{k} {v:.0f}" for k, v in sorted(a["steps_seconds_median"].items(), key=lambda x: -x[1]) if v >= 0.5)
     out = (f"From the picture to {span(a['motions_each'])} motions, {span(a['films_each'])} of them as GIF and MP4, all of them in a sprite sheet and a playable page: "
            f"**{a['seconds_median']:.0f} seconds** (median of {a['pictures']} real drawings, "
-           f"{a['card'].replace('NVIDIA GeForce ', '')}, up to {a['card_gb_most']:.1f} GB of the card), after {a['loading_seconds']:.0f} seconds for loading the models once. Seconds per step: {steps}.")
+           f"{a['card'].replace('NVIDIA GeForce ', '')}, up to {a['card_gb_most']:.1f} GB of the card), after {a['loading_seconds']:.0f} seconds for loading the models once. Seconds per step: {steps}." + (f" Meanwhile: {a['note']}." if a.get("note") else ""))
     if b:
         out += f" Beside other programs, with only {b['card_gb_most']:.1f} GB of the card: {b['seconds_median']:.0f} seconds."
     return out + "\n"
