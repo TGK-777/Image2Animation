@@ -54,7 +54,7 @@ def worker(a):
             job.update(done=True, name=c["name"], info=info)
         except Exception as e:  # shown on the page, the demo goes on
             traceback.print_exc()
-            job.update(done=True, error=f"{type(e).__name__}: {e}")
+            job.update(done=True, error=str(e) if isinstance(e, A.CardFull) else f"{type(e).__name__}: {e}")
 
 
 def gallery() -> list:

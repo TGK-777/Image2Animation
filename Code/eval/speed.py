@@ -1,7 +1,7 @@
 """How long does one picture take, and how much of the graphics card does it need?
 
   python Code/eval/speed.py                   the card is free
-  python Code/eval/speed.py --card_gb 2       beside other programs: the drawing model stays in a file and visits the card in pieces
+  python Code/eval/speed.py --card_gb 3       beside other programs: the drawing model stays in a file and visits the card in pieces
 
 The program runs exactly as a user runs it (motions chosen by itself; GIF, MP4, sprite sheet and page written), on the first
 drawings of the real test list, one after the other. Results/motion/speed.json keeps one entry for each of the two ways.
@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--lora")
     ap.add_argument("--parts")
     ap.add_argument("--note", default="", help="what else the computer was doing; it is kept beside the numbers")
+    ap.add_argument("--out", type=pathlib.Path, default=ROOT / "Results" / "motion" / "speed.json", help="another file for a trial")
     a = ap.parse_args()
     if a.card_gb:
         os.environ["CARD_GB"] = str(a.card_gb)
@@ -60,7 +61,7 @@ def main():
         motions.append(len(shows))
         films.append(sum((ROOT / ".work" / "out" / "speed" / c["name"] / f"{s['motion']}.mp4").exists() for s in shows))
         print(name, [s["motion"] for s in shows], f"{each[-1]:.1f} s", flush=True)
-    f = ROOT / "Results" / "motion" / "speed.json"
+    f = a.out
     res = json.loads(f.read_text()) if f.exists() else {}
     res["beside others" if a.card_gb else "card alone"] = {
         "card": torch.cuda.get_device_name(), "pictures": len(each), "motions": "standing, a walk, run, jump, wave and, for most characters, an action", "motions_each": motions, "films_each": films, "loading_seconds": round(loading, 1),

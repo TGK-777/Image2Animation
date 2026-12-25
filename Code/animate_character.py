@@ -10,6 +10,7 @@ sheet.png + sheet.json (all motions, for a game engine), steps.png (what happene
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import pathlib
@@ -38,6 +39,23 @@ JOINT_MODEL = RUNS / "vit_real_synth" / "best"
 FRONT_MOTIONS = {"wave", "dance", "macarena", "chicken_dance", "jumping_jacks"}  # clearer from the front
 SCREEN = 512  # height of the standing figure's frame
 UNSURE = 0.5  # mean certainty of the joint finder; none of the 24 drawings used for tuning was below it
+CARD_NEEDED = 2.5  # GB of the graphics card; tried: with 2 GB the drawing does not fit
+
+
+class CardFull(RuntimeError):
+    """The graphics card has no room for the program."""
+
+
+def in_plain_words(job):
+    """A full graphics card is reported in one sentence, not in a page of technical lines."""
+    @functools.wraps(job)
+    def run(*a, **k):
+        import torch
+        try:
+            return job(*a, **k)
+        except torch.cuda.OutOfMemoryError:
+            raise CardFull(f"The graphics card is too full. The program needs {CARD_NEEDED} GB of its memory: close other programs that use the card and try again.") from None
+    return run
 
 
 class Studio:
@@ -68,6 +86,7 @@ class Studio:
             self._parts = part_model.load(self.part_weights or newest("parts*", "best.pt"), self.device)
         return self._parts
 
+    @in_plain_words
     def warm(self):
         """Load every model now instead of with the first picture."""
         import background
@@ -174,6 +193,7 @@ class Studio:
         frames, info = P.animate(p, moves, height=height)
         return {"motion": motion, "view": view, "frames": frames, "moves": moves, "loop": True, "mirrored": flip, **info}
 
+    @in_plain_words
     def run(self, path, motions=("auto",), view=None, say=lambda *_: None, saved=None) -> tuple:
         """From a picture file to finished motions: (character, motions, the motion used for walking).
 
@@ -274,7 +294,10 @@ def main():
     studio, out = Studio(a.lora, a.parts), pathlib.Path(a.out)
     for f in files:
         t = time.time()
-        c, shows, walk = studio.run(f, a.motions, a.view)
+        try:
+            c, shows, walk = studio.run(f, a.motions, a.view)
+        except CardFull as e:
+            raise SystemExit(str(e)) from None
         info = save(c, shows, out, time.time() - t, walk)
         looks = f"looks like: {c['picked']['type']} ({c['picked']['sure']:.0%} sure); " if "picked" in c else ""
         print(f"{f.name}: {looks}{', '.join(s['motion'] for s in shows)} -> {out / c['name']} ({info['seconds']} s)", flush=True)

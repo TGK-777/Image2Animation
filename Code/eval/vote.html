@@ -60,6 +60,7 @@ function end() {
   } }), note = el("p", { textContent: T.file });
   m.replaceChildren(el("h1", { textContent: T.thanks }), note, name, el("br"), save);
 }
+document.title = T.title;
 start();
 </script>
 </body>
