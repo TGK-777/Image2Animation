@@ -201,7 +201,7 @@ def build() -> FinalDeck:
     s = d.slide("The motion is closer to the recorded person", notes=(
         "The same joint finder looks at the finished frames of every system. We compare the angles of arms, legs and body with the recorded person. Lower is better. The second chart asks how well the frames cover the true frames; it exists only for 3D characters. "
         "The new system is given the recorded motion, the old one has a formula of its own. So its walk is compared from the side and from the front, and in degrees the better view counts. The overlap here is seen from the side; seen from the front, where the old system draws, its walk had "
-        f"{N.num(syn.mean('old', 'walk', 'iou_front'), 2)}, so in shape the gain against it is small. The first bar shows what the same measure gives for a picture that does not move. "
+        f"{N.num(syn.mean('old', 'walk', 'iou_front'), 2)}, so in shape the gain against it is small. The first bar shows what the same measure gives for a picture that does not move, compared from the side only; on slide 3, next to the old walk, the better of the two views counts for it too. "
         "On 3D characters the gain of our training in running is not clear; on real drawings running and jumping gain clearly. Waving gains nothing, because there the character's own picture moves. "
         f"Is it luck? Every result was drawn with one fixed random start. With two other starts the walk on the same 40 drawings is {N.num(luck['mean']['6'])} and {N.num(luck['mean']['7'])} degrees off instead of {N.num(luck['mean']['5'])}."))
     who = [("still", "Not moving", "C9CDD6"), ("old", "Old system", GREY), ("flat", "Motion on the front picture", BLUE), ("untrained", "New, untrained", YELLOW), ("new", "New", ORANGE)]
