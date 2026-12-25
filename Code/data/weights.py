@@ -1,6 +1,6 @@
 """Our trained weights in one small folder, so that another computer can run the project without training anything.
 
-  python Code/data/weights.py get                 download them (about 340 MB) and put every file where the program looks for it
+  python Code/data/weights.py get                 download them (303 MB) and put every file where the program looks for it
   python Code/data/weights.py pack --lora turn1 --parts parts1        make the folder from our own training runs
 
 What is inside: the joint finder (ViTPose-B, 16-bit), the drawing model's addition (LoRA, 16-bit), the body-part network
