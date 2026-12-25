@@ -80,12 +80,20 @@ def cut_out(rgb: np.ndarray, key: tuple, given: np.ndarray | None = None, soft: 
         ok = np.isin(lab, [i for i in range(1, n) if stat[i, cv2.CC_STAT_AREA] > 0.004 * big])
         a = np.where(cv2.dilate(ok.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0, a, 0)
         # A spot inside the body that is nearly of the background's colour is a hole only if it is large and exactly of that
-        # colour: grey armour has light and shade. On a white background, which the model was not asked for, white inside
-        # closed lines is the figure, as in a drawing on paper.
+        # colour. Grey armour has light and shade, in the spot and around it. On a white background, which the model was not
+        # asked for, white inside closed lines is the figure, as in a drawing on paper.
         hole = ((a <= 0.5) & ~_outside(a <= 0.5)).astype(np.uint8)
         m, hl, hs, _ = cv2.connectedComponentsWithStats(hole, connectivity=4)
         tint = ndimage.median(d, hl, np.arange(m))
-        a = np.where(np.isin(hl, [i for i in range(1, m) if not asked or hs[i, cv2.CC_STAT_AREA] < 0.0012 * big or tint[i] > 10]), 1.0, a)
+        for i in range(1, m):
+            spot = hl == i
+            if asked and hs[i, cv2.CC_STAT_AREA] >= 0.0012 * big and tint[i] <= 10:
+                grow = [cv2.dilate(spot.astype(np.uint8), np.ones((k, k), np.uint8)) > 0 for k in (5, 9)]
+                core = cv2.erode(spot.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+                shade = x.mean(2)[core if core.sum() > 20 else spot].std()
+                if shade < 3 or np.median(d[grow[1] & ~grow[0]]) > 150:
+                    continue
+            a = np.where(spot, 1.0, a)
     if not asked and back.min() > 235 or asked and given is not None and _share(given, key, 45) > 0.002:
         import background
         a = np.where((d > 10) | (not asked), np.maximum(a, background.cut_out(rgb)[..., 3] / 255), a)

@@ -443,7 +443,7 @@ def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict, view: str = "front") -> 
     its own (CAPE), and what the network gave wrongly to cape or leg is sorted out by the lines of the drawing. Seen from the side
     it hangs at the back: nothing before the middle of the body or before the foremost leg is cape."""
     f = _around_legs(labels, sk)
-    if f is None or f["hem"] is None or f["hem"] - f["top"] < 0.25 * f["leg"] or f["step"] < (0.06 if view == "side" else 0.12):
+    if f is None or f["hem"] is None or f["hem"] - f["top"] < 0.17 * f["leg"] or f["step"] < (0.06 if view == "side" else 0.12):
         return labels
     other, tone = _beside(rgb, labels, f)
     if other <= 45:
@@ -506,12 +506,47 @@ def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict, view: str = "front") -> 
     out[ys[lost], xs[lost]] = closest[lost]
     arm = np.isin(labels, (UARM_L, FARM_L, UARM_R, FARM_R))
     out[(own == 1) & (~arm | like & (near > 0.08 * leg))] = CAPE  # the sleeve or the hand that lies on it stays whole
+    hers = np.zeros(labels.shape, bool)
+    if view == "side" and tone[0] > 100:
+        # Around an arm, or behind the back, in another colour than the cape: what hangs together with it and is more like it than
+        # like the nearest piece of that part, and the lines and scraps that are left between the two. Not for a dark cape: it has
+        # the colour of the lines.
+        flat = cv2.cvtColor(cv2.medianBlur(rgb, 5), cv2.COLOR_RGB2LAB).astype(np.float32)  # no printed dots, but thin strips
+        gap = lambda a, b: np.linalg.norm((a - b) * np.float32([0.4, 1, 1]), axis=-1)
+        line, cores = zone & (flat[..., 0] < 90), []
+        for part in (UARM_L, FARM_L, UARM_R, FARM_R, TORSO):
+            a, b = (np.asarray(sk[k], float) for k in (("neck", "pelvis") if part == TORSO else BONES[part]))
+            mine, core = (out == part) & zone, np.zeros(labels.shape, bool)
+            core[ys, xs] = _to_bone(pts, a, a + (1.3 if part in (FARM_L, FARM_R) else 1.0) * (b - a)) < 0.03 * leg
+            core &= mine
+            if core.sum() <= 10 or like[core].mean() >= 0.3:
+                continue
+            core &= gap(flat, tone) > 20  # its line may go on beyond the finger tips
+            if core.sum() <= 10:
+                continue
+            i, j = ndimage.distance_transform_edt(~core, return_distances=False, return_indices=True)
+            ink = line & ~core & (gap(flat, flat[i, j]) > 20)  # a dark glove is no line
+            hers |= mine & ~core & ~ink & (gap(flat, tone) < gap(flat, flat[i, j]))
+            cores.append((mine, core, ink))
+        comp = cv2.connectedComponents((hers | line | (out == CAPE)).astype(np.uint8), connectivity=8)[1]
+        hers &= np.isin(comp, np.unique(comp[out == CAPE]))
+        for mine, core, ink in cores:
+            comp = cv2.connectedComponents((mine & ~hers & ~ink).astype(np.uint8), connectivity=8)[1]
+            main = cv2.morphologyEx(np.isin(comp, np.unique(comp[core])).astype(np.uint8), cv2.MORPH_CLOSE, ball, iterations=2)
+            hers |= mine & (cv2.dilate(main, ball) == 0)
+        out[hers] = CAPE
+    hung = cv2.dilate((out == CAPE).astype(np.uint8), ball) > 0
+    for part in (THIGH_L, SHIN_L, THIGH_R, SHIN_R):  # and scraps of it that had been given to a leg
+        n, comp, stat, _ = cv2.connectedComponentsWithStats((out == part).astype(np.uint8), connectivity=8)
+        for i in range(1, n):
+            if stat[i, cv2.CC_STAT_AREA] < 0.05 * stat[1:, cv2.CC_STAT_AREA].max() and (hung & (comp == i)).any():
+                out[comp == i] = CAPE
     of_arm = np.isin(names, (UARM_L, FARM_L, UARM_R, FARM_R))
     sure = cv2.erode((arm & (out != CAPE)).astype(np.uint8), ball) > 0
     if sure.any():  # and a thumb that looks like the rest of the hand
         i, j = ndimage.distance_transform_edt(~sure, return_distances=False, return_indices=True)
         same = np.linalg.norm((soft - soft[i, j]) * np.float32([0.4, 1, 1]), axis=-1) < 20
-        skin = (out[ys, xs] == CAPE) & (~like & same)[ys, xs] & (away[of_arm].min(0) < 0.12 * leg)
+        skin = (out[ys, xs] == CAPE) & (~like & same & ~hers)[ys, xs] & (away[of_arm].min(0) < 0.12 * leg)
         out[ys[skin], xs[skin]] = np.array(names)[of_arm][away[of_arm].argmin(0)][skin]
     return out
 

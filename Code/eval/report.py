@@ -268,7 +268,7 @@ def failures():
     f = load("motion/failures.json")
     if not f:
         return "Not looked through yet.\n"
-    return f["count"] + "\n\n" + table(["What is seen", "Why"], [[i["what"], i["why"]] for i in f["items"]])
+    return f["count"] + "\n\n" + (f["more"] + "\n\n" if "more" in f else "") + table(["What is seen", "Why"], [[i["what"], i["why"]] for i in f["items"]])
 
 
 HOW = ("How to read the table. The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a "

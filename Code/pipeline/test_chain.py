@@ -376,6 +376,29 @@ def test_a_cape_seen_from_the_side_hangs_at_the_back():
     assert len(behind) and np.isin(out[y, behind], (P.UARM_R, P.FARM_R)).any(), "it goes on behind the arm, up to the shoulder"
 
 
+def test_cloth_around_the_arm_goes_with_the_cape():
+    """The network gave a broad strip of a light cape to the arm that lies on it. The arm takes none of it along."""
+    sk, im, lab = caped(cape=(235, 45, 50))
+    red, arm = (im[..., 0] == 235) & (im[..., 1] == 45), np.isin(lab, (P.UARM_R, P.FARM_R))
+    broad = cv2.dilate((lab == P.FARM_R).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))) > 0
+    wrong = red & broad & (lab == P.TORSO)
+    lab[wrong] = P.FARM_R
+    out = PA.cape(lab, im[..., :3], sk, "side")
+    assert wrong.sum() > 1500 and (out[wrong] == P.CAPE).mean() > 0.95
+    assert np.isin(out[arm], (P.UARM_R, P.FARM_R)).mean() > 0.95
+
+
+def test_a_scrap_of_the_cape_does_not_move_with_a_leg():
+    """A black corner of the cape hangs lower than its hem and was given to the lower leg, though it does not touch it."""
+    sk, im, lab = caped()
+    red = (im[..., 0] == 120) & (im[..., 1] == 15) & (lab == P.TORSO)
+    y = np.nonzero(red.any(1))[0].max()
+    x = np.nonzero(red[y])[0].min()
+    tip = cv2.fillConvexPoly(np.zeros_like(lab), np.array([[x, y - 3], [x + 7, y], [x + 3, y + 36]], np.int32), 1) > 0
+    im[tip], lab[tip] = (10, 10, 14, 255), P.SHIN_L
+    assert (PA.cape(lab, im[..., :3], sk, "side")[tip] == P.CAPE).mean() > 0.95
+
+
 def test_a_line_drawing_has_no_cape():
     """Legs of black lines are darker than a white body. That alone makes the body no cape."""
     sk, im, lab = caped(cape=(255, 255, 255), body=(255, 255, 255), skin=(255, 255, 255))
@@ -609,6 +632,17 @@ def test_grey_armour_on_grey_is_no_hole_but_the_gap_between_the_legs_is():
     page[160:250, 70:130] = 203
     a = T.cut_out(page, (200, 200, 200))[..., 3]
     assert a[65:135, 65:135].min() == 255 and a[165:245, 75:125].max() == 0
+
+
+def test_a_light_spot_in_shaded_armour_is_no_hole():
+    """Blocks of light, two of them exactly in the background's colour. Between grey plates they are armour, inside a black line a gap."""
+    import turn_view as T
+    for around, whole in ((150, True), (30, False)):
+        page = np.full((300, 200, 3), 209, np.uint8)
+        cv2.rectangle(page, (50, 40), (150, 260), (around, around, around), -1)
+        page[100:160, 80:120] = np.repeat([205, 209, 209, 221], 10)[None, :, None]
+        a = T.cut_out(page, (209, 209, 209))[..., 3]
+        assert (a[105:155, 92:108].min() == 255) if whole else (a[105:155, 92:108].max() == 0)
 
 
 def test_a_second_figure_on_the_page_is_dropped():
