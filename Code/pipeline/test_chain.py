@@ -385,15 +385,17 @@ def test_the_back_follows_the_waist_that_the_picture_shows():
     assert (body & (seen == P.TORSO)).sum() > 0.97 * (seen == P.TORSO).sum()
 
 
-def test_the_hem_of_a_tunic_stays_on_the_tunic():
-    """A tunic wider than the legs, with a drawn hem: no leg takes a corner or the line of it along when it swings."""
+@pytest.mark.parametrize("leg", [36, 2])
+def test_the_hem_of_a_tunic_stays_on_the_tunic(leg):
+    """A tunic wider than the legs, with a drawn hem: no leg takes a corner or the line of it along when it swings. Also with legs
+    that are only a pencil line."""
     sk, im, lab, pen = seen_from_the_side()
     for s in "lr":
         for n in {"l": (P.THIGH_L, P.SHIN_L), "r": (P.THIGH_R, P.SHIN_R)}[s]:
             a, b = (tuple(sk[j].round().astype(int).tolist()) for j in PA.BONES[n])
-            cv2.line(im, a, b, (0, 0, 0, 255), 46)
+            cv2.line(im, a, b, (0, 0, 0, 255), leg + 10 if leg > 9 else leg)
         for n in {"l": (P.THIGH_L, P.SHIN_L), "r": (P.THIGH_R, P.SHIN_R)}[s]:
-            pen(n, (120, 90, 170), 36)
+            pen(n, (120, 90, 170) if leg > 9 else (0, 0, 0), leg)
     cloth, x, top = (150, 200, 230), int(sk["pelvis"][0]), int(sk["neck"][1])
     low = int(0.7 * sk["r_hip"][1] + 0.3 * sk["r_knee"][1])
     cv2.rectangle(im, (x - 75, top), (x + 75, low), (0, 0, 0, 255), -1)

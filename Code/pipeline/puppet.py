@@ -99,6 +99,8 @@ def _line_to_the_front(rgb: np.ndarray, parts: np.ndarray, solid: np.ndarray, wi
         if name == "body":  # the whole hem of a tunic, also where the edge of the part was found a little inside its line
             hem = np.isin(parts, [t for t in (THIGH_L, THIGH_R) if _hem(rgb, parts, solid, t, width)]) & (_away(own) < 2.0 * width + 1)
             near |= hem & line
+            if near.any():  # where a leg that is itself only a dark line meets the hem, the two together look too thick for a line
+                near |= hem & (_grey(rgb) < np.median(_grey(rgb)[near]) + 0.1)
             near |= hem & (cv2.morphologyEx((own | near).astype(np.uint8), cv2.MORPH_CLOSE, pen) > 0)
         near &= cv2.morphologyEx((own | near).astype(np.uint8), cv2.MORPH_OPEN, pen) > 0  # not the start of a line that leads away
         if own.any() and near.any():
@@ -412,7 +414,7 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
                 elif ink is not None and _hem(rgb, parts, solid, labels[0], ink[1]):
                     d = (joints[1] - joints[0]) / max(np.linalg.norm(joints[1] - joints[0]), 1e-6)  # as wide as the leg is at the hem
                     across = (np.arange(W) - joints[0][0]) * d[1] - (np.arange(H)[:, None] - joints[0][1]) * d[0]
-                    at = across[own & solid & (_away(parts == TORSO) < 0.5 * r0)]
+                    at = across[own & solid & (_away(parts == TORSO) < max(0.5 * r0, 2.0))]
                     strip &= (across > np.percentile(at, 2) - 1) & (across < np.percentile(at, 98) + 1)
                 else:
                     seam = strip & grow(~solid, 0.4 * r0)  # at the rim of the figure: the picture itself, with its line
@@ -664,7 +666,8 @@ def animate(p: Puppet, moves: dict, height: int = 512, margin: float = 0.05, sup
     for q in poses:
         for name in p.layers:
             v = bend(p.layers[name], p.sk, q)
-            lo, hi = np.minimum(lo, v.min(0)), np.maximum(hi, v.max(0))
+            if len(v):
+                lo, hi = np.minimum(lo, v.min(0)), np.maximum(hi, v.max(0))
     ys, xs = np.nonzero(p.parts > 0)
     scale = height * (1 - 2 * margin) / max(np.ptp(ys), 1)  # the standing figure has the same height in every motion
     pad = margin * height / scale
