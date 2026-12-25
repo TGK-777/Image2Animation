@@ -96,6 +96,10 @@ def _line_to_the_front(rgb: np.ndarray, parts: np.ndarray, solid: np.ndarray, wi
         own = np.isin(parts, of[name])
         behind &= ~own
         near = line & behind & (_away(own) < 1.4 * width + 1)
+        if name == "body":  # the whole hem of a tunic, also where the edge of the part was found a little inside its line
+            hem = np.isin(parts, [t for t in (THIGH_L, THIGH_R) if _hem(rgb, parts, solid, t, width)]) & (_away(own) < 2.0 * width + 1)
+            near |= hem & line
+            near |= hem & (cv2.morphologyEx((own | near).astype(np.uint8), cv2.MORPH_CLOSE, pen) > 0)
         near &= cv2.morphologyEx((own | near).astype(np.uint8), cv2.MORPH_OPEN, pen) > 0  # not the start of a line that leads away
         if own.any() and near.any():
             idx = ndimage.distance_transform_edt(~own, return_distances=False, return_indices=True)
@@ -110,6 +114,15 @@ def _line_to_the_front(rgb: np.ndarray, parts: np.ndarray, solid: np.ndarray, wi
         known = solid & np.isin(parts, sum(of.values(), ())) & ~line
         rgb = np.where(crumbs[..., None], _spread(rgb, known, 0.5 * width), rgb) if known.any() else rgb
     return rgb, out
+
+
+def _hem(rgb: np.ndarray, parts: np.ndarray, solid: np.ndarray, thigh: int, width: float) -> bool:
+    """True if a drawn line runs between the body and this thigh: a tunic or a skirt ends there and covers the leg."""
+    leg, body = (parts == thigh) & solid, (parts == TORSO) & solid
+    border = leg & (_away(body) < 1.5)
+    if border.sum() < 8:
+        return False
+    return float((_away(_lines(rgb, solid, 1.5 * width))[border] < 1.5 * width + 1).mean()) > 0.6
 
 
 def _disc(shape, centre, r):
@@ -373,6 +386,11 @@ def build(rgba: np.ndarray, parts: np.ndarray, sk: dict, view: str, shade_far: f
                 if view == "front":  # only straight on: a piece at the side would come out under the body
                     d = (joints[1] - joints[0]) / max(np.linalg.norm(joints[1] - joints[0]), 1e-6)
                     strip &= np.abs((np.arange(W) - joints[0][0]) * d[1] - (np.arange(H)[:, None] - joints[0][1]) * d[0]) < r0
+                elif ink is not None and _hem(rgb, parts, solid, labels[0], ink[1]):
+                    d = (joints[1] - joints[0]) / max(np.linalg.norm(joints[1] - joints[0]), 1e-6)  # as wide as the leg is at the hem
+                    across = (np.arange(W) - joints[0][0]) * d[1] - (np.arange(H)[:, None] - joints[0][1]) * d[0]
+                    at = across[own & solid & (_away(parts == TORSO) < 0.5 * r0)]
+                    strip &= (across > np.percentile(at, 2) - 1) & (across < np.percentile(at, 98) + 1)
                 else:
                     seam = strip & grow(~solid, 0.4 * r0)  # at the rim of the figure: the picture itself, with its line
                 hidden = (hidden | strip) & (parts != CAPE)

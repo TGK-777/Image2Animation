@@ -8,6 +8,7 @@ import sys
 import cv2
 import numpy as np
 import pytest
+from scipy import ndimage
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "motion"), str(HERE.parent / "synth3d")]
@@ -365,6 +366,33 @@ def test_an_outline_moves_with_the_part_in_front():
     assert (line & (lab == P.TORSO)).sum() > 500
     _, out = P._line_to_the_front(im[..., :3].astype(np.float32) / 255, lab, im[..., 3] > 0, 6.0, "side")
     assert (out[line & (lab == P.TORSO)] == P.UARM_R).mean() > 0.8
+
+
+def test_the_hem_of_a_tunic_stays_on_the_tunic():
+    """A tunic wider than the legs, with a drawn hem: no leg takes a corner or the line of it along when it swings."""
+    sk, im, lab, pen = seen_from_the_side()
+    for s in "lr":
+        for n in {"l": (P.THIGH_L, P.SHIN_L), "r": (P.THIGH_R, P.SHIN_R)}[s]:
+            a, b = (tuple(sk[j].round().astype(int).tolist()) for j in PA.BONES[n])
+            cv2.line(im, a, b, (0, 0, 0, 255), 46)
+        for n in {"l": (P.THIGH_L, P.SHIN_L), "r": (P.THIGH_R, P.SHIN_R)}[s]:
+            pen(n, (120, 90, 170), 36)
+    cloth, x, top = (150, 200, 230), int(sk["pelvis"][0]), int(sk["neck"][1])
+    low = int(0.7 * sk["r_hip"][1] + 0.3 * sk["r_knee"][1])
+    cv2.rectangle(im, (x - 75, top), (x + 75, low), (0, 0, 0, 255), -1)
+    cv2.rectangle(im, (x - 70, top + 5), (x + 70, low - 5), (*cloth, 255), -1)
+    cv2.rectangle(lab, (x - 75, top), (x + 75, low - 7), P.TORSO, -1)  # the network stopped a little inside the hem
+    near = ndimage.distance_transform_edt(lab == 0, return_distances=False, return_indices=True)
+    lab = np.where(im[..., 3] > 0, lab[near[0], near[1]], 0)
+    p = P.build(im, lab, sk, "side")
+    for name in ("leg_l", "leg_r"):
+        tex = p.layers[name].tex
+        on = tex[..., 3] > 0.5
+        colour = tex[on][:, :3] / tex[on][:, 3:] * 255
+        assert (np.linalg.norm(colour - np.array(cloth), axis=1) < 40).sum() < 15, f"{name} took a piece of the tunic along"
+    body = p.layers["body"].tex
+    hem = body[low - 3:low, x - 60:x + 60]
+    assert (hem[..., 3] > 0.5).mean() > 0.9 and hem[..., :3][hem[..., 3] > 0.5].max() < 0.3, "the line of the hem is not on the body"
 
 
 def test_the_background_can_be_told_from_the_figure(monkeypatch):
