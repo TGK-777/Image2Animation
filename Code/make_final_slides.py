@@ -234,8 +234,8 @@ def build() -> FinalDeck:
         "That a walk suits a character you can only see. "
         "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
     pic(d, s, "cast.gif", 0.6, 1.45, 12.13, 4.7, "Twelve characters, each with the way of walking that the program chose for it")
-    d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures (always the same answer: {pct(choice.get('always_the_same_answer'))}) and in {drawn['right']} of the {drawn['drawings']} real drawings ({drawn['always_the_same_answer']}). "
-              "These twelve pictures were made from a sentence, for showing only.", 0.6, 6.25, 12.13, 0.65, 15, MUTED)
+    d.text(s, f"The program compares the picture with 21 kinds of character; each has its own recorded walk. Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures (always the same answer: {pct(choice.get('always_the_same_answer'))}) and in {drawn['right']} of {drawn['drawings']} real drawings ({drawn['always_the_same_answer']}). "
+              "These twelve were made from a sentence, for showing only.", 0.6, 6.25, 12.13, 0.65, 15, MUTED)
 
     # ------------------------------------------------------------------ 15
     s = d.slide("Eight real drawings, not chosen by us", notes=(
