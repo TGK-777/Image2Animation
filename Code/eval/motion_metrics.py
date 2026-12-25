@@ -1,13 +1,13 @@
 """Pose-based motion metrics for looping side-view walk cycles (numpy only).
 
 kp: float (T, K, 2) pixels, image y grows downward. vis: optional (T, K) 0/1.
-The cycle loops: frame T-1 is followed by frame 0. Layout: Project Notes/05_Label_Rules.md.
+The cycle loops: frame T-1 is followed by frame 0.
 """
 from __future__ import annotations
 
 import numpy as np
 
-# 19-keypoint layout (05_Label_Rules.md: COCO-17 + toe tips at 17/18; left/right = character's own).
+# 19-keypoint layout (COCO-17 + toe tips at 17/18; left/right = character's own).
 NOSE, L_EYE, R_EYE, L_EAR, R_EAR = 0, 1, 2, 3, 4
 L_SHO, R_SHO, L_ELB, R_ELB, L_WRI, R_WRI = 5, 6, 7, 8, 9, 10
 L_HIP, R_HIP, L_KNEE, R_KNEE, L_ANK, R_ANK = 11, 12, 13, 14, 15, 16

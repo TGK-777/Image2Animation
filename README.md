@@ -322,6 +322,7 @@ No key, account or paid service is needed; optional variables are in [.env.examp
 | `Code/synth3d` | 3D characters, drawing styles, pairs, synthetic test |
 | `Code/train`, `Code/eval`, `Code/data`, `Code/demo` | training, measuring, downloads, live demo and figures |
 | `Code/synth`, `Code/pipeline/animate.py` | the first version: generated pictures for joints, and the old walk |
+| `Code/smoke` | the tests of the first week: which published tools run on our card |
 | `Results` | every measured number, as files |
 | `Slides` | proposal, interim and final |
 

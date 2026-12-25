@@ -296,6 +296,7 @@ mistake cannot come back unseen.
 | A picture with a Hebrew file name could not be opened | the image library knows only English names on Windows | files are read by our own code and handed to it |
 | A stick figure lost its back | lines that thin were dropped as leftovers of an outline | where the back itself is only a line, nothing is dropped |
 | One drawing made the program stop | hand and elbow found on the same spot | every bone has a least length, a stretch has a limit |
+| On a busy computer the program stopped without a word | Windows counts a weight file as used memory in full (7.8 GB) when the usual reader opens it | our reader takes one tensor at a time, the numbers are the same bit for bit; the start file says when the program stopped early |
 
 ## 7. The joint finder
 

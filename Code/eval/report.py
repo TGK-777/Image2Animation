@@ -357,7 +357,7 @@ def values() -> dict:
         out["side_rule.low"], out["side_rule.high"], out["side_rule.pairs"] = f"{min(e):.1f}%", f"{max(e):.1f}%", f"{q['fitted_on']:,}"
     f = load("motion/failures.json")
     if f:
-        out["failures"], out["failures_he"] = f["count"], f.get("count_he", "")
+        out["failures"] = f["count"]
     return out
 
 
