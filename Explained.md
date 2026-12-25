@@ -83,7 +83,7 @@ from the front, and the better one counts (the picture that does not move was tr
 - **"What prompt did you send?"** The sentence above, always the same. The picture and the skeleton carry the information.
 - **"What did you train and what is ready-made?"** Trained by us: the turn to the side (a small addition to FLUX.2), the
   body parts, the joints. Ready-made: FLUX.2 itself, the background remover, SigLIP 2 (which recognises the kind of
-  character), and the recorded motions.
+  character), and the recorded motions. Which motion fits which kind is a table we wrote.
 - **"How do you know it did not learn the test by heart?"** No test character is in the training data. The split goes by
   character, not by picture. Tuning was done on 24 other drawings, with three exceptions: one test drawing made the program
   stop and one stick figure lost its back line, and we repaired both; and we had seen test results before the last rules

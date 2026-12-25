@@ -68,6 +68,10 @@ own puppet so that only the missing side view differs.
    is completed. Limbs bend with interpolated angles, so they keep their thickness.
 7. **Motion.** The angles come from the recording, the lengths from the character. Standing feet are held in place. Left and
    right limbs get the same length, so an uneven drawing does not limp.
+8. **Which motion.** SigLIP 2, as published, compares the picture with 86 short descriptions ("a knight in armor", "a
+   ninja", "a clown") of 21 kinds of character. The closest description names the kind. Which way of walking and which
+   action belong to a kind is a table that we wrote ([pick_motion.py](Code/pipeline/pick_motion.py)): the model recognises,
+   the taste is ours.
 
 **Why a drawn side view and not a drawn film?** Drawing every frame lets details change between frames, and costs a
 generation per frame. One drawing is made once and then only moved: the drawing model works as long for 8 motions as for one.

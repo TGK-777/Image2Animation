@@ -220,7 +220,7 @@ def build() -> FinalDeck:
 
     # ------------------------------------------------------------------ 14
     s = d.slide("A zombie walks like a zombie, a cat like a cat", notes=(
-        "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and an action that fits, both recorded from people. "
+        "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and an action that fits, both recorded from people. Which motion belongs to which kind is a table we wrote. "
         "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
     pic(d, s, "cast.gif", 0.6, 1.45, 12.13, 4.7, "Twelve characters, each with the way of walking that the program chose for it")
     d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Right on {pct(choice.get('right'))} of {choice.get('pictures')} pictures; always the same answer would be right on {pct(choice.get('always_the_same_answer'))}. "

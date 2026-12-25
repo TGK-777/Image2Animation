@@ -200,7 +200,8 @@ results, and two bodies must give two skeletons.
 *Figure 8. The program chose how each one walks. We made these twelve pictures from a sentence (`Code/demo/cast.py`), for
 showing only. No measurement uses them.*
 
-SigLIP 2 compares the picture with 21 kinds of character. Each kind has its own recorded way of walking and an action that fits it.
+SigLIP 2 compares the picture with 21 kinds of character. Each kind has its own recorded way of walking and an action that fits it;
+that table is ours ([pick_motion.py](Code/pipeline/pick_motion.py)), the model only recognises the kind.
 How often the choice is right stands in the next table.
 
 ### The other parts
