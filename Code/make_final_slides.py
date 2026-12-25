@@ -333,6 +333,9 @@ def build() -> FinalDeck:
             rows.append([f"{t}: degrees apart"] + ["0" if w in ("still", "old") else N.num(M.other(w, m)) for w in ww])
         if M.ok:
             d.table(s, rows, 0.6, 1.5, 12.13, [3.1 if M is syn else 3.6] + [2] * len(ww), 13, 0.35 if M is syn else 0.46, first_bold=True)
+        if M is real:
+            d.text(s, f"Is it luck? All of this was drawn with one fixed random start. With two others the walk is {N.num(luck['mean']['6'])}° and {N.num(luck['mean']['7'])}° off instead of {N.num(luck['mean']['5'])}°, "
+                      f"and {luck_eye['6']} and {luck_eye['7']} drawings went wrong instead of {luck_eye['5']}, the same {luck_eye['always']} every time.", 0.6, 5.45, 12.13, 0.85, 15, fill="F3F4F8", anchor="middle")
         d.text(s, "In brackets: 95% range over resampled characters. The old walk was compared from the side and from the front; for its degrees the better view counts.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
 
     s = d.slide("Run it yourself", notes="The README has every command, the seeds and the times.")
