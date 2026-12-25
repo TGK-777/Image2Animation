@@ -49,7 +49,7 @@ Source: `Results/motion/real.json`
   Overlap with the true frames: 0.17 more (95% range 0.14 to 0.20; better on 37 of 38).
 - The new walk against the untrained drawing model: 2.1 degrees closer to the recorded person (95% range 0.9 to 3.4; better on 25 of 38).
   Overlap with the true frames: 0.04 more (95% range 0.03 to 0.06; better on 29 of 38).
-- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (-0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
+- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
 - Every character gets its own skeleton: the legs take 16% to 60% of the height. Compared with the true ones they are 3.1 points off on average; with one skeleton for everybody it would be 6.9 points.
 - 8 of the 38 characters have the body of a training character, in other clothes ([sisters.json](turn/sisters.json)). Without them the new walk is 9.9 degrees off and overlaps the true frames by 0.61.
 

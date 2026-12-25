@@ -138,7 +138,8 @@ def said(b, better="closer to the recorded person", worse="further from the reco
     """A comparison in words. Where the 95% range includes 0 it says so, whatever the mean is."""
     mean, lo, hi, wins, n = b
     if lo <= 0 <= hi:
-        return f"no clear difference ({mean:+.{d}f}{unit}, 95% range {lo:+.{d}f} to {hi:+.{d}f}; better on {wins} of {n})"
+        signed = [f"{v:+.{d}f}" if round(v, d) else f"{0:.{d}f}" for v in (mean, lo, hi)]  # 0.0, not -0.0
+        return f"no clear difference ({signed[0]}{unit}, 95% range {signed[1]} to {signed[2]}; better on {wins} of {n})"
     lo, hi = sorted((abs(lo), abs(hi)))
     return f"{abs(mean):.{d}f}{unit} {better if mean > 0 else worse} (95% range {lo:.{d}f} to {hi:.{d}f}; better on {wins} of {n})"
 
