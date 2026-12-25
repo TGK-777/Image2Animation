@@ -3,7 +3,7 @@
 HIT, Deep Generative Models (Visual), Dr. Alexander Apartsin.
 Team: Gilad Kogan, Ofir Buchshtab, George Azrov. January 2027.
 
-How to run it: [README.md](README.md). One page in plain words: [Explained.md](Explained.md). The result tables below are
+How to run it: [README.md](README.md). In plain words, for the team: [Explained.md](Explained.md). The result tables below are
 written by `Code/eval/report.py` from the files in `Results/`.
 
 ## 1. The project
@@ -53,7 +53,7 @@ own puppet so that only the missing side view differs.
 
 1. **Cut out.** U-2-Net for ordinary pictures. For a drawing on paper, our own method: ink darker than the paper, closed
    lines filled, faint pencil strengthened first. Other things on the page are dropped with the help of the skeleton.
-2. **Joints.** 19 points from ViTPose-B, fine-tuned by us ([section 7](#7-the-joint-finder)).
+2. **Joints.** 17 points from ViTPose-B, fine-tuned by us ([section 7](#7-the-joint-finder)), and the two toe tips by a fixed rule: 19 in all.
 3. **Skeleton from the side.** Heights and lengths carry over. How far the head, the nose and the feet reach forward cannot
    be seen from the front; a linear rule fitted on <!-- n:side_rule.pairs -->3,442<!-- end --> pairs of 3D characters fills that in. On characters it
    was not fitted on, the typical error of its 11 measures is between <!-- n:side_rule.low -->0.1%<!-- end --> and <!-- n:side_rule.high -->2.1%<!-- end --> of the body height
@@ -81,13 +81,15 @@ Apache 2.0; and 4 billion numbers fit on our 16 GB card.
 
 ### Training data: front and side pairs
 
-No public set shows the same drawn character from both sides. We pose free 3D avatars (CC0) twice and draw them with our
+We found no public set that shows the same drawn character from both sides. We pose free 3D avatars (CC0) twice and draw them with our
 own renderer in 11 styles. 7,604 pairs of 350 characters; 6,078 pairs ask for a side view, 1,526 for a front view with free
 arms. 4,197 use the open pose, 3,407 a moment of a recorded motion. The answer picture and the skeleton are exact, because
 both come from the same 3D character.
 
-**Split.** By character, by a checksum of the file name: 10% of the characters are kept for tests and never trained on.
-**Leakage check.** No character is in both lists. But some characters of one series share their body and differ in clothes:
+**Split.** 3D characters by character, by a checksum of the file name: 10% of them are kept for tests, with all their pictures. Drawings
+and generated pictures (for the joints) are split by file, 15% for the test, also by a checksum. The motions are not split: test characters
+do the same recorded motions that the training shows.
+**Leakage check.** No 3D character is in both lists. But some characters of one series share their body and differ in clothes:
 8 of the 38 test characters have such sisters in the training (`Results/turn/sisters.json`, same length of every bone). The
 results below are therefore also given without these 8.
 
@@ -101,7 +103,7 @@ results below are therefore also given without these 8.
 | Length | 3,000 steps, fixed before training; <!-- n:training.hours -->3.1<!-- end --> hours on one RTX 4080 | 3 epochs |
 | Number format | LoRA in 32 bits. The frozen weights in 16 bits for <!-- n:training.16 -->2,025<!-- end --> steps and in 8 bits for <!-- n:training.8 -->975<!-- end -->, when other work needed the card | 32 bits, calculated in 16 |
 | Used checkpoint | the running average at the last step; **nothing was chosen on test characters** | the last epoch |
-| Against overfitting | held-out characters measured at every 500 steps with the same noise | disturbed skeletons, colours, sizes |
+| Against overfitting | the test characters measured at every 500 steps with the same noise, only to see the curve; nothing was chosen by it | disturbed skeletons, colours, sizes |
 
 We train the published base model and draw with its 4-step version; the LoRA fits both.
 
@@ -114,16 +116,28 @@ Real drawings and 3D characters are never mixed. The same joint finder looks at 
 - **Recorded motion on the front picture**: our puppet without a side view (the idea of Smith et al. 2023).
 - **Not trained**: the full new chain with FLUX.2 [klein] as published.
 - **New system**: the full chain with our training.
-- **True side view and joints**: the new chain with the real side picture of the 3D character and its real joints. The best
-  the animation part can do.
+- **True side view and joints**: the new chain with the real side picture of the 3D character and its real joints. In overlap this is
+  the best that the animation part can do.
 
 <!-- table:how -->
 
-How to read the table. The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a recorded motion arrives on the character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording from the side and from the front, at the best time shift, and the better view counts. Overlap and LPIPS are with frames seen from the side (waving: from the front) for every system. "True frames" are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.
+How to read the table.
+
+- **Degrees away from the recorded person:** the directions of upper arms, forearms, thighs, shins and trunk in the finished frames against the recording, averaged over 12 moments of the motion. From the side, left and right limbs may be exchanged, because the joint finder mixes them up there.
+- **Who is given what.** The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a recorded motion arrives on the character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording from the side and from the front, at the best time shift; for the degrees the better view counts.
+- **Degrees apart:** the same measure between two motions of one character, at the time shift where they are most alike.
+- **Overlap and LPIPS** are with frames seen from the side (waving: from the front) for every system, after both were brought to the same height and floor.
+- **True frames** are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.
 
 <!-- end -->
 
+**What goes in.** Every version gets the same picture. A real drawing is the photo, cut to the box that the dataset gives for the figure,
+with 8% around it, so the program does not have to find the figure on a full page. The 3D characters come with a transparent background, in
+4 of the 11 styles (toon, ink, soft, poster): the cut-out is tested on the real drawings only.
+
 ### 40 real drawings
+
+Taken at random (`Code/eval/real_set.py`) among the drawings of our own test part that are complete, upright and at least 300 pixels tall.
 
 <!-- table:motion-real -->
 
@@ -141,8 +155,11 @@ How to read the table. The new system and its versions are given the recorded mo
 - The new walk against the old system: 19.8 degrees closer to the recorded person (95% range 14.2 to 25.5; better on 33 of 40).
 - The new walk against recorded motion on the front picture: 5.4 degrees closer to the recorded person (95% range 2.4 to 8.7; better on 29 of 40).
 - The new walk against the untrained drawing model: 4.2 degrees closer to the recorded person (95% range 1.4 to 6.9; better on 29 of 40).
+- Running, against recorded motion on the front picture: 7.6 degrees closer (95% range 4.9 to 10.5; better on 31 of 40); against the untrained drawing model: 4.6 degrees closer (95% range 2.0 to 7.3; better on 28 of 40).
+- Jumping, against recorded motion on the front picture: 7.0 degrees closer (95% range 3.3 to 10.7; better on 29 of 40); against the untrained drawing model: 3.9 degrees closer (95% range 0.7 to 7.0; better on 28 of 40).
 - The old walk against the picture that does not move, both measured the old system's way: 34.9 and 34.0 degrees, no clear difference (-0.9 degrees, 95% range -4.4 to +2.5; better on 19 of 40).
-- Every character gets its own skeleton: the legs take 7% to 45% of the height. Compared with the joints that people marked they are 5.3 points off on average; with one skeleton for everybody it would be 7.6 points.
+- Every character gets its own skeleton: the legs take 7% to 45% of the height. Compared with the joints marked in the dataset they are 5.3 points off on average; with one skeleton for everybody it would be 7.6 points.
+- Looked through by eye: 29 of 40 keep their character and move (8 look right, 21 have a flaw in one part), 11 went wrong ([which and why](Report.md#6-where-it-fails)).
 
 <!-- end -->
 
@@ -169,11 +186,14 @@ How to read the table. The new system and its versions are given the recorded mo
   Overlap with the true frames: 0.22 more (95% range 0.18 to 0.25; better on 36 of 38).
 - The new walk against the old system: 12.2 degrees closer to the recorded person (95% range 9.8 to 14.4; better on 35 of 37).
   Overlap with the true frames: 0.20 more (95% range 0.16 to 0.24; better on 35 of 37).
+  That is seen from the side. Each in the view that it draws (the old system from the front): 0.08 more (95% range 0.01 to 0.14; better on 29 of 37).
 - The new walk against recorded motion on the front picture: 2.0 degrees closer to the recorded person (95% range 0.3 to 4.0; better on 31 of 38).
   Overlap with the true frames: 0.17 more (95% range 0.14 to 0.20; better on 37 of 38).
 - The new walk against the untrained drawing model: 2.1 degrees closer to the recorded person (95% range 0.9 to 3.4; better on 25 of 38).
   Overlap with the true frames: 0.04 more (95% range 0.03 to 0.06; better on 29 of 38).
-- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
+- Running, against recorded motion on the front picture: no clear difference (+1.9 degrees, 95% range -0.3 to +3.9; better on 29 of 38); against the untrained drawing model: no clear difference (+1.3 degrees, 95% range -0.5 to +2.9; better on 26 of 38).
+- Jumping, against recorded motion on the front picture: 7.5 degrees closer (95% range 5.3 to 9.8; better on 32 of 38); against the untrained drawing model: 3.1 degrees closer (95% range 1.3 to 4.8; better on 28 of 38).
+- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.4 degrees, no clear difference (0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
 - Every character gets its own skeleton: the legs take 16% to 60% of the height. Compared with the true ones they are 3.1 points off on average; with one skeleton for everybody it would be 6.9 points.
 - 8 of the 38 characters have the body of a training character, in other clothes ([sisters.json](Results/turn/sisters.json)). Without them the new walk is 9.9 degrees off and overlaps the true frames by 0.61.
 
@@ -202,6 +222,10 @@ How to read the table. The new system and its versions are given the recorded mo
 | FLUX.2 [klein], not trained | 61.5% | 75.0% | 77.5% |
 | FLUX.2 [klein], our training | 75.0% | 82.5% | 92.5% |
 
+- Our training against none, on the same drawings: joints 13.5 points higher (95% range 7.1 to 19.6; better on 27 of 40).
+- Recognised first of all: 33 drawings instead of 30, not a clear difference (95% range -2 to +18 points).
+- Recognised among the first three: 37 drawings instead of 31, a clear difference (95% range +5 to +28 points).
+
 <!-- end -->
 
 ### The other parts
@@ -225,20 +249,32 @@ Not measured yet.
 
 <!-- end -->
 
-### How to read this
+### What the numbers say
 
 - **The measuring tool has its own error.** On the true frames of a 3D character it is still <!-- n:synthetic.true.walk.angle -->9.7<!-- end --> degrees
   off for walking. The new system, with <!-- n:synthetic.new.walk.angle -->9.1<!-- end -->, is at that level: in degrees nothing more can be seen there.
-- **What is left is the shape.** With our drawn side view the frames overlap the true ones by <!-- n:synthetic.new.walk.iou -->0.62<!-- end -->, with the
-  true side view by <!-- n:synthetic.perfect.walk.iou -->0.81<!-- end -->. So the next gain has to come from the drawing, not from the motion.
+  With the true side view the walk even measures a little worse (<!-- n:synthetic.perfect.walk.angle -->10.3<!-- end -->), probably because the
+  network that measures has also placed the joints of the new system's puppet.
+- **What is left is the shape, and both halves lose it.** The new walk overlaps the true frames by <!-- n:synthetic.new.walk.iou -->0.62<!-- end -->, with the
+  true side view it is <!-- n:synthetic.perfect.walk.iou -->0.81<!-- end -->. So about half of what is missing comes from the drawn side view and half from the
+  animation part. In a jump nearly all of it comes from the animation part
+  (<!-- n:synthetic.new.jump.iou -->0.48<!-- end --> and <!-- n:synthetic.perfect.jump.iou -->0.53<!-- end -->), probably also because our head stays upright while the
+  person looks down before the jump. We kept that: it looks better on a drawing.
+- **The old system was given its better side in degrees only.** Seen from the side its walk overlaps the true frames by
+  <!-- n:synthetic.old.walk.iou -->0.42<!-- end -->, seen from the front, where it draws, by <!-- n:synthetic.old.walk.iou_front -->0.55<!-- end -->. The new walk is better
+  than both, but against the second the gain is small.
 - **What the side view gives.** Against moving the front picture it is little in degrees on 3D characters
   (<!-- n:synthetic.flat.walk.angle -->11.1<!-- end --> to <!-- n:synthetic.new.walk.angle -->9.1<!-- end -->) and more on real drawings (<!-- n:real.flat.walk.angle -->20.6<!-- end --> to <!-- n:real.new.walk.angle -->15.1<!-- end -->). What it gives most is the
   shape: the overlap goes from <!-- n:synthetic.flat.walk.iou -->0.45<!-- end --> to <!-- n:synthetic.new.walk.iou -->0.62<!-- end -->.
 - **What our training gives.** The walk on real drawings goes from <!-- n:real.untrained.walk.angle -->19.3<!-- end --> to <!-- n:real.new.walk.angle -->15.1<!-- end --> degrees, on 3D characters from
-  <!-- n:synthetic.untrained.walk.angle -->11.2<!-- end --> to <!-- n:synthetic.new.walk.angle -->9.1<!-- end -->. For waving it gives nothing (<!-- n:real.untrained.wave.angle -->20.6<!-- end --> and <!-- n:real.new.wave.angle -->20.4<!-- end --> on drawings), and that is expected: there
+  <!-- n:synthetic.untrained.walk.angle -->11.2<!-- end --> to <!-- n:synthetic.new.walk.angle -->9.1<!-- end -->. Running and jumping gain on real drawings too; on 3D characters the gain
+  in running is not clear. For waving the training gives nothing (<!-- n:real.untrained.wave.angle -->20.6<!-- end --> and <!-- n:real.new.wave.angle -->20.4<!-- end --> on drawings), and that is expected: there
   the character's own picture moves, and it is redrawn only when the arms are not free.
-- Overlap for jumping is lower than for walking even with the true side view, because our head stays upright while the
-  person looks down before the jump. We kept it: it looks better on a drawing.
+- **Is it still the same character?** Among the first three guesses the original is found more often after our training, and that is clear;
+  as the first guess the difference is not clear.
+- **Does the motion suit the character?** Only the first half is measured: whether the kind of character is recognised, for 13 of the 21 kinds
+  and on generated pictures. Birds, penguins, dinosaurs, furry animals, athletes, dancers, sad characters and mascots were never tested.
+  That a certain walk suits a certain kind is our taste; it is shown, not measured.
 - On real drawings the numbers of every system are worse than on 3D characters. Part of that is the measuring tool, which
   is less sure on drawings; there are no true frames to tell how much.
 
@@ -246,17 +282,26 @@ Not measured yet.
 
 <!-- table:failures -->
 
-Of the 40 real drawings 18 look right, 13 have a flaw in one part and 9 went wrong. In 4 of the 9 the cut-out had lost a part of the character. The program itself warned about 5 of the 9. Judged by one viewer who knew the system.
+29 of the 40 real drawings keep their character and move: 8 look right, 21 have a flaw in one part. 11 went wrong. In 5 of the 11 the cut-out had lost a part of the character. The program itself warned about 5 of the 11. Judged by the AI assistant that helped to build the system, not by people and not blind.
 
-All four motions of every drawing were looked at, on white and on a coloured ground, where holes and torn pieces are seen. "Went wrong" means that the animated figure is no longer the character of the drawing, that something which is not part of it moves along, or that a leg does not move with it. The other five of the nine: three drawings do not show a standing figure with arms and legs (a cup with loose hands, hair far bigger than its figure, a shape without limbs), on one page of an exercise book the ruled lines were taken for the drawing, and in one faint pencil drawing the legs could not be told from the body. The warning (mean certainty of the joints below 0.5) also came for 2 of the other 31. Of the 38 3D characters none went wrong; the most visible flaw there is that stiff bodies, such as a coffee cup, bend in the crouch before a jump. The verdict on every drawing is in `Results/motion/failures.json`. A blind vote by other people is prepared (`Code/eval/vote.py`) but not done yet.
+All four motions of every drawing were looked at, on white and on a coloured ground, where holes and torn pieces are seen. The rule:
 
-The measured degrees agree with the eye. The new walk is 12.5 degrees away from the recorded person on the drawings that look right, 14.1 on those with a flaw in one part and 22.0 on those that went wrong.
+- **Right:** the character is right in all four motions; at most something so small or so short that one has to look for it, such as a white piece at the hip in the deepest crouch.
+- **Flaw in one part:** the character is right and moves, but something small is wrong through a whole motion: a tear, an opened outline, a detail that changed, a scrap of the page that moves along.
+- **Went wrong:** the character itself comes out wrong: a large part of it (hair, head, limb, tail, body) is lost or invented, a hand or leg does not move with it, or the lines of the page are all over it.
+
+The line between the first two is a matter of strictness: a sharp eye finds something small in nearly every result. In 6 of the 21 with a flaw a scrap of the page moves along (its shadow, a strip of paper, a loose line); who calls these wrong too gets 17 of 40. This is a second, stricter look, made after an independent check of our texts. The first one had counted 18 right, 13 with a flaw and 9 wrong. The verdict on every drawing, with its reason, is in `Results/motion/failures.json`. A blind vote by people is prepared (`Code/eval/vote.py`) but not done yet.
+
+5 of the 11 went wrong in the cut-out. Of the others, three do not show a standing figure with arms and legs (a cup with loose hands, hair far bigger than its figure, a shape without limbs), on one page of an exercise book the ruled lines were taken for the drawing, in one faint pencil drawing the legs could not be told from the body, and one dinosaur got a second tail. The warning (mean certainty of the joints below 0.5) also came for 2 of the other 29. Of the 38 3D characters one went wrong by the same rule: a ghost with a pumpkin head whose hands float beside it, without arms: arms were invented. The most visible flaw of the others is that stiff bodies, such as a coffee cup, bend in the crouch before a jump.
+
+On average the measured degrees go with the eye: the new walk is 12.5 degrees away from the recorded person on the drawings that look right, 13.8 on those with a flaw in one part and 19.7 on those that went wrong. For a single drawing the degrees say little: one that went wrong (real24) is 4.9 degrees off, place 2 of 40. They see how a figure moves, not whether it is still the same character.
 
 | What is seen | Why |
 |---|---|
 | Another person came out | The pencil outline is open. The cut-out lost the inside, the model invented the rest. |
 | The ruled lines came along | An exercise book: lines that touch the figure were taken for a part of it. |
 | One hand floats in the air | The cup has hands but no arms. The model added arms with new hands and kept an old one. |
+| A second tail came out | The tail is drawn beside the body. From the side the model drew one behind and one in front. |
 | The floor follows the foot | The line under the character touches its foot and was taken for a part of the leg. |
 | The hair moves, nobody walks | The hair is far bigger than the figure. The program expects a standing figure with arms and legs. |
 | A leg stays behind | A faint pencil line, white on white: the legs cannot be told from the body. |
@@ -271,8 +316,8 @@ the 24 drawings used for tuning, not on the test.
 
 ### Rounds of improvement
 
-Each row is something we saw in the output, its cause, and what we changed. The checks run as automatic tests, so an old
-mistake cannot come back unseen.
+Each row is something we saw in the output, its cause, and what we changed. Every row was measured again or has an automatic test
+(`Code/pipeline/test_chain.py`).
 
 | What we saw | Cause | Change |
 |---|---|---|
@@ -308,7 +353,8 @@ This was the research question of the interim: how far can joint labels made by 
 drawings it has not seen? The animation uses the model trained on real and generated pictures.
 
 1,176 real drawings that no model was trained or tuned on. PCK is the share of joints within 5%, 10% or 20% of the figure's
-diagonal from the label.
+diagonal from the label. The figure's box is given, as in the dataset. The labels were found by a model and accepted or corrected by the
+visitors of Meta's public demo.
 
 | Model | PCK@0.05 | PCK@0.1 | PCK@0.2 |
 |---|---|---|---|
@@ -320,17 +366,17 @@ diagonal from the label.
 | + real drawings | 88.3% | 94.2% | 97.3% |
 | + real + generated | 88.0% | 94.2% | 97.3% |
 
-- Generated labels alone add 10.0 points at PCK@0.1 (95% range 8.6 to 11.5) and 16.3 at PCK@0.2: joints land roughly right,
-  not precisely.
-- DreamShaper beat Stable Diffusion 1.5 by 1.7 points (0.8 to 2.6). Training on both did not help.
+- Generated labels alone (DreamShaper) add 10.0 points at PCK@0.1 (95% range 8.6 to 11.5) and 16.3 at PCK@0.2, but only 3.2 at PCK@0.05:
+  joints land roughly right, not precisely.
+- DreamShaper beat Stable Diffusion 1.5 by 1.7 points at PCK@0.1 (0.8 to 2.6). Training on both did not help.
 - Adding generated pictures to real drawings changed nothing on drawings, and added 10 to 16 points on generated game art.
 
 **How the generated pictures were made.** Stable Diffusion 1.5 and DreamShaper 8 with an OpenPose skeleton (ControlNet), 2,000
 pictures each, 20 steps, guidance 7.0, the same skeletons, prompts and seeds for both. The prompt was
 `full body {style} of one {role}, fully clothed, {colour} outfit, {view}, plain white background, centered`, with 8 styles,
 16 roles and 10 colours chosen at random. The model's safety checker withheld 240 and 356 pictures. Pictures whose pose did
-not match the skeleton were dropped from training, never from the test. Every prompt and seed is saved; examples and the
-negative prompt: [Results/prompts.json](Results/prompts.json).
+not match the skeleton were dropped from training, never from the test. Every prompt is saved with its seed beside the pictures
+(`labels.jsonl`); the template, the negative prompt and examples: [Results/prompts.json](Results/prompts.json).
 
 **To repeat it:**
 
@@ -352,6 +398,9 @@ All tables, per joint and per set: [Results/pose_eval/table.md](Results/pose_eva
 comes out. The new system ran to the end on <!-- n:real.new.made -->40 of 40<!-- end --> real drawings. Its walk is <!-- n:real.new.walk.angle -->15.1<!-- end --> degrees away from the
 recorded person, the old one <!-- n:real.old.walk.angle -->34.9<!-- end -->, a picture that does not move <!-- n:real.still.old_way -->34.0<!-- end -->. One character can do different things:
 walking and running are <!-- n:real.other.run -->26.3<!-- end --> degrees apart. In the old system it was 0.
+
+**The limits.** Looked through by eye, with a strict rule ([section 6](#6-where-it-fails)): <!-- n:failures -->29 of the 40 real drawings keep their character and move: 8 look right, 21 have a flaw in one part. 11 went wrong. In 5 of the 11 the cut-out had lost a part of the character. The program itself warned about 5 of the 11. Judged by the AI assistant that helped to build the system, not by people and not blind.<!-- end --> The cut-out is the first
+thing to improve: what it loses, the later steps make up.
 
 **What brought the gain.**
 
@@ -375,17 +424,24 @@ there the answer is exact, and 11 drawing styles were enough to carry over to dr
 
 ## Limits of the evaluation
 
+- Which results look right was judged by the AI assistant that helped to build the system, not by people. The blind vote is prepared.
+- Every side view was drawn once, with one fixed seed (5). Other seeds draw other views; how much the results differ was not measured.
 - One training run per model: the ranges cover the choice of test characters, not the randomness of training.
 - The true side view of a real drawing does not exist, so for drawings we measure the pose and whether the character is
   recognised, not the overlap.
 - Joints on finished frames come from our own joint finder. It was trained on drawings and generated pictures, never on
   frames of any system compared here. But the same network also places the joints of the puppet, so a mistake it makes on a
   character can repeat itself in the measurement.
-- The test drawings were not used for tuning, with three exceptions. One of them (number 35) made the program stop, and we
+- For looking and tuning we used 24 other drawings, and 60 more while the cut-out was written; those 84 are not in the test. The 40 test
+  drawings were not used for tuning, with three exceptions. One of them (number 35) made the program stop, and we
   repaired that, so "ran to the end" is not a blind number. A second one (number 07, a stick figure) lost the line of its
   back in the side view, and we repaired that too; of the other 77 test characters this touched one (drawing number 28).
   And we had seen test results before the last rules (joints on the drawn limbs, capes and hems, background colour, light
   spots in armour) were written; those were chosen on the tuning pictures only.
+
+## How it was made
+
+Code, texts and measurements of this version were written and run with an AI assistant (Claude Code), as the commits say.
 
 ## References
 

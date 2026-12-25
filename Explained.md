@@ -1,6 +1,7 @@
 # What we ran, in plain words
 
-One page for the team. Every number comes from a saved file in `Results/`.
+For the team: first what we ran and what came out, then [the questions a professor may ask](#if-the-professor-asks). Every number comes
+from a saved file in `Results/`.
 
 ## What it does
 
@@ -17,8 +18,8 @@ show the side of the body, so the legs could only slide up and down.
 ## What happens now, step by step
 
 1. **Cut out.** The character is separated from the background.
-2. **Joints.** A model marks 19 points: shoulders, elbows, knees and so on. We trained it on real drawings and on
-   generated characters.
+2. **Joints.** A model marks 17 points: shoulders, elbows, knees and so on. We trained it on real drawings and on
+   generated characters. A fixed rule adds the two toe tips.
 3. **Side skeleton.** From these points a small rule works out how the skeleton looks from the side.
 4. **Side picture.** A drawing model gets the front picture and that skeleton, and draws the same character from the side.
    This is the step we trained now.
@@ -36,7 +37,7 @@ The drawing model (FLUX.2 [klein] 4B, with our training) always gets the same se
 > Redraw the character of image 1 from the side, facing right, in the pose of the skeleton in image 2. The same character:
 > same clothes, same colours, same proportions, same drawing style. Plain empty background.
 
-For a front view the first line says "from the front, facing the viewer". The sentence never describes the character; the
+For a front view it says "from the front, facing the viewer" instead. The sentence never describes the character; the
 picture does that.
 
 **The prompt of the first version** was only used to make training pictures for the joint finder, never for the animation.
@@ -45,7 +46,7 @@ It was saved with every picture, 2,000 per model (Stable Diffusion 1.5 and Dream
 > full body {style} of one {role}, fully clothed, {colour} outfit, {view}, plain white background, centered
 
 Example, saved with seed 700021: "full body children's crayon drawing of one witch, fully clothed, brown outfit, side view,
-walking, plain white background, centered". All of it: `Results/prompts.json`.
+walking, plain white background, centered". The negative prompt, the settings and more examples: `Results/prompts.json`.
 
 ## On which data
 
@@ -54,7 +55,7 @@ walking, plain white background, centered". All of it: `Results/prompts.json`.
 | Front and side pairs, to learn the turn | 7,604 pairs of 350 free 3D characters, drawn by our own program in 11 styles | synthetic |
 | Joints | 6,059 drawings by children and adults (Meta) and 2,693 generated pictures | both |
 | Motions | 52 recordings of people (CMU, 100STYLE) | real |
-| **Test 1** | 40 drawings, taken at random among the complete, upright ones, never trained on | real |
+| **Test 1** | 40 other drawings, taken at random among the complete, upright ones, never trained on | real |
 | **Test 2** | 38 other 3D characters, never trained on, where the true answer is known | synthetic |
 
 ## What came out
@@ -62,11 +63,12 @@ walking, plain white background, centered". All of it: `Results/prompts.json`.
 | Walking | A picture that does not move | Old | New |
 |---|---|---|---|
 | Real drawings: degrees away from the recorded person (lower is better) | <!-- n:real.still.old_way -->34.0<!-- end --> | <!-- n:real.old.walk.angle -->34.9<!-- end --> | <!-- n:real.new.walk.angle -->15.1<!-- end --> |
-| 3D characters: degrees away from the recorded person (lower is better) | <!-- n:synthetic.still.old_way -->21.2<!-- end --> | <!-- n:synthetic.old.walk.angle -->21.4<!-- end --> | <!-- n:synthetic.new.walk.angle -->9.1<!-- end --> |
+| 3D characters: degrees away from the recorded person (lower is better) | <!-- n:synthetic.still.old_way -->21.4<!-- end --> | <!-- n:synthetic.old.walk.angle -->21.4<!-- end --> | <!-- n:synthetic.new.walk.angle -->9.1<!-- end --> |
 | 3D characters: overlap with the true frames (1 is perfect) | <!-- n:synthetic.still.walk.iou -->0.41<!-- end --> | <!-- n:synthetic.old.walk.iou -->0.42<!-- end --> | <!-- n:synthetic.new.walk.iou -->0.62<!-- end --> |
 
 The new system is given the recorded motion. The old one has only its formula, so its walk was compared from the side and
-from the front, and the better one counts (the picture that does not move was treated the same way).
+from the front. For the degrees the better one counts (the same for the picture that does not move). The overlap in the table is
+seen from the side; seen from the front, where the old system draws, it had <!-- n:synthetic.old.walk.iou_front -->0.55<!-- end -->. So in shape the gain is small, in motion it is large.
 
 - **Did our training help?** On the 38 new 3D characters the drawn side view overlaps the true one by
   <!-- n:turn.ours.side.iou -->0.65<!-- end -->, without our training by <!-- n:turn.untrained.side.iou -->0.53<!-- end -->. Joints in the
@@ -84,13 +86,17 @@ from the front, and the better one counts (the picture that does not move was tr
 - **"What did you train and what is ready-made?"** Trained by us: the turn to the side (a small addition to FLUX.2), the
   body parts, the joints. Ready-made: FLUX.2 itself, the background remover, SigLIP 2 (which recognises the kind of
   character), and the recorded motions. Which motion fits which kind is a table we wrote.
-- **"How do you know it did not learn the test by heart?"** No test character is in the training data. The split goes by
-  character, not by picture. Tuning was done on 24 other drawings, with three exceptions: one test drawing made the program
-  stop and one stick figure lost its back line, and we repaired both; and we had seen test results before the last rules
-  were written.
+- **"How do you know it did not learn the test by heart?"** No test drawing and no test character is in the training data. A 3D
+  character is kept out with all its pictures. Tuning was done on other drawings (24, and 60 more for the cut-out), with three
+  exceptions: one test drawing made the program stop and one stick figure lost its back line, and we repaired both; and we had
+  seen test results before the last rules were written.
   Of the 38 3D characters, 8 have the body of a training character in other clothes; the results are also given without them.
 - **"Are the synthetic numbers misleading again?"** They are always shown apart from the real ones.
 - **"What were the 2% or 4%?"** No result file holds such a score. The nearest numbers in our files are gains of the joint
-  finder: +1.7 points (DreamShaper against Stable Diffusion) and +3.2 points (generated labels against no training). That
-  is our best guess, not a fact.
-- **"Where does it fail?"** <!-- n:failures -->Of the 40 real drawings 18 look right, 13 have a flaw in one part and 9 went wrong. In 4 of the 9 the cut-out had lost a part of the character. The program itself warned about 5 of the 9. Judged by one viewer who knew the system.<!-- end -->
+  finder: +1.7 points (DreamShaper's pictures against Stable Diffusion's, PCK@0.1) and +3.2 points (DreamShaper's pictures
+  against no training, by the strictest measure, PCK@0.05). That is our best guess, not a fact.
+- **"Does the motion really suit the character?"** We measured only whether the program recognises the kind of character:
+  <!-- n:choice.right -->75%<!-- end --> of <!-- n:choice.pictures -->304<!-- end --> generated pictures, 13 of the 21 kinds. That a walk suits a kind is our taste.
+- **"Did you use an AI assistant?"** Yes. Code and texts of this version were written with Claude Code, as the commits say. It also
+  judged by eye which results look right; people have not voted yet.
+- **"Where does it fail?"** <!-- n:failures -->29 of the 40 real drawings keep their character and move: 8 look right, 21 have a flaw in one part. 11 went wrong. In 5 of the 11 the cut-out had lost a part of the character. The program itself warned about 5 of the 11. Judged by the AI assistant that helped to build the system, not by people and not blind.<!-- end -->

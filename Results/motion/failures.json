@@ -1,7 +1,46 @@
 {
- "count": "Of the 40 real drawings 18 look right, 13 have a flaw in one part and 9 went wrong. In 4 of the 9 the cut-out had lost a part of the character. The program itself warned about 5 of the 9. Judged by one viewer who knew the system.",
- "more": "All four motions of every drawing were looked at, on white and on a coloured ground, where holes and torn pieces are seen. \"Went wrong\" means that the animated figure is no longer the character of the drawing, that something which is not part of it moves along, or that a leg does not move with it. The other five of the nine: three drawings do not show a standing figure with arms and legs (a cup with loose hands, hair far bigger than its figure, a shape without limbs), on one page of an exercise book the ruled lines were taken for the drawing, and in one faint pencil drawing the legs could not be told from the body. The warning (mean certainty of the joints below 0.5) also came for 2 of the other 31. Of the 38 3D characters none went wrong; the most visible flaw there is that stiff bodies, such as a coffee cup, bend in the crouch before a jump. The verdict on every drawing is in `Results/motion/failures.json`. A blind vote by other people is prepared (`Code/eval/vote.py`) but not done yet.",
- "notes": "Failures are shown as they came out. All 40 test drawings were looked at with all four motions, on white and on a coloured ground: 18 look right, 13 have a flaw in one part, 9 went wrong. This was one viewer who knew the system, not a blind vote. The full list is in Results/motion/failures.json.",
+ "rule": {
+  "right": "the character is right in all four motions; at most something so small or so short that one has to look for it, such as a white piece at the hip in the deepest crouch",
+  "flaw in one part": "the character is right and moves, but something small is wrong through a whole motion: a tear, an opened outline, a detail that changed, a scrap of the page that moves along",
+  "went wrong": "the character itself comes out wrong: a large part of it (hair, head, limb, tail, body) is lost or invented, a hand or leg does not move with it, or the lines of the page are all over it"
+ },
+ "looked_at_by": "the AI assistant that helped to build the system (Claude), knowing the system, not blind",
+ "looks": {
+  "first": {
+   "right": 18,
+   "flaw in one part": 13,
+   "wrong": 9
+  },
+  "second, more strictly, after an independent check of the texts": {
+   "right": 8,
+   "wrong": 11,
+   "flaw in one part": 21
+  }
+ },
+ "warned": [
+  "real16",
+  "real18",
+  "real21",
+  "real24",
+  "real28",
+  "real34",
+  "real35"
+ ],
+ "cut_out_lost_a_part": [
+  "real11",
+  "real16",
+  "real24",
+  "real28",
+  "real33"
+ ],
+ "foreign_scrap_moves_along": [
+  "real05",
+  "real12",
+  "real15",
+  "real31",
+  "real32",
+  "real37"
+ ],
  "items": [
   {
    "set": "real",
@@ -26,8 +65,12 @@
   },
   {
    "set": "real",
-   "name": "real37",
-   "motion": "run",
+   "name": "real01",
+   "motion": "walk",
+   "what": "A second tail came out",
+   "why": "The tail is drawn beside the body. From the side the model drew one behind and one in front."
+  },
+  {
    "what": "The floor follows the foot",
    "why": "The line under the character touches its foot and was taken for a part of the leg."
   },
@@ -54,36 +97,43 @@
  ],
  "looked_at": {
   "real00": {
-   "verdict": "right"
+   "verdict": "right",
+   "why": "a dark smear beside the knee for a moment, in the deepest crouch"
   },
   "real01": {
-   "verdict": "right"
+   "verdict": "wrong",
+   "why": "from the side a second tail, in front"
   },
   "real02": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "the outline opens at the shoulder when it waves; a white piece at the hip in the deepest crouch"
   },
   "real03": {
    "verdict": "flaw in one part",
-   "why": "the neck opens in the deepest crouch"
+   "why": "the neck opens in the deepest crouch; from the side the end of the arm became a bar in the hand"
   },
   "real04": {
    "verdict": "flaw in one part",
    "why": "the thin neck opens in the deepest crouch"
   },
   "real05": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "when it waves, scraps of paper stay beside the feet"
   },
   "real06": {
-   "verdict": "right"
+   "verdict": "right",
+   "why": "tiny ticks of the ruled lines stay on the figure"
   },
   "real07": {
-   "verdict": "right"
+   "verdict": "right",
+   "why": "a tiny break in the line of the body when it waves"
   },
   "real08": {
    "verdict": "right"
   },
   "real09": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "the dark hair comes out light from the side"
   },
   "real10": {
    "verdict": "wrong",
@@ -95,7 +145,7 @@
   },
   "real12": {
    "verdict": "flaw in one part",
-   "why": "a grey smudge beside the legs moves with the leg"
+   "why": "the shadow of the photo moves along: beside the legs, and beside the head when it waves"
   },
   "real13": {
    "verdict": "flaw in one part",
@@ -107,34 +157,39 @@
   },
   "real15": {
    "verdict": "flaw in one part",
-   "why": "a strip of paper between the legs stays"
+   "why": "a strip of paper swings with the leg"
   },
   "real16": {
    "verdict": "wrong",
    "why": "the cut-out kept only the head and one arm of the monster, the body is invented"
   },
   "real17": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "the loosely drawn cape is ragged and has pale paper in it"
   },
   "real18": {
    "verdict": "flaw in one part",
    "why": "the outline of the dress is open where the far arm was"
   },
   "real19": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "from the side the loose hair became two ears"
   },
   "real20": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "from the side a small comb of lines at the back of the head"
   },
   "real21": {
    "verdict": "flaw in one part",
    "why": "a light reflection in the photo became a hole beside the mouth"
   },
   "real22": {
-   "verdict": "right"
+   "verdict": "right",
+   "why": "a white piece at the hip for a moment, in the deepest crouch"
   },
   "real23": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "when it waves, the arm is not joined to the shoulder"
   },
   "real24": {
    "verdict": "wrong",
@@ -149,14 +204,16 @@
    "why": "the white sleeves are torn at the elbow"
   },
   "real27": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "from the side the ear looks like an eye"
   },
   "real28": {
    "verdict": "wrong",
    "why": "the cut-out kept only the legs, the rest is invented and has holes"
   },
   "real29": {
-   "verdict": "right"
+   "verdict": "right",
+   "why": "a white piece at the hip for a moment, in the deepest crouch"
   },
   "real30": {
    "verdict": "flaw in one part",
@@ -171,8 +228,8 @@
    "why": "a scrap of paper behind the back"
   },
   "real33": {
-   "verdict": "flaw in one part",
-   "why": "an extra flap behind the shorts"
+   "verdict": "wrong",
+   "why": "the cut-out lost the grey hair, and an extra flap hangs behind the shorts"
   },
   "real34": {
    "verdict": "wrong",
@@ -183,23 +240,27 @@
    "why": "a shape without a face, arms or legs: they are invented"
   },
   "real36": {
-   "verdict": "right"
+   "verdict": "right",
+   "why": "the hem is smeared over the hand for a moment, in the deepest crouch"
   },
   "real37": {
    "verdict": "flaw in one part",
    "why": "the floor line under the character swings with its foot"
   },
   "real38": {
-   "verdict": "right"
+   "verdict": "flaw in one part",
+   "why": "when it waves, the neck is not joined to the body"
   },
   "real39": {
-   "verdict": "right"
+   "verdict": "right",
+   "why": "a white piece at the hip for a moment, in the deepest crouch"
   }
  },
- "looked_at_by": "one viewer who knew the system, not blind",
  "synthetic": {
   "looked_at": 38,
-  "wrong": 0,
-  "note": "all four motions; flaws: stiff bodies bend in the deepest crouch, a thin halo and small faces are lost from the side"
+  "went_wrong": {
+   "100avatars-r3_296_GhostPumpking": "a ghost with a pumpkin head whose hands float beside it, without arms: arms were invented"
+  },
+  "note": "all four motions, by the same rule; flaws seen most often: stiff bodies (a cup, a slice of toast) bend in the deepest crouch, and parts that the front does not show are made up (a hat became hair, the claws of a lobster became fingers)"
  }
 }

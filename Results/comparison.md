@@ -19,8 +19,11 @@ Numbers in brackets are 95% ranges over resampled characters. ↑ higher is bett
 - The new walk against the old system: 19.8 degrees closer to the recorded person (95% range 14.2 to 25.5; better on 33 of 40).
 - The new walk against recorded motion on the front picture: 5.4 degrees closer to the recorded person (95% range 2.4 to 8.7; better on 29 of 40).
 - The new walk against the untrained drawing model: 4.2 degrees closer to the recorded person (95% range 1.4 to 6.9; better on 29 of 40).
+- Running, against recorded motion on the front picture: 7.6 degrees closer (95% range 4.9 to 10.5; better on 31 of 40); against the untrained drawing model: 4.6 degrees closer (95% range 2.0 to 7.3; better on 28 of 40).
+- Jumping, against recorded motion on the front picture: 7.0 degrees closer (95% range 3.3 to 10.7; better on 29 of 40); against the untrained drawing model: 3.9 degrees closer (95% range 0.7 to 7.0; better on 28 of 40).
 - The old walk against the picture that does not move, both measured the old system's way: 34.9 and 34.0 degrees, no clear difference (-0.9 degrees, 95% range -4.4 to +2.5; better on 19 of 40).
-- Every character gets its own skeleton: the legs take 7% to 45% of the height. Compared with the joints that people marked they are 5.3 points off on average; with one skeleton for everybody it would be 7.6 points.
+- Every character gets its own skeleton: the legs take 7% to 45% of the height. Compared with the joints marked in the dataset they are 5.3 points off on average; with one skeleton for everybody it would be 7.6 points.
+- Looked through by eye: 29 of 40 keep their character and move (8 look right, 21 have a flaw in one part), 11 went wrong (`Results/motion/failures.json`).
 
 Source: `Results/motion/real.json`
 
@@ -45,17 +48,26 @@ Source: `Results/motion/real.json`
   Overlap with the true frames: 0.22 more (95% range 0.18 to 0.25; better on 36 of 38).
 - The new walk against the old system: 12.2 degrees closer to the recorded person (95% range 9.8 to 14.4; better on 35 of 37).
   Overlap with the true frames: 0.20 more (95% range 0.16 to 0.24; better on 35 of 37).
+  That is seen from the side. Each in the view that it draws (the old system from the front): 0.08 more (95% range 0.01 to 0.14; better on 29 of 37).
 - The new walk against recorded motion on the front picture: 2.0 degrees closer to the recorded person (95% range 0.3 to 4.0; better on 31 of 38).
   Overlap with the true frames: 0.17 more (95% range 0.14 to 0.20; better on 37 of 38).
 - The new walk against the untrained drawing model: 2.1 degrees closer to the recorded person (95% range 0.9 to 3.4; better on 25 of 38).
   Overlap with the true frames: 0.04 more (95% range 0.03 to 0.06; better on 29 of 38).
-- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.2 degrees, no clear difference (0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
+- Running, against recorded motion on the front picture: no clear difference (+1.9 degrees, 95% range -0.3 to +3.9; better on 29 of 38); against the untrained drawing model: no clear difference (+1.3 degrees, 95% range -0.5 to +2.9; better on 26 of 38).
+- Jumping, against recorded motion on the front picture: 7.5 degrees closer (95% range 5.3 to 9.8; better on 32 of 38); against the untrained drawing model: 3.1 degrees closer (95% range 1.3 to 4.8; better on 28 of 38).
+- The old walk against the picture that does not move, both measured the old system's way: 21.4 and 21.4 degrees, no clear difference (0.0 degrees, 95% range -0.2 to +0.1; better on 17 of 37). Seen from the front, where the old system draws, it overlaps the true frames by 0.55, the picture that does not move by 0.54.
 - Every character gets its own skeleton: the legs take 16% to 60% of the height. Compared with the true ones they are 3.1 points off on average; with one skeleton for everybody it would be 6.9 points.
 - 8 of the 38 characters have the body of a training character, in other clothes ([sisters.json](turn/sisters.json)). Without them the new walk is 9.9 degrees off and overlaps the true frames by 0.61.
 
 Source: `Results/motion/synthetic.json`
 
-How to read the table. The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a recorded motion arrives on the character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording from the side and from the front, at the best time shift, and the better view counts. Overlap and LPIPS are with frames seen from the side (waving: from the front) for every system. "True frames" are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.
+How to read the table.
+
+- **Degrees away from the recorded person:** the directions of upper arms, forearms, thighs, shins and trunk in the finished frames against the recording, averaged over 12 moments of the motion. From the side, left and right limbs may be exchanged, because the joint finder mixes them up there.
+- **Who is given what.** The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a recorded motion arrives on the character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording from the side and from the front, at the best time shift; for the degrees the better view counts.
+- **Degrees apart:** the same measure between two motions of one character, at the time shift where they are most alike.
+- **Overlap and LPIPS** are with frames seen from the side (waving: from the front) for every system, after both were brought to the same height and floor.
+- **True frames** are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.
 
 ## The side view, 3D characters
 
@@ -88,6 +100,10 @@ Nobody knows the true side view of a drawing, so two other questions were asked:
 |---|---|---|---|
 | FLUX.2 [klein], not trained | 61.5% | 75.0% | 77.5% |
 | FLUX.2 [klein], our training | 75.0% | 82.5% | 92.5% |
+
+- Our training against none, on the same drawings: joints 13.5 points higher (95% range 7.1 to 19.6; better on 27 of 40).
+- Recognised first of all: 33 drawings instead of 30, not a clear difference (95% range -2 to +18 points).
+- Recognised among the first three: 37 drawings instead of 31, a clear difference (95% range +5 to +28 points).
 
 Finding the original by guessing: 2.5%. Source: `Results/turn/real_test.json`
 

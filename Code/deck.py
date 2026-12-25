@@ -315,7 +315,7 @@ window.addEventListener('load', () => {{
 
     def preview(self, n, png, workdir):
         """Screenshot of slide n (for checking by eye)."""
-        work = pathlib.Path(workdir)
+        work, png = pathlib.Path(workdir), pathlib.Path(png).resolve()  # the browser does not know our folder
         work.mkdir(parents=True, exist_ok=True)
         page = work / "deck.html"
         page.write_text(self._html(), encoding="utf-8")

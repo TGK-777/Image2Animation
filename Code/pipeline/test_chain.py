@@ -655,6 +655,121 @@ def test_a_second_figure_on_the_page_is_dropped():
     assert alone[:, :260].sum() == m[:, :260].sum() and alone[:, 300:].sum() == 0
 
 
+def test_the_joints_move_to_where_the_drawn_limbs_bend():
+    """The drawing model put knee and ankle elsewhere than asked: the joints go there. If it hits them, nothing moves."""
+    sk, im, lab, pen = seen_from_the_side()
+    x, top, hip = int(sk["pelvis"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    cv2.rectangle(lab, (x - 34, top), (x + 34, hip), P.TORSO, -1)
+    for n in (P.THIGH_L, P.SHIN_L, P.FOOT_L, P.THIGH_R, P.SHIN_R, P.FOOT_R):
+        pen(n, (90, 90, 160), 26)
+    tall = np.ptp(np.nonzero(lab)[0])
+    asked = {k: v.copy() for k, v in sk.items()}
+    still = PA.settle(lab, asked, "side")
+    assert max(np.linalg.norm(still[k] - sk[k]) for k in ("r_knee", "r_ank")) < 0.03 * tall
+    away = np.array([0.06 * tall, 0.0])
+    for j in ("r_knee", "r_ank", "r_toe"):
+        asked[j] = sk[j] - away
+    found = PA.settle(lab, asked, "side")
+    for j in ("r_knee", "r_ank"):
+        assert np.linalg.norm(found[j] - sk[j]) < 0.4 * np.linalg.norm(away), f"{j} stayed beside the drawn leg"  # the pen's round end hides 13 pixels of the thigh
+
+
+def test_an_arm_that_lifts_off_has_its_whole_outline():
+    """Sleeve and body have one colour and no line between them. The arm alone still gets a line all around."""
+    sk, _, _ = person()
+    for s, d in (("l", 1), ("r", -1)):
+        sk |= {f"{s}_elb": sk[f"{s}_sho"] + [6.0 * d, 55.0], f"{s}_wri": sk[f"{s}_sho"] + [8.0 * d, 115.0]}
+    lab = person()[2] * 0
+    pt = lambda k: tuple(int(round(v)) for v in sk[k])
+    for n in (P.THIGH_L, P.SHIN_L, P.FOOT_L, P.THIGH_R, P.SHIN_R, P.FOOT_R):
+        cv2.line(lab, pt(PA.BONES[n][0]), pt(PA.BONES[n][1]), int(n), 26)
+    x, neck, hip = int(sk["neck"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    cv2.rectangle(lab, (x - 52, neck), (x + 52, hip + 12), P.TORSO, -1)
+    cv2.circle(lab, pt("head_c"), 45, P.HEAD, -1)
+    for n in (P.UARM_L, P.FARM_L, P.UARM_R, P.FARM_R):
+        cv2.line(lab, pt(PA.BONES[n][0]), pt(PA.BONES[n][1]), int(n), 28)
+    im = np.where(lab[..., None] > 0, np.array([90, 190, 110, 255]), 0).astype(np.uint8)
+    im[(lab > 0) & (cv2.erode((lab > 0).astype(np.uint8), np.ones((9, 9), np.uint8)) == 0), :3] = 15
+    for name in ("arm_l", "arm_r"):
+        tex = P.build(im, lab, sk, "front").layers[name].tex
+        on = tex[..., 3] > 0.5
+        rim = on & (cv2.erode(on.astype(np.uint8), np.ones((3, 3), np.uint8)) == 0)
+        rim[: int(sk[f"{name[-1]}_sho"][1]) + 25] = False  # at the shoulder it goes over into the body
+        dark = cv2.dilate((on & (tex[..., 1] < 0.4)).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+        assert dark[rim].mean() > 0.95, f"{name} is open on one side"
+
+
+def test_no_crack_opens_at_the_hip():
+    """Wide trousers under a jacket, cut along one straight edge. When the leg swings, no background shows at that edge."""
+    sk, im, lab, pen = seen_from_the_side()
+    x, top, hip = int(sk["pelvis"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    edge, knee = hip - 26, sk["r_knee"]
+    for n in (P.SHIN_L, P.FOOT_L, P.SHIN_R, P.FOOT_R):
+        pen(n, (60, 60, 170), 30)
+    for n, k in ((P.THIGH_L, sk["l_knee"]), (P.THIGH_R, knee)):
+        leg = np.array([[x - 50, edge], [x + 50, edge], k + [17, 0], k + [-17, 0]], np.int32)
+        cv2.fillPoly(im, [leg], (60, 60, 170, 255))
+        cv2.fillPoly(lab, [leg], int(n))
+    cv2.rectangle(im, (x - 50, top), (x + 50, edge), (170, 90, 60, 255), -1)
+    cv2.rectangle(lab, (x - 50, top), (x + 50, edge), P.TORSO, -1)
+    p = P.build(im, lab, sk, "side")
+    for turn in (-25, 25):
+        pose, c, n = {k: v.copy() for k, v in sk.items()}, np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        for s in "lr":
+            for j in ("knee", "ank", "toe"):
+                pose[f"{s}_{j}"] = sk[f"{s}_hip"] + np.array([[c, n], [-n, c]]) @ (sk[f"{s}_{j}"] - sk[f"{s}_hip"])
+        on = (P.draw(p, pose, (700, 640), (100, 0))[..., 3] > 127).astype(np.uint8)
+        crack = (cv2.morphologyEx(on, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8)) > on)[edge - 30: edge + 40, x + 60: x + 140]
+        assert crack.sum() < 40
+
+
+def test_a_hand_that_the_network_is_sure_of_stays_a_hand():
+    """A mitten that lies on a jacket of the same colour is one area with it. The rule for leftovers must not take it away."""
+    lab = np.full((120, 120), P.TORSO, np.uint8)
+    lab[50:70, 50:72] = P.FARM_R
+    lab[90:118, 2:60] = P.FARM_R  # the rest of the arm, elsewhere: the mitten is a small part of it
+    rgb = np.full((120, 120, 3), 140, np.uint8)
+    rgb[88:, :62] = (30, 60, 200)
+    odds = np.zeros((13, 120, 120), np.float32)
+    odds[P.TORSO], odds[P.FARM_R] = lab == P.TORSO, lab == P.FARM_R
+    hand = np.s_[52:68, 52:70]
+    assert (PA.snap(lab, rgb)[hand] == P.TORSO).all(), "without the network's opinion the rule takes it"
+    assert (PA.snap(lab, rgb, odds)[hand] == P.FARM_R).all()
+
+
+def test_a_scarf_does_not_go_up_with_the_arm():
+    """A red scarf lies over the shoulder of a green sleeve. The round joint of the arm takes none of it along."""
+    sk, im, lab, pen = seen_from_the_side()
+    x, top, hip = int(sk["pelvis"][0]), int(sk["neck"][1]), int(sk["pelvis"][1])
+    cv2.rectangle(im, (x - 60, top), (x + 60, hip), (60, 150, 70, 255), -1)
+    cv2.rectangle(lab, (x - 60, top), (x + 60, hip), P.TORSO, -1)
+    for n in (P.UARM_R, P.FARM_R):
+        pen(n, (60, 150, 70), 36)
+    sx, sy = (int(round(v)) for v in sk["r_sho"])
+    im[sy - 26:sy - 6, x - 60:x + 60] = (210, 40, 40, 255)
+    lab[sy - 26:sy - 6, x - 60:x + 60] = P.TORSO
+    layers = P.build(im, lab, sk, "side").layers
+    red = lambda t: ((t[..., 3] > 0.5) & (t[..., 0] > 0.6) & (t[..., 1] < 0.35)).sum()
+    assert red(layers["arm_r"].tex) < 5 < 1000 < red(layers["body"].tex)
+
+
+def test_a_picture_with_a_hebrew_name_is_read_and_written(monkeypatch, tmp_path):
+    """OpenCV alone finds no file with such a name on Windows."""
+    monkeypatch.syspath_prepend(HERE.parent)
+    import animate_character as A
+    from rig import load_rgba
+    d = tmp_path / "תמונות שלי"
+    d.mkdir()
+    sk, im, lab = person()
+    cv2.imencode(".png", im[..., [2, 1, 0, 3]])[1].tofile(d / "ציור.png")
+    assert np.array_equal(load_rgba(d / "ציור.png")[..., :3][im[..., 3] > 0], im[..., [2, 1, 0]][im[..., 3] > 0])
+    p = P.build(im, lab, sk, "front")
+    fr, info = P.animate(p, RT.retarget(MOTIONS["wave"], p.sk, "front", p.ground, p.foot_height), height=96)
+    film.gif(fr[:4], d / "נפנוף.gif")
+    film.mp4([film.over(f, (255, 255, 255)) for f in fr[:4]], d / "נפנוף.mp4")
+    assert all((d / f"נפנוף.{e}").stat().st_size > 500 for e in ("gif", "mp4")) and A.Trouble
+
+
 def test_game_page_is_complete(tmp_path):
     sk, im, lab = person()
     p = P.build(im, lab, sk, "front")

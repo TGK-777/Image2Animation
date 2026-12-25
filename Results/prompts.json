@@ -54,6 +54,7 @@
  "side_view": {
   "used_for": "drawing the side and front view, the same text for every picture",
   "model": "FLUX.2 [klein] 4B with our LoRA",
+  "settings": "4 steps, seed 5, the same for every picture",
   "side": "Redraw the character of image 1 from the side, facing right, in the pose of the skeleton in image 2. The same character: same clothes, same colours, same proportions, same drawing style. Plain empty background.",
   "front": "Redraw the character of image 1 from the front, facing the viewer, in the pose of the skeleton in image 2. The same character: same clothes, same colours, same proportions, same drawing style. Plain empty background."
  }

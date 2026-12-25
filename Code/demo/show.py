@@ -241,10 +241,10 @@ def old_new():
 
 
 def real(n=8):
-    """The first drawings of the test list: the picture above, its own motions below."""
+    """The first drawings of the test list, the picture above, a motion below: the four measured motions in turn, so nothing here is picked."""
     chars = recorded("real")[:n]
     lead = [np.pad(fit(c.picture, 172, 214), ((4, 8), (9, 9), (0, 0)), constant_values=255) for c in chars]
-    items = [(c, m) for c, m in zip(chars, ("walk", "wave", "run", "dance", "walk", "jump", "wave", "run"))]
+    items = [(c, ("walk", "run", "jump", "wave")[k % 4]) for k, c in enumerate(chars)]
     row_gif(items, OUT / "real.gif", 190, 268, 222, WHITE, lead=lead, labels=[words(m) for _, m in items], color=MUTED)
 
 

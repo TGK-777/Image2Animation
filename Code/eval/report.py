@@ -77,6 +77,10 @@ class Motion:
         v = self.each(who, m, k, only)
         return float(np.mean(v)) if v else None
 
+    def like_old(self, k="angle_error"):
+        """The picture that does not move, measured the old system's way, on the characters that the old system could do."""
+        return self.mean("still", "like_old", k, [n for n, c in self.chars.items() if self.value(c, "old", "walk", k) is not None])
+
     def made(self, who):
         return sum(who in c and "failed" not in c[who] for c in self.chars.values())
 
@@ -85,9 +89,9 @@ class Motion:
         v = [c[who]["two_motions"][f"walk/{m}"] for c in self.chars.values() if "two_motions" in c.get(who, {})]
         return float(np.mean(v)) if v else None
 
-    def better(self, who, than, m="walk", k="angle_error", than_m=None):
+    def better(self, who, than, m="walk", k="angle_error", than_m=None, than_k=None):
         """How much closer 'who' is than 'than' on the same characters: (mean, low, high, wins, characters)."""
-        p = [(a, b) for c in self.chars.values() if (a := self.value(c, than, than_m or m, k)) is not None and (b := self.value(c, who, m, k)) is not None]
+        p = [(a, b) for c in self.chars.values() if (a := self.value(c, than, than_m or m, than_k or k)) is not None and (b := self.value(c, who, m, k)) is not None]
         if not p:
             return None
         d = np.array([a - b for a, b in p]) * (-1 if k.startswith("iou") else 1)
@@ -156,16 +160,27 @@ def movement_words(which):
             o = M.better("new", than, k="iou")
             if o:
                 out += f"  Overlap with the true frames: {said(o, 'more', 'less', '', 2)}.\n"
+            o = M.better("new", than, k="iou", than_k="iou_front") if than == "old" else None
+            if o:
+                out += f"  That is seen from the side. Each in the view that it draws (the old system from the front): {said(o, 'more', 'less', '', 2)}.\n"
+    for m in ("run", "jump"):
+        b = [M.better("new", than, m) for than in ("flat", "untrained")]
+        if all(b):
+            out += f"- {WORDS[m].capitalize()}, against recorded motion on the front picture: {said(b[0], 'closer', 'further')}; against the untrained drawing model: {said(b[1], 'closer', 'further')}.\n"
     b = M.better("old", "still", than_m="like_old")
     if b:
         out += (f"- The old walk against the picture that does not move, both measured the old system's way: {num(M.mean('old', 'walk', 'angle_error'))} and "
-                f"{num(M.mean('still', 'like_old', 'angle_error'))} degrees, {said(b)}.")
+                f"{num(M.like_old())} degrees, {said(b)}.")
         if M.mean("old", "walk", "iou_front"):
             out += (f" Seen from the front, where the old system draws, it overlaps the true frames by {num(M.mean('old', 'walk', 'iou_front'), 2)}, "
-                    f"the picture that does not move by {num(M.mean('still', 'like_old', 'iou_front'), 2)}.")
+                    f"the picture that does not move by {num(M.like_old('iou_front'), 2)}.")
         out += "\n"
     if M.legs():
         out += f"- Every character gets its own skeleton: {legs_words(M)}\n"
+    f = verdicts() if which == "real" else None
+    if f:
+        out += (f"- Looked through by eye: {f['keep']} of {f['all']} keep their character and move ({f['right']} look right, {f['flaw']} have a flaw in one part), {f['wrong']} went wrong "
+                f"({'[which and why](Report.md#6-where-it-fails)' if IN_DOCUMENT else '`Results/motion/failures.json`'}).\n")
     far = M.alone()
     if len(far) < M.n and far and M.mean("new", "walk", "iou") is not None:
         out += (f"- {M.n - len(far)} of the {M.n} characters have the body of a training character, in other clothes ([sisters.json](turn/sisters.json)). Without them the new walk is "
@@ -175,7 +190,7 @@ def movement_words(which):
 
 def legs_words(M):
     v = 100 * np.array(M.legs())
-    truth = "the true ones" if M.which == "synthetic" else "the joints that people marked"
+    truth = "the true ones" if M.which == "synthetic" else "the joints marked in the dataset"
     return (f"the legs take {v[:, 0].min():.0f}% to {v[:, 0].max():.0f}% of the height. Compared with {truth} they are {abs(v[:, 0] - v[:, 1]).mean():.1f} points off on average; "
             f"with one skeleton for everybody it would be {abs(v[:, 1] - v[:, 1].mean()).mean():.1f} points.")
 
@@ -232,6 +247,21 @@ def turning_synthetic(view="side"):
     return table([f"{d['characters']} 3D characters", "Overlap with the true silhouette (IoU) ↑", "Difference in look (LPIPS) ↓", "Joints in the right place (PCK@0.1) ↑"], rows)
 
 
+def turning_real_words():
+    """Is the gain on real drawings clear? The same drawings with and without our training."""
+    d = load("turn/real_test.json")
+    if not d or not {"untrained", "ours"} <= set(d["methods"]):
+        return ""
+    a, b = (d["methods"][m]["side"]["each"] for m in ("untrained", "ours"))
+    gain = lambda f: (lambda x: (x.mean(), *spread(x), int((x > 0).sum()), len(x)))(100 * np.array([f(b[n]) - f(a[n]) for n in a], float))
+    out = f"- Our training against none, on the same drawings: joints {said(gain(lambda x: x[0]), 'higher', 'lower', ' points')}.\n"
+    for k, words in ((1, "first of all"), (3, "among the first three")):
+        n = [sum(x[1] <= k for x in m.values()) for m in (a, b)]
+        mean, lo, hi, *_ = gain(lambda x, k=k: x[1] <= k)
+        out += f"- Recognised {words}: {n[1]} drawings instead of {n[0]}, " + ("not a clear difference" if lo <= 0 <= hi else "a clear difference") + f" (95% range {lo:+.0f} to {hi:+.0f} points).\n"
+    return out
+
+
 def turning_real(view="side"):
     d = load("turn/real_test.json")
     if not d:
@@ -264,31 +294,65 @@ def pieces():
     return table(["What", "Measure", "Ours", "Compared with", "File in `Results`"], rows)
 
 
-def eye_and_measure(f):
+def verdicts():
+    """The judgement by eye of every real test drawing, counted: Results/motion/failures.json."""
+    f = load("motion/failures.json")
+    if not f:
+        return None
+    by = {k: [n for n, v in f["looked_at"].items() if v["verdict"] == w] for k, w in (("right", "right"), ("flaw", "flaw in one part"), ("wrong", "wrong"))}
+    return {"names": by, "all": len(f["looked_at"]), **{k: len(v) for k, v in by.items()}, "keep": len(by["right"]) + len(by["flaw"]), "cut": len(set(f["cut_out_lost_a_part"]) & set(by["wrong"])),
+            "warned": len(set(f["warned"]) & set(by["wrong"])), "warned_rest": len(set(f["warned"]) - set(by["wrong"])), "scrap": len(f["foreign_scrap_moves_along"])}
+
+
+def verdict_words():
+    f = verdicts()
+    return (f"{f['keep']} of the {f['all']} real drawings keep their character and move: {f['right']} look right, {f['flaw']} have a flaw in one part. {f['wrong']} went wrong. "
+            f"In {f['cut']} of the {f['wrong']} the cut-out had lost a part of the character. The program itself warned about {f['warned']} of the {f['wrong']}. "
+            "Judged by the AI assistant that helped to build the system, not by people and not blind.")
+
+
+def eye_and_measure():
     """Do the degrees agree with the eye? The new walk, averaged over the drawings with the same verdict."""
-    M, by = Motion("real"), {}
-    for n, v in f.get("looked_at", {}).items():
-        by.setdefault(v["verdict"], []).append(n)
-    if not (M.ok and M.has("new") and len(by) == 3):
+    M, f = Motion("real"), verdicts()
+    if not (M.ok and M.has("new")):
         return ""
-    v = [M.mean("new", "walk", "angle_error", by[k]) for k in ("right", "flaw in one part", "wrong")]
-    right, flaw, wrong = map(num, v)
-    return (("The measured degrees agree with the eye. " if v == sorted(v) else "") + f"The new walk is {right} degrees away from the recorded person on the drawings that look right, "
-            f"{flaw} on those with a flaw in one part and {wrong} on those that went wrong.\n\n")
+    each = {n: M.value(c, "new", "walk", "angle_error") for n, c in M.chars.items()}
+    right, flaw, wrong = (float(np.mean([each[n] for n in f["names"][k]])) for k in ("right", "flaw", "wrong"))
+    best = min(f["names"]["wrong"], key=each.get)
+    place = 1 + sum(v < each[best] for v in each.values())
+    return (("On average the measured degrees go with the eye" if right < flaw < wrong else "The degrees and the eye do not always agree")
+            + f": the new walk is {num(right)} degrees away from the recorded person on the drawings that look right, {num(flaw)} on those with a flaw in one part and {num(wrong)} on those that went wrong. "
+            f"For a single drawing the degrees say little: one that went wrong ({best}) is {num(each[best])} degrees off, place {place} of {len(each)}. They see how a figure moves, not whether it is still the same character.\n\n")
 
 
 def failures():
-    """What went wrong on the test pictures, looked through by eye: Results/motion/failures.json."""
-    f = load("motion/failures.json")
+    """What went wrong on the test pictures."""
+    f, v = load("motion/failures.json"), verdicts()
     if not f:
         return "Not looked through yet.\n"
-    return f["count"] + "\n\n" + (f["more"] + "\n\n" if "more" in f else "") + eye_and_measure(f) + table(["What is seen", "Why"], [[i["what"], i["why"]] for i in f["items"]])
+    r, first = f["rule"], next(iter(f["looks"].values()))
+    return (verdict_words() + "\n\n"
+            + "All four motions of every drawing were looked at, on white and on a coloured ground, where holes and torn pieces are seen. The rule:\n\n"
+            + "".join(f"- **{k.capitalize()}:** {r[k]}.\n" for k in ("right", "flaw in one part", "went wrong"))
+            + f"\nThe line between the first two is a matter of strictness: a sharp eye finds something small in nearly every result. In {v['scrap']} of the {v['flaw']} with a flaw a scrap of the page moves along "
+            f"(its shadow, a strip of paper, a loose line); who calls these wrong too gets {v['wrong'] + v['scrap']} of {v['all']}. "
+            f"This is a second, stricter look, made after an independent check of our texts. The first one had counted {first['right']} right, {first['flaw in one part']} with a flaw and {first['wrong']} wrong. "
+            "The verdict on every drawing, with its reason, is in `Results/motion/failures.json`. A blind vote by people is prepared (`Code/eval/vote.py`) but not done yet.\n\n"
+            + f"{v['cut']} of the {v['wrong']} went wrong in the cut-out. Of the others, three do not show a standing figure with arms and legs (a cup with loose hands, hair far bigger than its figure, a shape without limbs), "
+            "on one page of an exercise book the ruled lines were taken for the drawing, in one faint pencil drawing the legs could not be told from the body, and one dinosaur got a second tail. "
+            f"The warning (mean certainty of the joints below 0.5) also came for {v['warned_rest']} of the other {v['all'] - v['wrong']}. Of the {f['synthetic']['looked_at']} 3D characters {len(f['synthetic']['went_wrong']) if len(f['synthetic']['went_wrong']) > 1 else 'one'} went wrong by the same rule: "
+            f"{next(iter(f['synthetic']['went_wrong'].values()))}. The most visible flaw of the others is that stiff bodies, such as a coffee cup, bend in the crouch before a jump.\n\n"
+            + eye_and_measure() + table(["What is seen", "Why"], [[i["what"], i["why"]] for i in f["items"]]))
 
 
-HOW = ("How to read the table. The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a "
-       "recorded motion arrives on the character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording "
-       "from the side and from the front, at the best time shift, and the better view counts. Overlap and LPIPS are with frames seen from the side (waving: from the front) for every system. "
-       "\"True frames\" are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.")
+HOW = ("How to read the table.\n\n"
+       "- **Degrees away from the recorded person:** the directions of upper arms, forearms, thighs, shins and trunk in the finished frames against the recording, averaged over 12 moments of the motion. "
+       "From the side, left and right limbs may be exchanged, because the joint finder mixes them up there.\n"
+       "- **Who is given what.** The new system and its versions are given the recorded motion; the old system has a formula of its own. So the degrees say how much of a recorded motion arrives on the "
+       "character, and the first column says what the same measure gives when nothing moves at all. The old walk was compared with the recording from the side and from the front, at the best time shift; for the degrees the better view counts.\n"
+       "- **Degrees apart:** the same measure between two motions of one character, at the time shift where they are most alike.\n"
+       "- **Overlap and LPIPS** are with frames seen from the side (waving: from the front) for every system, after both were brought to the same height and floor.\n"
+       "- **True frames** are pictures of the 3D character itself in the recorded motion: what is left there is the error of the joint finder that measures, not of a system.")
 
 
 def pages() -> str:
@@ -302,7 +366,7 @@ def pages() -> str:
         t += f"## The side view, 3D characters\n\n{turning_synthetic()}\n{turning_words()}\nThe front view with free arms:\n\n{turning_synthetic('front')}\nSource: `Results/turn/synthetic_test.json`\n\n"
     if load("turn/real_test.json"):
         t += (f"## The side view, real drawings\n\nNobody knows the true side view of a drawing, so two other questions were asked: is the pose the one that was asked for, and is it still the same character?\n\n"
-              f"{turning_real()}\nFinding the original by guessing: {pct(load('turn/real_test.json')['guessing'], 1)}. Source: `Results/turn/real_test.json`\n\n")
+              f"{turning_real()}\n{turning_real_words()}\nFinding the original by guessing: {pct(load('turn/real_test.json')['guessing'], 1)}. Source: `Results/turn/real_test.json`\n\n")
     h = load("turn/heldout_loss.json")
     if h:
         t += "## Learning or memorising\n\nThe same pairs and the same noise at every saved step, " + f"{h['pairs']} pairs each.\n\n"
@@ -323,7 +387,9 @@ def values() -> dict:
             for m in WORDS:
                 out[f"{w}.{who}.{m}.angle"], out[f"{w}.{who}.{m}.iou"] = num(M.mean(who, m, "angle_error")), num(M.mean(who, m, "iou"), 2)
             out[f"{w}.{who}.made"] = f"{M.made(who)} of {M.n}"
-        out[f"{w}.still.old_way"] = num(M.mean("still", "like_old", "angle_error"))
+        out[f"{w}.still.old_way"] = num(M.like_old())
+        if M.mean("old", "walk", "iou_front") is not None:
+            out[f"{w}.old.walk.iou_front"] = num(M.mean("old", "walk", "iou_front"), 2)
         if M.legs():
             v = 100 * np.array(M.legs())
             out[f"{w}.legs.low"], out[f"{w}.legs.high"] = f"{v[:, 0].min():.0f}%", f"{v[:, 0].max():.0f}%"
@@ -357,7 +423,9 @@ def values() -> dict:
         out["side_rule.low"], out["side_rule.high"], out["side_rule.pairs"] = f"{min(e):.1f}%", f"{max(e):.1f}%", f"{q['fitted_on']:,}"
     f = load("motion/failures.json")
     if f:
-        out["failures"] = f["count"]
+        v = verdicts()
+        out["failures"] = verdict_words()
+        out |= {f"failures.{k}": str(v[k]) for k in ("keep", "right", "flaw", "wrong", "all", "cut", "warned", "scrap")}
     return out
 
 
@@ -368,7 +436,7 @@ def fill(path: pathlib.Path):
         return
     s, IN_DOCUMENT = path.read_text(encoding="utf-8"), True
     tables = {"motion-real": lambda: movement("real") + "\n" + movement_words("real"), "motion-synthetic": lambda: movement("synthetic") + "\n" + movement_words("synthetic"),
-              "turn-synthetic": lambda: turning_synthetic() + "\n" + turning_words(), "how": lambda: HOW + "\n", "turn-real": turning_real, "pieces": pieces, "failures": failures, "speed": speed_words}
+              "turn-synthetic": lambda: turning_synthetic() + "\n" + turning_words(), "how": lambda: HOW + "\n", "turn-real": lambda: turning_real() + "\n" + turning_real_words(), "pieces": pieces, "failures": failures, "speed": speed_words}
     s = re.sub(r"(<!-- table:([\w-]+) -->\n).*?(<!-- end -->)", lambda m: m.group(1) + "\n" + tables[m.group(2)]() + "\n" + m.group(3) if m.group(2) in tables else m.group(0), s, flags=re.S)
     v = values()
     s = re.sub(r"(<!-- n:([\w.-]+) -->).*?(<!-- end -->)", lambda m: m.group(1) + v.get(m.group(2), "not measured yet") + m.group(3), s, flags=re.S)

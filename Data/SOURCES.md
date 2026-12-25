@@ -7,8 +7,8 @@ version of the project. None of the data is stored in this repository; the scrip
 
 | What | Used for | Licence | Source |
 |---|---|---|---|
-| * CMU Graphics Lab Motion Capture Database, 24 recordings (list: `Code/data/cmu_clips.json`) | walk, run, jump, wave, boxing, dances, sneaking | free for research and commercial use, the recordings themselves may not be resold | mocap.cs.cmu.edu, BVH version: github.com/meshula/cmu-mocap |
-| * 100STYLE (Mason, Starke, Komura 2022), 57 recordings | 40 ways of walking and running | CC BY 4.0 | zenodo.org/record/8127870 |
+| * CMU Graphics Lab Motion Capture Database, 60 recordings (list: `Code/data/cmu_clips.json`) | poses for the training pairs; 11 became motions: walk, run, jump, wave, boxing, dances, sneaking | free for research and commercial use, the recordings themselves may not be resold | mocap.cs.cmu.edu, BVH version: github.com/meshula/cmu-mocap |
+| * 100STYLE (Mason, Starke, Komura 2022), 57 recordings are taken out, 41 became motions | 40 ways of walking and running, one of standing | CC BY 4.0 | zenodo.org/record/8127870 |
 | * Open Source Avatars (ToxSam), about 540 rigged 3D characters in VRM format | training pairs front/side, body parts, synthetic test | CC0 (checked again in every file: characters without CC0 in the file are skipped) | github.com/ToxSam/open-source-avatars |
 | Amateur Drawings (Smith et al. 2023, Meta), a part of it | training and test of the joint finder, test on real drawings | Meta's repository says MIT, the label file says CC BY-NC 4.0: we treat it as non-commercial and credit Meta | github.com/facebookresearch/AnimatedDrawings |
 | 4 test characters in `Data/smoke_inputs` | first tests | made by the team | |
