@@ -45,7 +45,7 @@ function size() {
 let world = null;
 addEventListener("resize", size); size();
 
-// ---- a world drawn once, in pencil and crayon or in flat colours
+// ---- a world drawn once, in pencil and crayon or in flat colours; it repeats, so what crosses one edge comes in again at the other
 function rnd(seed) { let a = seed; return () => (a = (a * 16807) % 2147483647) / 2147483647; }
 const INK = PAPER ? "#4a4656" : "#24303f";
 function hill(ctx, r, w, base, amp, colour) {
@@ -61,13 +61,13 @@ function hill(ctx, r, w, base, amp, colour) {
 function build() {
   const w = Math.ceil(W * 1.5), r = rnd(77), layers = [];
   const make = f => { const c = document.createElement("canvas"); c.width = w; c.height = H; f(c.getContext("2d")); return c; };
-  layers.push([0.12, make(x => { for (let i = 0; i < 6; i++) cloud(x, (i + .3 + r() * .4) * w / 6, H * (0.12 + r() * 0.22), H * (0.05 + r() * .03), r); })]);
+  layers.push([0.12, make(x => { for (let i = 0; i < 6; i++) { const cx = (i + .3 + r() * .4) * w / 6, cy = H * (0.12 + r() * 0.22), s = H * (0.05 + r() * .03); for (const d of [-w, 0, w]) cloud(x, cx + d, cy, s); } })]);
   layers.push([0.25, make(x => hill(x, r, w, H * 0.72, H * 0.24, PAPER ? "#9fc3e8" : "#a9cdea"))]);
   layers.push([0.5, make(x => hill(x, r, w, H * 0.78, H * 0.14, PAPER ? "#8fcf8a" : "#86c58b"))]);
   layers.push([1.0, make(x => ground(x, r, w))]);
   world = { w, layers };
 }
-function cloud(x, cx, cy, s, r) {
+function cloud(x, cx, cy, s) {
   x.fillStyle = PAPER ? "#fffdf8" : "#ffffff"; x.strokeStyle = INK; x.lineWidth = H * 0.003;
   x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const px = cx + Math.cos(a) * s * 1.7, py = cy + Math.sin(a) * s * 0.75; x.moveTo(px + s * .62, py); x.arc(px, py, s * 0.62, 0, 6.3); }
   x.rect(cx - s * 1.7, cy - s * 0.75, s * 3.4, s * 1.5);
@@ -76,8 +76,8 @@ function cloud(x, cx, cy, s, r) {
 function ground(x, r, w) {
   x.fillStyle = PAPER ? "#efe3c4" : "#c9a46b"; x.fillRect(0, floor, w, H - floor);
   x.fillStyle = PAPER ? "#a9d67f" : "#69b35a"; x.fillRect(0, floor, w, H * 0.028);
-  x.strokeStyle = INK; x.lineWidth = H * 0.004; x.beginPath(); for (let i = 0; i <= w; i += 14) x.lineTo(i, floor + (PAPER ? (r() - .5) * H * 0.003 : 0)); x.stroke();
-  for (let i = 0; i < w / (H * 0.05); i++) { const px = r() * w, py = floor + H * (0.05 + r() * 0.13); x.globalAlpha = .35; x.beginPath(); x.ellipse(px, py, H * 0.008, H * 0.004, 0, 0, 6.3); x.stroke(); x.globalAlpha = 1; }
+  x.strokeStyle = INK; x.lineWidth = H * 0.004; x.beginPath(); for (let i = 0; i < w + 14; i += 14) x.lineTo(i, floor + (PAPER ? (r() - .5) * H * 0.003 : 0)); x.stroke();
+  for (let i = 0; i < w / (H * 0.05); i++) { const px = r() * w, py = floor + H * (0.05 + r() * 0.13); x.globalAlpha = .35; for (const d of [-w, 0, w]) { x.beginPath(); x.ellipse(px + d, py, H * 0.008, H * 0.004, 0, 0, 6.3); x.stroke(); } x.globalAlpha = 1; }
 }
 
 // ---- things to collect and to jump over

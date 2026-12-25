@@ -264,7 +264,7 @@ def build() -> FinalDeck:
     s = d.slide("Now you steer it", dark=True, notes="Open play.html of any character: arrow keys walk and run, space jumps. Or start the live demo and give it a new picture.")
     d.text(s, [P("Arrow keys walk and run, space jumps", size=20), P("Every run writes a page like this. It works without internet.", size=16, color="8D94A8")], 0.6, 1.45, 11, 0.95)
     pic(d, s, "play.png", 0.6, 2.6, 7.4, 4.2, "The playable page")
-    d.text(s, [P("Live, with a new picture:", size=17, color=YELLOW, bold=True), P("python Code/demo/server.py", size=17), P("Repository:", size=17, color=YELLOW, bold=True), P("github.com/TGK-777/Image2Animation", size=17)], 8.4, 2.6, 4.33, 2.6)
+    d.text(s, [P("Live, with a new picture:", size=17, color=YELLOW, bold=True), P("demo.bat", size=17), P("Repository:", size=17, color=YELLOW, bold=True), P("github.com/TGK-777/Image2Animation", size=17)], 8.4, 2.6, 4.33, 2.6)
 
     # ------------------------------------------------------------------ backup
     d.section("Backup")
@@ -305,14 +305,16 @@ def build() -> FinalDeck:
             for m, t in (("walk", "Walking"), ("run", "Running"), ("jump", "Jumping"), ("wave", "Waving")):
                 rows.append([f"{t}: overlap ↑"] + ["–" if w == "old" and m != "walk" else "1.00" if w == "true" else N.num(M.mean(w, m, "iou"), 2) for w in ww])
             rows.append(["Walking: LPIPS ↓"] + ["0" if w == "true" else N.num(M.mean(w, "walk", "lpips"), 3) for w in ww])
+        for m, t in (("run", "Walking against running"), ("jump", "Walking against jumping")):
+            rows.append([f"{t}, degrees apart"] + ["0" if w in ("still", "old") else N.num(M.other(w, m)) for w in ww])
         if M.ok:
-            d.table(s, rows, 0.6, 1.5, 12.13, [2.6] + [2] * len(ww), 13, 0.38, first_bold=True)
+            d.table(s, rows, 0.6, 1.5, 12.13, [3.3 if M is syn else 4.2] + [2] * len(ww), 13, 0.355 if M is syn else 0.46, first_bold=True)
         d.text(s, "In brackets: 95% range over resampled characters. The old walk was compared from the side and from the front; for its degrees the better view counts.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
 
     s = d.slide("Run it yourself", notes="The README has every command, the seeds and the times.")
-    d.table(s, [["What", "Command"], ["Animate a picture", "python Code/animate_character.py picture.png"], ["Choose the motions", "python Code/animate_character.py picture.png --motions walk run jump wave"], ["Live demo in the browser", "python Code/demo/server.py"],
+    d.table(s, [["What", "Command"], ["Set it up, once", "setup.bat"], ["Animate a picture", "animate.bat picture.png"], ["Choose the motions", "animate.bat picture.png --motions walk run jump wave"], ["Live demo in the browser", "demo.bat"],
                 ["Make the training pairs", "python Code/synth3d/pairs.py --split train --n 7600"], ["Train the drawing model", f"python Code/train/turn.py train --name turn1 --steps {steps}"], ["Train the body-part network", "python Code/train/part_net.py train --name parts1"],
-                ["Measure", "python Code/eval/turn_eval.py score --set real;  python Code/eval/motion_eval.py score --set real"], ["All tables", "python Code/eval/report.py"]], 0.6, 1.6, 12.13, [3, 8], 15, 0.5, first_bold=True)
+                ["Measure", "python Code/eval/turn_eval.py score --set real;  python Code/eval/motion_eval.py score --set real"], ["All tables", "python Code/eval/report.py"]], 0.6, 1.6, 12.13, [3, 8], 15, 0.46, first_bold=True)
     d.text(s, "One RTX 4080 with 16 GB. Python 3.14, PyTorch 2.11. Seeds are fixed. Our weights: 303 MB in all (joints 172, drawing model 78, body parts 49).", 0.6, 6.3, 12.13, 0.5, 14, MUTED)
 
     s = d.slide("References", notes="")

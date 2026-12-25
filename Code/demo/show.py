@@ -262,9 +262,9 @@ def cheat():
     cells = []
     for c in chars:
         size = unpng(c.d["front"]).shape[1::-1]
-        want = skeleton_map.draw(c.d["side_sk"], size, 9)
+        want = skeleton_map.draw(c.d["side_sk"], size, 13)
         on = film.over(unpng(c.d["views"]["side"]["rgba"]), WHITE)
-        cells.append(fit(np.where(want.any(2, keepdims=True), want, (on * 0.45 + 140).astype(np.uint8)), 200, 245))
+        cells.append(fit(np.where(want.any(2, keepdims=True), want, (on * 0.6 + 102).astype(np.uint8)), 200, 245))
     cv2.imwrite(str(OUT / "own_skeletons.png"), np.hstack(cells)[..., ::-1])
 
 

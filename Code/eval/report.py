@@ -325,6 +325,7 @@ def values() -> dict:
         out[f"{w}.still.old_way"] = num(M.mean("still", "like_old", "angle_error"))
         if M.legs():
             v = 100 * np.array(M.legs())
+            out[f"{w}.legs.low"], out[f"{w}.legs.high"] = f"{v[:, 0].min():.0f}%", f"{v[:, 0].max():.0f}%"
             out[f"{w}.legs"], out[f"{w}.legs.off"] = f"{v[:, 0].min():.0f}% to {v[:, 0].max():.0f}%", f"{abs(v[:, 0] - v[:, 1]).mean():.1f}"
             out[f"{w}.legs.same"] = f"{abs(v[:, 1] - v[:, 1].mean()).mean():.1f}"
         for m in ("run", "jump"):
