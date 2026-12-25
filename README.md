@@ -15,7 +15,7 @@ Team: Gilad Kogan, Ofir Buchshtab, George Azrov.
 
 ## Run it
 
-Windows, Python 3.14, an NVIDIA card (made on an RTX 4080). Time and memory: [see below](#time-and-memory). Without such a card
+Windows, Python 3.14, an NVIDIA card (made on an RTX 4080, also tried with only 3 GB of it: slower, the same program). Time and memory: [see below](#time-and-memory). Without such a card
 the program cannot draw, but finished results, such as `play.html`, open on every computer.
 
 ```powershell
@@ -272,7 +272,7 @@ The drawing model starts from random noise. Every result here was made with one 
 
 From the picture to 5 to 6 motions, 4 to 5 of them as GIF and MP4, all of them in a sprite sheet and a playable page: **18.5 seconds** (median of 8 real drawings, RTX 4080, up to 6.5 GB of the card, 16 GB of main memory), after 39 seconds for loading the models once. Seconds per step: side view 6, write all files 6, all motions 3, front view 2, cut out, joints 1.
 
-With only 3.0 GB of the card (another training was running on the same card): 76 seconds for the one drawing that was tried, with 11 GB of main memory.
+With only 3.0 GB of the card (another training was running on the same card): 32 seconds (median of 8 drawings; a first trial with one drawing took 76), with 11 GB of main memory.
 
 <!-- end -->
 

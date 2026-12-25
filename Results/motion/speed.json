@@ -49,30 +49,56 @@
  },
  "beside others": {
   "card": "NVIDIA GeForce RTX 4080",
-  "pictures": 1,
+  "pictures": 8,
   "motions": "standing, a walk, run, jump, wave and, for most characters, an action",
   "motions_each": [
+   5,
+   5,
+   5,
+   6,
+   5,
+   6,
+   6,
    5
   ],
   "films_each": [
+   4,
+   4,
+   4,
+   5,
+   4,
+   5,
+   5,
    4
   ],
-  "loading_seconds": 100.6,
-  "seconds_median": 75.6,
+  "loading_seconds": 83.5,
+  "seconds_median": 31.7,
   "seconds_each": [
-   75.6
+   33.7,
+   34.4,
+   34.4,
+   41.3,
+   25.3,
+   28.0,
+   21.2,
+   29.6
   ],
   "steps_seconds_median": {
-   "cut out, joints": 1.9,
-   "choose the motions": 2.7,
-   "side view": 45.0,
-   "front view": 4.2,
-   "all motions": 7.4,
-   "write all files": 14.4
+   "cut out, joints": 1.3,
+   "choose the motions": 0.2,
+   "side view": 11.0,
+   "front view": 2.5,
+   "all motions": 5.6,
+   "write all files": 9.9
   },
-  "front_view_drawn_for": 1,
+  "front_view_drawn_for": 8,
   "card_gb_most": 3.0,
   "main_memory_gb_most": 11.1,
-  "note": "another training was running on the same card"
+  "note": "another training was running on the same card",
+  "first_trial": {
+   "pictures": 1,
+   "seconds": 75.6,
+   "loading_seconds": 100.6
+  }
  }
 }

@@ -210,7 +210,7 @@ def speed_words():
            f"{a['card'].replace('NVIDIA GeForce ', '')}, up to {a['card_gb_most']:.1f} GB of the card{', ' + format(a['main_memory_gb_most'], '.0f') + ' GB of main memory' if 'main_memory_gb_most' in a else ''}), after {a['loading_seconds']:.0f} seconds for loading the models once. Seconds per step: {steps}." + (f" Meanwhile: {a['note']}." if a.get("note") else ""))
     if b:
         out += (f"\n\nWith only {b['card_gb_most']:.1f} GB of the card" + (f" ({b['note']})" if b.get("note") else "") + ": "
-                + (f"{b['seconds_median']:.0f} seconds for the one drawing that was tried" if b["pictures"] == 1 else f"{b['seconds_median']:.0f} seconds (median of {b['pictures']} drawings)")
+                + (f"{b['seconds_median']:.0f} seconds for the one drawing that was tried" if b["pictures"] == 1 else f"{b['seconds_median']:.0f} seconds (median of {b['pictures']} drawings" + (f"; a first trial with one drawing took {b['first_trial']['seconds']:.0f}" if "first_trial" in b else "") + ")")
                 + f", with {b['main_memory_gb_most']:.0f} GB of main memory.")
     return out + "\n"
 
