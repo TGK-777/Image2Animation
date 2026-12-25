@@ -1,0 +1,161 @@
+{
+ "what": "Which of the 21 kinds fit each of the 40 real test drawings. More than one where the drawing leaves it open (a plain figure is a child or an ordinary person).",
+ "who": "the AI assistant (Claude), from the pictures alone, written down before the program's answers were looked at; the answers for real00, real08 and real09 were known from an earlier look",
+ "when": "2026-12-24",
+ "kinds": {
+  "real00": [
+   "child",
+   "ordinary person"
+  ],
+  "real01": [
+   "dinosaur or dragon"
+  ],
+  "real02": [
+   "zombie or monster"
+  ],
+  "real03": [
+   "zombie or monster"
+  ],
+  "real04": [
+   "child",
+   "ordinary person"
+  ],
+  "real05": [
+   "funny mascot",
+   "child",
+   "ordinary person"
+  ],
+  "real06": [
+   "ordinary person",
+   "child",
+   "sad character"
+  ],
+  "real07": [
+   "ordinary person",
+   "child"
+  ],
+  "real08": [
+   "funny mascot",
+   "furry animal"
+  ],
+  "real09": [
+   "child",
+   "ordinary person"
+  ],
+  "real10": [
+   "funny mascot"
+  ],
+  "real11": [
+   "princess or fairy"
+  ],
+  "real12": [
+   "child",
+   "ordinary person"
+  ],
+  "real13": [
+   "princess or fairy"
+  ],
+  "real14": [
+   "zombie or monster",
+   "funny mascot"
+  ],
+  "real15": [
+   "superhero"
+  ],
+  "real16": [
+   "child",
+   "ordinary person",
+   "zombie or monster"
+  ],
+  "real17": [
+   "furry animal",
+   "bird",
+   "zombie or monster"
+  ],
+  "real18": [
+   "princess or fairy"
+  ],
+  "real19": [
+   "child",
+   "ordinary person"
+  ],
+  "real20": [
+   "furry animal"
+  ],
+  "real21": [
+   "zombie or monster",
+   "funny mascot"
+  ],
+  "real22": [
+   "child",
+   "ordinary person"
+  ],
+  "real23": [
+   "child",
+   "ordinary person"
+  ],
+  "real24": [
+   "child",
+   "ordinary person"
+  ],
+  "real25": [
+   "furry animal",
+   "zombie or monster"
+  ],
+  "real26": [
+   "ordinary person"
+  ],
+  "real27": [
+   "ordinary person",
+   "old person",
+   "furry animal"
+  ],
+  "real28": [
+   "ordinary person",
+   "child"
+  ],
+  "real29": [
+   "funny mascot",
+   "child"
+  ],
+  "real30": [
+   "furry animal"
+  ],
+  "real31": [
+   "child",
+   "ordinary person"
+  ],
+  "real32": [
+   "child",
+   "ordinary person",
+   "strong fighter"
+  ],
+  "real33": [
+   "ordinary person",
+   "child"
+  ],
+  "real34": [
+   "princess or fairy"
+  ],
+  "real35": [
+   "funny mascot",
+   "zombie or monster",
+   "child"
+  ],
+  "real36": [
+   "child",
+   "ordinary person"
+  ],
+  "real37": [
+   "funny mascot"
+  ],
+  "real38": [
+   "child",
+   "ordinary person"
+  ],
+  "real39": [
+   "child",
+   "ordinary person"
+  ]
+ }
+}
