@@ -33,8 +33,8 @@ The folder `out\hero` then holds a GIF and an MP4 of every motion (standing stil
 .\animate.bat hero.png --motions walk run jump wave
 ```
 
-Did the side view come out wrong? Let the model draw it again from another random start: `.\animate.bat hero.png --seed 6`, or the button
-"Draw it again" in the web page.
+Did the side view come out wrong? Another random start draws another one, and sometimes that helps: `.\animate.bat hero.png --seed 6`, or the
+button "Draw it again" in the web page.
 
 ## Why
 
@@ -244,6 +244,23 @@ Whether a walk *suits* a character is not measured: you see it, or you do not.
 
 <!-- end -->
 
+### Is it luck?
+
+The drawing model starts from random noise. Every result here was made with one fixed start (seed 5). The same 40 drawings with two others:
+
+<!-- table:seeds -->
+
+| 40 real drawings, walking | Seed 5, used for every other result | Seed 6 | Seed 7 |
+|---|---|---|---|
+| Degrees away from the recorded person ↓ | 15.1 | 13.6 | 14.9 |
+| Went wrong, judged by eye ↓ | 11 of 40 | 12 of 40 | 11 of 40 |
+
+- A single drawing can come out better or worse: 5.5 degrees between its best and its worst walk, on average.
+- The same 9 drawings went wrong all three times: there the reason lies in the picture or its cut-out, not in bad luck. Only 2 of the 11 first failures came out well enough with another seed (`Results/motion/seeds_by_eye.json`).
+- The same seed gives the same pictures: 8 drawings run again hours later, 5 exactly the same, the others with at most 2.3% of the pixels changed.
+
+<!-- end -->
+
 ### Time and memory
 
 <!-- table:speed -->
@@ -367,7 +384,7 @@ No key, account or paid service is needed; optional variables are in [.env.examp
 - A character whose limbs are hidden, or a dark photo of a faint drawing, can come out torn. The program warns when it is
   not sure where the figure is, but it does not notice every failure.
 - What the front does not show is made up from the side: a hat may become hair. A staff or a sword held in front can get lost.
-- <!-- n:seeds -->Every result here was drawn with one fixed seed (5). Drawn again with seeds 6 and 7, the walk on the same 40 drawings is 13.6 and 14.9 degrees off instead of 15.1. For a single drawing it matters more: 5.5 degrees between its best and its worst walk, on average. Looked at by eye with the same strict rule, 12 and 11 of the 40 walks went wrong, with seed 5 it was 11. The same 9 drawings went wrong all three times, so there the reason lies in the picture or its cut-out, not in bad luck. Only 2 of the 11 first failures came out well enough with another seed. The same seed gives the same pictures: 8 drawings run again hours later, 5 exactly the same, the others with at most 2.3% of the pixels changed.<!-- end -->
+- Every number comes from one fixed random start of the drawing model. Two others gave much the same on average, but a single drawing can come out better or worse ([Is it luck?](#is-it-luck)).
 - The drawings in `Results/` and `Visuals/` that come from Amateur Drawings are Meta's data, shown for evaluation only.
 
 ## How it was made

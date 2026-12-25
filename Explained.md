@@ -91,6 +91,9 @@ seen from the side; seen from the front, where the old system draws, it had <!--
   exceptions: one test drawing made the program stop and one stick figure lost its back line, and we repaired both; and we had
   seen test results before the last rules were written.
   Of the 38 3D characters, 8 have the body of a training character in other clothes; the results are also given without them.
+- **"Is it luck?"** Every result was drawn with one fixed random start. With two others the walk on the same 40 drawings is <!-- n:seeds.6 -->13.6<!-- end --> and
+  <!-- n:seeds.7 -->14.9<!-- end --> degrees off instead of <!-- n:seeds.5 -->15.1<!-- end -->, and <!-- n:seeds.wrong.6 -->12<!-- end --> and <!-- n:seeds.wrong.7 -->11<!-- end --> drawings went wrong instead of <!-- n:seeds.wrong.5 -->11<!-- end -->. The same <!-- n:seeds.wrong.always -->9<!-- end --> went wrong every time: there the
+  picture or its cut-out is the reason.
 - **"Are the synthetic numbers misleading again?"** They are always shown apart from the real ones.
 - **"What were the 2% or 4%?"** No result file holds such a score. The nearest numbers in our files are gains of the joint
   finder: +1.7 points (DreamShaper's pictures against Stable Diffusion's, PCK@0.1) and +3.2 points (DreamShaper's pictures

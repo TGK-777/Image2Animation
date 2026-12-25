@@ -129,6 +129,19 @@ Source: `Results/turn/heldout_loss.json`
 | Kind of character recognised, 304 generated pictures | right | 75.0% | always the same answer: 20.7% | `motion/choice.json` |
 | Kind of character recognised, 40 real drawings | right (kinds that fit, written down by eye) | 72.5% | always the same answer: 52.5% | `motion/choice_real.json` |
 
+## Is it luck?
+
+| 40 real drawings, walking | Seed 5, used for every other result | Seed 6 | Seed 7 |
+|---|---|---|---|
+| Degrees away from the recorded person ↓ | 15.1 | 13.6 | 14.9 |
+| Went wrong, judged by eye ↓ | 11 of 40 | 12 of 40 | 11 of 40 |
+
+- A single drawing can come out better or worse: 5.5 degrees between its best and its worst walk, on average.
+- The same 9 drawings went wrong all three times: there the reason lies in the picture or its cut-out, not in bad luck. Only 2 of the 11 first failures came out well enough with another seed (`Results/motion/seeds_by_eye.json`).
+- The same seed gives the same pictures: 8 drawings run again hours later, 5 exactly the same, the others with at most 2.3% of the pixels changed.
+
+Source: `Results/motion/seeds.json`, `Results/motion/seeds_by_eye.json`, `Results/motion/again.json`
+
 ## Time and memory
 
 From the picture to 5 to 6 motions, 4 to 5 of them as GIF and MP4, all of them in a sprite sheet and a playable page: **18.5 seconds** (median of 8 real drawings, RTX 4080, up to 6.5 GB of the card, 16 GB of main memory), after 39 seconds for loading the models once. Seconds per step: side view 6, write all files 6, all motions 3, front view 2, cut out, joints 1.

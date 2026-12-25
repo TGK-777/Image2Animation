@@ -376,7 +376,7 @@ def pages() -> str:
         t += table(["Training steps", *(f"{s:,}" for s in h["steps"])], [["Error on characters never trained on", *h["held_out"]], ["Error on training characters", *h["training"]]])
         t += "\nThe training pairs have the same views, poses and drawing styles as the others, but their characters were reshaped more often: compare each row with its own first number.\n"
         t += "Source: `Results/turn/heldout_loss.json`\n\n"
-    return t + f"## The other parts of the chain\n\n{pieces()}\n## Time and memory\n\n{speed_words()}"
+    return t + f"## The other parts of the chain\n\n{pieces()}\n## Is it luck?\n\n{seed_words()}\nSource: `Results/motion/seeds.json`, `Results/motion/seeds_by_eye.json`, `Results/motion/again.json`\n\n## Time and memory\n\n{speed_words()}"
 
 
 def seed_verdicts() -> dict:
@@ -389,18 +389,17 @@ def seed_verdicts() -> dict:
 
 
 def seed_words() -> str:
-    """What another random start of the drawing model changes (seeds.py)."""
-    d = load("motion/seeds.json")
-    if not d or len(d["seeds"]) < 2:
-        return "Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ."
+    """Is it luck? The real drawings with other random starts of the drawing model (seeds.py)."""
+    d, v, g = load("motion/seeds.json"), seed_verdicts(), load("motion/again.json")
+    if not d or len(d["seeds"]) < 2 or not v:
+        return "Every result was drawn with one fixed random start (5); others were not measured yet.\n"
     first, *others = (str(s) for s in d["seeds"])
-    return (f"Every result here was drawn with one fixed seed ({first}). Drawn again with seeds {' and '.join(others)}, the walk on the same {d['drawings']} drawings is "
-            f"{' and '.join(num(d['mean'][s]) for s in others)} degrees off instead of {num(d['mean'][first])}. For a single drawing it matters more: "
-            f"{num(d['between_seeds'])} degrees between its best and its worst walk, on average."
-            + (f" Looked at by eye with the same strict rule, {' and '.join(str(v[s]) for s in others)} of the {d['drawings']} walks went wrong, with seed {first} it was {v[first]}. "
-               f"The same {v['always']} drawings went wrong all three times, so there the reason lies in the picture or its cut-out, not in bad luck. "
-               f"Only {v['repaired']} of the {v[first]} first failures came out well enough with another seed." if (v := seed_verdicts()) else "")
-            + (f" The same seed gives the same pictures: {g['drawings']} drawings run again hours later, {g['exactly_the_same']} exactly the same, the others with at most {100 * g['most']:.1f}% of the pixels changed." if (g := load("motion/again.json")) else ""))
+    return (table([f"{d['drawings']} real drawings, walking", f"Seed {first}, used for every other result", *(f"Seed {s}" for s in others)],
+                  [["Degrees away from the recorded person ↓", *(num(d["mean"][s]) for s in (first, *others))],
+                   ["Went wrong, judged by eye ↓", *(f"{v[s]} of {d['drawings']}" for s in (first, *others))]])
+            + f"\n- A single drawing can come out better or worse: {num(d['between_seeds'])} degrees between its best and its worst walk, on average.\n"
+            + f"- The same {v['always']} drawings went wrong all three times: there the reason lies in the picture or its cut-out, not in bad luck. Only {v['repaired']} of the {v[first]} first failures came out well enough with another seed (`Results/motion/seeds_by_eye.json`).\n"
+            + (f"- The same seed gives the same pictures: {g['drawings']} drawings run again hours later, {g['exactly_the_same']} exactly the same, the others with at most {100 * g['most']:.1f}% of the pixels changed.\n" if g else ""))
 
 
 def values() -> dict:
@@ -451,7 +450,6 @@ def values() -> dict:
     if d := load("motion/choice_real.json"):
         for k, name in (("all", ""), ("others", "special_"), ("people", "people_")):
             out |= {f"choice_real.{name}right": str(d[k]["right"]), f"choice_real.{name}same": str(d[k]["always_the_same_answer"]), f"choice_real.{name}all": str(d[k]["drawings"])}
-    out["seeds"] = seed_words()
     if g := load("motion/again.json"):
         out |= {"again.drawings": str(g["drawings"]), "again.same": str(g["exactly_the_same"]), "again.most": f"{100 * g['most']:.1f}%"}
     if d := load("motion/seeds.json"):
@@ -471,7 +469,7 @@ def fill(path: pathlib.Path):
         return
     s, IN_DOCUMENT = path.read_text(encoding="utf-8"), True
     tables = {"motion-real": lambda: movement("real") + "\n" + movement_words("real"), "motion-synthetic": lambda: movement("synthetic") + "\n" + movement_words("synthetic"),
-              "turn-synthetic": lambda: turning_synthetic() + "\n" + turning_words(), "how": lambda: HOW + "\n", "turn-real": lambda: turning_real() + "\n" + turning_real_words(), "pieces": pieces, "failures": failures, "speed": speed_words}
+              "turn-synthetic": lambda: turning_synthetic() + "\n" + turning_words(), "how": lambda: HOW + "\n", "turn-real": lambda: turning_real() + "\n" + turning_real_words(), "pieces": pieces, "failures": failures, "speed": speed_words, "seeds": seed_words}
     s = re.sub(r"(<!-- table:([\w-]+) -->\n).*?(<!-- end -->)", lambda m: m.group(1) + "\n" + tables[m.group(2)]() + "\n" + m.group(3) if m.group(2) in tables else m.group(0), s, flags=re.S)
     v = values()
     s = re.sub(r"(<!-- n:([\w.-]+) -->).*?(<!-- end -->)", lambda m: m.group(1) + v.get(m.group(2), "not measured yet") + m.group(3), s, flags=re.S)
