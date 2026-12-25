@@ -10,6 +10,7 @@ sheet.png + sheet.json (all motions, for a game engine), steps.png (what happene
 from __future__ import annotations
 
 import argparse
+import concurrent.futures as cf
 import functools
 import json
 import os
@@ -212,15 +213,14 @@ class Studio:
             c["picked"] = pick_motion.pick(c["front"])
             walk, act = c["picked"]["motions"]
             motions = ["idle", walk, "run", "jump", "wave", act]
-        shows = []
-        for m in dict.fromkeys(motions):
-            v = view or ("front" if m in FRONT_MOTIONS else "side")
+        motions = list(dict.fromkeys(motions))
+        for v in dict.fromkeys(view or ("front" if m in FRONT_MOTIONS else "side") for m in motions):
             if v not in c.get("puppets", {}):
                 say("Drawing it from the side" if v == "side" else "Getting its front view ready")
                 self.puppet(c, v)
-            say(f"Moving it: {self.info[m]['words']}")
-            shows.append(self.perform(c, m, view))
-        return c, shows, walk
+        say("Moving it: " + ", ".join(self.info[m]["words"] for m in motions))
+        with cf.ThreadPoolExecutor(6) as side_by_side:  # the puppets are ready and only read from now on
+            return c, list(side_by_side.map(lambda m: self.perform(c, m, view), motions)), walk
 
 
 def centre(sk: dict) -> dict:
@@ -260,14 +260,16 @@ def save(c: dict, shows: list, out: pathlib.Path, seconds: float, walk: str = "w
     d = out / c["name"]
     d.mkdir(parents=True, exist_ok=True)
     words = {k: v["words"] for k, v in library.load()[1].items()}
+    jobs = [(film.sheet, {s["motion"]: s for s in shows}, d / "sheet.png"),
+            (film.game, shows, d / "play.html", c.get("title", c["name"].replace("_", " ")), c["picture"], walk, c["on_paper"], words)]
     for s in shows:
-        if s["motion"] == "idle":
-            continue
-        n = f"{s['motion']}" + ("" if s["view"] in ("side", "front") else f"_{s['view']}")
-        film.gif(s["frames"], d / f"{n}.gif", back=(255, 255, 255))
-        film.mp4(film.scene(s["frames"], s, repeat=max(1, round(4 * 30 / len(s["frames"])))), d / f"{n}.mp4")
-    film.sheet({s["motion"]: s for s in shows}, d / "sheet.png")
-    film.game(shows, d / "play.html", c.get("title", c["name"].replace("_", " ")), c["picture"], walk, c["on_paper"], words)
+        if s["motion"] != "idle":
+            n = f"{s['motion']}" + ("" if s["view"] in ("side", "front") else f"_{s['view']}")
+            jobs += [(film.gif, s["frames"], d / f"{n}.gif", 30.0, (255, 255, 255)),
+                     (film.mp4, film.scene(s["frames"], s, repeat=max(1, round(4 * 30 / len(s["frames"])))), d / f"{n}.mp4")]
+    with cf.ThreadPoolExecutor(6) as side_by_side:
+        for done in [side_by_side.submit(*job) for job in jobs]:
+            done.result()
     cv2.imencode(".png", steps_picture(c)[..., ::-1])[1].tofile(d / "steps.png")  # imwrite cannot write into folders with a Hebrew name
     info = {"character": c["name"], "joint_confidence": round(float(np.mean(c["scores"])), 3), "warning": c.get("warning"), "looks_like": c.get("picked"),
             "bone_lengths_px": {k: round(v, 1) for k, v in RT.lengths(c["side_sk"]).items()},
