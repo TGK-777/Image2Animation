@@ -221,8 +221,10 @@ showing only. No measurement uses them.*
 
 SigLIP 2 compares the picture with 21 kinds of character. Each kind has its own recorded way of walking and an action that fits it;
 that table is ours ([pick_motion.py](Code/pipeline/pick_motion.py)), the model only recognises the kind.
-How often it recognises the right kind stands in the next table. That number covers 13 of the 21 kinds and generated pictures only; the
-other 8 (bird, penguin, dinosaur or dragon, furry animal, athlete, dancer or musician, sad character, funny mascot) were never tested.
+How often it recognises the right kind stands in the next table. The generated pictures cover 13 of the 21 kinds. For the 40 real drawings
+nobody knows what the artist meant, so the kinds that fit were first written down by eye, by the AI assistant ([list](Results/motion/kinds_by_eye.json)).
+Something special (a dinosaur, a princess, a cat) is recognised in <!-- n:choice_real.special_right -->15<!-- end --> of <!-- n:choice_real.special_all -->17<!-- end --> drawings, plain people in <!-- n:choice_real.people_right -->14<!-- end --> of <!-- n:choice_real.people_all -->23<!-- end -->: the others were mostly
+taken for a dancer or an animal. Penguins, athletes and dancers were in no test.
 Whether a walk *suits* a character is not measured: you see it, or you do not.
 
 ### The other parts
@@ -235,6 +237,7 @@ Whether a walk *suits* a character is not measured: you see it, or you do not.
 | Joints, 38 3D characters | PCK@0.1 | 99.1% |  | `turn/joints_synthetic.json` |
 | Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | our rule without training: 0.62 / 0.50 | `parts/parts1.json` |
 | Kind of character recognised, 304 generated pictures | right | 75.0% | always the same answer: 20.7% | `motion/choice.json` |
+| Kind of character recognised, 40 real drawings | right (kinds that fit, written down by eye) | 72.5% | always the same answer: 52.5% | `motion/choice_real.json` |
 
 <!-- end -->
 
@@ -329,6 +332,7 @@ The sentences that made the show characters of Figure 8: [Data/cast/prompts.json
 | Measure the side view | `python Code/eval/turn_eval.py draw --set real --who ours`, then `score --set real` (also `synthetic`, `untrained`) |
 | Measure the animations | `python Code/eval/motion_eval.py make --set real`, again with `--who untrained`, then `score --set real` (also `synthetic`) |
 | Other seeds | `python Code/eval/seeds.py draw --seeds 6 7`, then `score --seeds 5 6 7` |
+| Kind of character | `python Code/eval/pick_eval.py --split real` (also `test`, which needs the generated pictures) |
 | Time and memory | `python Code/eval/speed.py` |
 | All tables, also those in this file | `python Code/eval/report.py` |
 | Blind vote, old against new | `python Code/eval/vote.py make` writes one page to send to people |

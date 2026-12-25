@@ -58,3 +58,9 @@ def test_the_same_seed_gives_the_same_walk():
     d, r = R.load("motion/seeds.json"), R.load("motion/real.json")["characters"]
     for name, e in (d or {"each": {}})["each"].items():
         assert abs(e["5"] - r[name]["new"]["walk"]["angle_error_side"]) < 0.5, name
+
+
+def test_the_kinds_of_the_real_drawings_are_counted_right():
+    fits, d = R.load("motion/kinds_by_eye.json")["kinds"], R.load("motion/choice_real.json")
+    assert set(d["said"]) == set(fits) and all(k in PE.P.TYPES for v in fits.values() for k in v)
+    assert d["all"] == PE.of_kinds(d["said"], fits) and d["people"]["drawings"] + d["others"]["drawings"] == len(fits)

@@ -2,8 +2,10 @@
 
   python Code/eval/pick_eval.py --split val        used while writing the descriptions
   python Code/eval/pick_eval.py --split test       the number we report
+  python Code/eval/pick_eval.py --split real       the 40 real test drawings
 
-Measured on generated pictures, because there the role is known: it stands in the prompt that made the picture.
+Generated pictures: the role is known, it stands in the prompt that made the picture. Real drawings: nobody knows what the child
+meant. Results/motion/kinds_by_eye.json holds the kinds that fit, written down before the program was asked.
 """
 from __future__ import annotations
 
@@ -33,11 +35,36 @@ def same_answer(seen: dict) -> float:
     return max(sum(n for role, n in seen.items() if t in RIGHT[role]) for t in set().union(*RIGHT.values())) / sum(seen.values())
 
 
+def of_kinds(said: dict, fits: dict) -> dict:
+    """said: drawing -> the program's answer, fits: drawing -> the kinds that would be right."""
+    return {"drawings": len(said), "right": sum(t in fits[n] for n, t in said.items()),
+            "always_the_same_answer": max(sum(k in fits[n] for n in said) for k in P.TYPES) if said else 0}
+
+
+def real(a):
+    """The program as a user runs it: the drawing is cut out first."""
+    sys.path[:0] = [str(ROOT / "Code" / d) for d in ("", "eval", "synth3d", "motion")]
+    import animate_character as A
+    import turn_eval as TE
+    folder = ROOT / "Results" / "motion"
+    fits, studio, said = json.loads((folder / "kinds_by_eye.json").read_text())["kinds"], A.Studio(device=a.device), {}
+    for name, path in TE.pictures("real").items():
+        said[name] = P.pick(studio.read(path)["front"], a.device)["type"]
+        print(name, said[name], "" if said[name] in fits[name] else f"<- not {' or '.join(fits[name])}", flush=True)
+    person = {n for n in said if {"child", "ordinary person"} & set(fits[n])}
+    res = {"all": of_kinds(said, fits), "people": of_kinds({n: t for n, t in said.items() if n in person}, fits),
+           "others": of_kinds({n: t for n, t in said.items() if n not in person}, fits), "said": said}
+    (folder / "choice_real.json").write_text(json.dumps(res, indent=1))
+    print({k: v for k, v in res.items() if k != "said"})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="test")
     ap.add_argument("--device", default="cpu")
     a = ap.parse_args()
+    if a.split == "real":
+        return real(a)
     hit, seen, wrong = collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter)
     for name in ("sd15", "dreamshaper"):
         d = ROOT / ".work/data/synthetic" / name

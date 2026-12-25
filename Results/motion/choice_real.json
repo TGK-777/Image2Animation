@@ -1,0 +1,59 @@
+{
+ "all": {
+  "drawings": 40,
+  "right": 29,
+  "always_the_same_answer": 21
+ },
+ "people": {
+  "drawings": 23,
+  "right": 14,
+  "always_the_same_answer": 21
+ },
+ "others": {
+  "drawings": 17,
+  "right": 15,
+  "always_the_same_answer": 6
+ },
+ "said": {
+  "real00": "child",
+  "real01": "dinosaur or dragon",
+  "real02": "furry animal",
+  "real03": "zombie or monster",
+  "real04": "ordinary person",
+  "real05": "funny mascot",
+  "real06": "dancer or musician",
+  "real07": "child",
+  "real08": "funny mascot",
+  "real09": "princess or fairy",
+  "real10": "funny mascot",
+  "real11": "princess or fairy",
+  "real12": "child",
+  "real13": "princess or fairy",
+  "real14": "furry animal",
+  "real15": "superhero",
+  "real16": "dancer or musician",
+  "real17": "furry animal",
+  "real18": "princess or fairy",
+  "real19": "child",
+  "real20": "furry animal",
+  "real21": "zombie or monster",
+  "real22": "furry animal",
+  "real23": "child",
+  "real24": "funny mascot",
+  "real25": "furry animal",
+  "real26": "ordinary person",
+  "real27": "penguin",
+  "real28": "ordinary person",
+  "real29": "funny mascot",
+  "real30": "furry animal",
+  "real31": "furry animal",
+  "real32": "dancer or musician",
+  "real33": "child",
+  "real34": "princess or fairy",
+  "real35": "zombie or monster",
+  "real36": "child",
+  "real37": "funny mascot",
+  "real38": "dancer or musician",
+  "real39": "child"
+ }
+}

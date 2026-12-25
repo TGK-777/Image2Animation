@@ -285,6 +285,9 @@ def pieces():
     c = load("motion/choice.json")
     if c:
         rows.append([f"Kind of character recognised, {c['pictures']} generated pictures", "right", f"{100 * c['right']:.1f}%", f"always the same answer: {100 * c['always_the_same_answer']:.1f}%", "`motion/choice.json`"])
+    if c := (load("motion/choice_real.json") or {}).get("all"):
+        rows.append([f"Kind of character recognised, {c['drawings']} real drawings", "right (kinds that fit, written down by eye)", f"{100 * c['right'] / c['drawings']:.1f}%",
+                     f"always the same answer: {100 * c['always_the_same_answer'] / c['drawings']:.1f}%", "`motion/choice_real.json`"])
     v = load("motion/votes.json")
     for k in ("real", "synthetic") if v else ():
         if v[k]["votes"]:
@@ -432,6 +435,9 @@ def values() -> dict:
     if q:
         e = [v for v in q["held_out"]["median_error_percent_of_height"].values()]
         out["side_rule.low"], out["side_rule.high"], out["side_rule.pairs"] = f"{min(e):.1f}%", f"{max(e):.1f}%", f"{q['fitted_on']:,}"
+    if d := load("motion/choice_real.json"):
+        for k, name in (("all", ""), ("others", "special_"), ("people", "people_")):
+            out |= {f"choice_real.{name}right": str(d[k]["right"]), f"choice_real.{name}same": str(d[k]["always_the_same_answer"]), f"choice_real.{name}all": str(d[k]["drawings"])}
     out["seeds"] = seed_words()
     if d := load("motion/seeds.json"):
         out |= {f"seeds.{k}": num(x) for k, x in d["mean"].items()} | {"seeds.between": num(d["between_seeds"])}

@@ -96,7 +96,9 @@ seen from the side; seen from the front, where the old system draws, it had <!--
   finder: +1.7 points (DreamShaper's pictures against Stable Diffusion's, PCK@0.1) and +3.2 points (DreamShaper's pictures
   against no training, by the strictest measure, PCK@0.05). That is our best guess, not a fact.
 - **"Does the motion really suit the character?"** We measured only whether the program recognises the kind of character:
-  <!-- n:choice.right -->75%<!-- end --> of <!-- n:choice.pictures -->304<!-- end --> generated pictures, 13 of the 21 kinds. That a walk suits a kind is our taste.
+  <!-- n:choice.right -->75%<!-- end --> of <!-- n:choice.pictures -->304<!-- end --> generated pictures, 13 of the 21 kinds,
+  and <!-- n:choice_real.right -->29<!-- end --> of the <!-- n:choice_real.all -->40<!-- end --> real drawings (which kinds fit was written down by eye first, by the AI assistant; always the same answer: <!-- n:choice_real.same -->21<!-- end -->). That a walk
+  suits a kind is our taste.
 - **"Did you use an AI assistant?"** Yes. Code and texts of this version were written with Claude Code, as the commits say. It also
   judged by eye which results look right; people have not voted yet.
 - **"Where does it fail?"** <!-- n:failures -->29 of the 40 real drawings keep their character and move: 8 look right, 21 have a flaw in one part. 11 went wrong. In 5 of the 11 the cut-out had lost a part of the character. The program itself warned about 5 of the 11. Judged by the AI assistant that helped to build the system, not by people and not blind.<!-- end -->

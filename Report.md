@@ -238,6 +238,7 @@ Taken at random (`Code/eval/real_set.py`) among the drawings of our own test par
 | Joints, 38 3D characters | PCK@0.1 | 99.1% |  | `turn/joints_synthetic.json` |
 | Body parts, 364 pictures of 3D characters (front / side) | mean IoU of 12 parts | 0.86 / 0.81 | our rule without training: 0.62 / 0.50 | `parts/parts1.json` |
 | Kind of character recognised, 304 generated pictures | right | 75.0% | always the same answer: 20.7% | `motion/choice.json` |
+| Kind of character recognised, 40 real drawings | right (kinds that fit, written down by eye) | 72.5% | always the same answer: 52.5% | `motion/choice_real.json` |
 
 <!-- end -->
 
@@ -272,9 +273,11 @@ Not measured yet.
   the character's own picture moves, and it is redrawn only when the arms are not free.
 - **Is it still the same character?** Among the first three guesses the original is found more often after our training, and that is clear;
   as the first guess the difference is not clear.
-- **Does the motion suit the character?** Only the first half is measured: whether the kind of character is recognised, for 13 of the 21 kinds
-  and on generated pictures. Birds, penguins, dinosaurs, furry animals, athletes, dancers, sad characters and mascots were never tested.
-  That a certain walk suits a certain kind is our taste; it is shown, not measured.
+- **Does the motion suit the character?** Only the first half is measured: whether the kind of character is recognised. The generated
+  pictures cover 13 of the 21 kinds. For the 40 real drawings the kinds that fit were written down by eye before the program was asked, by the AI
+  assistant ([kinds_by_eye.json](Results/motion/kinds_by_eye.json)): <!-- n:choice_real.right -->29<!-- end --> of <!-- n:choice_real.all -->40<!-- end --> right, where always the same answer gives <!-- n:choice_real.same -->21<!-- end -->. Something special (a dinosaur,
+  a princess, a cat) is recognised in <!-- n:choice_real.special_right -->15<!-- end --> of <!-- n:choice_real.special_all -->17<!-- end --> drawings, plain people in <!-- n:choice_real.people_right -->14<!-- end --> of <!-- n:choice_real.people_all -->23<!-- end -->; the others were mostly taken for a dancer or an
+  animal. Penguins, athletes and dancers were in no test. That a certain walk suits a certain kind is our taste; it is shown, not measured.
 - On real drawings the numbers of every system are worse than on 3D characters. Part of that is the measuring tool, which
   is less sure on drawings; there are no true frames to tell how much.
 

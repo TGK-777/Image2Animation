@@ -51,7 +51,8 @@ def build() -> FinalDeck:
     d = FinalDeck("Image2Animation: final presentation", "Image2Animation  |  Deep Generative Models (Visual), HIT  |  final presentation")
     real, syn = N.Motion("real"), N.Motion("synthetic")
     tr = training_facts()
-    choice = N.load("motion/choice.json") or {}
+    choice, by_eye = N.load("motion/choice.json") or {}, N.load("motion/choice_real.json")
+    drawn, special, people = by_eye["all"], by_eye["others"], by_eye["people"]
     joints = N.load("pose_eval/metrics.json")["results"]["amateur"]
 
     # ------------------------------------------------------------------ 1
@@ -97,7 +98,7 @@ def build() -> FinalDeck:
             ["A model that draws a character from the side, given its front picture", f"Overlap with the true side view {N.num(t_iou[1], 2)}, untrained model {N.num(t_iou[0], 2)} (38 new characters)"],
             ["Front and side pairs with skeletons and body parts", "7,604 pairs of 350 characters in 11 drawing styles, all from CC0 avatars; script in the repository"],
             ["Recorded human motion on any body", f"52 motions. Walking is {N.num(real.mean('new', 'walk', 'angle_error'))}° away from the recorded person on real drawings (before {N.num(real.mean('old', 'walk', 'angle_error'))}°), {N.num(ang[1])}° on 3D characters (before {N.num(ang[0])}°)"],
-            ["A motion that suits the character", f"Kind of character recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures; always the same answer: {pct(choice.get('always_the_same_answer'))}"],
+            ["A motion that suits the character", f"Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures (always the same answer: {pct(choice.get('always_the_same_answer'))}) and in {drawn['right']} of {drawn['drawings']} real drawings ({drawn['always_the_same_answer']})"],
             ["One command from the picture to a game-ready file", f"{fast['seconds_median']:.0f} seconds from the picture to {N.span(fast['films_each'])} films on one RTX 4080 (median of {fast['pictures']} drawings)" if fast else "–"]]
     d.table(s, rows, 0.6, 1.65, 12.13, [5, 7.1], 17, 0.78, first_bold=True)
 
@@ -228,10 +229,12 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 14
     s = d.slide("A zombie walks like a zombie, a cat like a cat", notes=(
         "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and an action that fits, both recorded from people. Which motion belongs to which kind is a table we wrote. "
-        "What we measured is whether the kind is recognised, on generated pictures and for 13 of the 21 kinds. Animals like birds and cats, dancers, athletes and mascots were not in that test. That a walk suits a character you can only see. "
+        "What we measured is whether the kind is recognised. The generated pictures cover 13 of the 21 kinds. For the 40 real drawings the kinds that fit were written down by eye first, by the AI assistant. "
+        f"Something special, a dinosaur, a princess or a cat, is recognised in {special['right']} of {special['drawings']} drawings, plain people in {people['right']} of {people['drawings']}. "
+        "That a walk suits a character you can only see. "
         "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
     pic(d, s, "cast.gif", 0.6, 1.45, 12.13, 4.7, "Twelve characters, each with the way of walking that the program chose for it")
-    d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures (13 of the kinds); always the same answer: {pct(choice.get('always_the_same_answer'))}. "
+    d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures (always the same answer: {pct(choice.get('always_the_same_answer'))}) and in {drawn['right']} of the {drawn['drawings']} real drawings ({drawn['always_the_same_answer']}). "
               "These twelve pictures were made from a sentence, for showing only.", 0.6, 6.25, 12.13, 0.65, 15, MUTED)
 
     # ------------------------------------------------------------------ 15
@@ -310,7 +313,7 @@ def build() -> FinalDeck:
     s = d.slide("52 motions recorded from people", notes="CMU motion capture and 100STYLE. Each clip was cut to a repeating piece and checked by eye.")
     pic(d, s, "recorded_motions.png", 0.6, 1.45, 8.0, 5.45, "Twelve of the recorded motions")
     d.text(s, [P("Motion that suits the character", size=18, bold=True, color=ORANGE), P("SigLIP 2 compares the picture with 21 kinds of character. Each kind has a way of walking and an action: a knight marches and boxes, a ninja sneaks.", size=16),
-               P(f"Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures that were not used to choose the words. Always the same answer: {pct(choice.get('always_the_same_answer'))}.", size=16)], 8.9, 1.6, 3.83, 4.4)
+               P(f"Kind recognised in {pct(choice.get('right'))} of {choice.get('pictures')} generated pictures that were not used to choose the words (always the same answer: {pct(choice.get('always_the_same_answer'))}), and in {drawn['right']} of {drawn['drawings']} real drawings ({drawn['always_the_same_answer']}).", size=16)], 8.9, 1.6, 3.83, 4.4)
 
     for M, name in ((real, "40 real drawings"), (syn, "38 3D characters")):
         s = d.slide(f"All numbers, {name}", notes=f"Results/motion/{M.which}.json")
