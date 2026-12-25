@@ -513,6 +513,15 @@ def test_no_seam_of_background_around_the_outline():
     assert (out[..., 3][(loose > 0) & ~true] > 127).mean() < 0.02 and (out[..., 3][true] > 200).mean() > 0.97
 
 
+def test_white_paint_on_a_nearly_white_background_is_not_see_through():
+    import turn_view as T
+    page = np.full((300, 200, 3), 234, np.uint8)
+    cv2.rectangle(page, (50, 60), (150, 260), (255, 255, 255), -1)
+    cv2.rectangle(page, (50, 60), (150, 260), (30, 30, 30), 3)
+    a = T.cut_out(page, (200, 200, 200))[..., 3]
+    assert a[70:250, 60:140].min() == 255 and a[:50].max() == 0
+
+
 def test_a_second_figure_on_the_page_is_dropped():
     a, b = person(x=120)[0], person(x=420, leg=150)[0]
     m = np.zeros((600, 560), np.uint8)

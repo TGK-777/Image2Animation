@@ -88,6 +88,8 @@ def cut_out(rgb: np.ndarray, key: tuple, given: np.ndarray | None = None, soft: 
         import background
         a = np.maximum(a, background.cut_out(rgb)[..., 3] / 255)
     a = np.minimum(a, rim_share(d, a > 0.02))
+    # Only the rim can be half background. White paint on a background that came out nearly white is not see-through.
+    a = np.where(cv2.erode((a > 0.5).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=3) > 0, 1.0, a)
     c = (x - back * (1 - a[..., None])) / np.maximum(a[..., None], 0.05)
     return np.dstack([np.where(a[..., None] > 0, c, x), a * 255]).clip(0, 255).round().astype(np.uint8)
 
