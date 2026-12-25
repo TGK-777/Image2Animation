@@ -428,7 +428,7 @@ def cape(labels: np.ndarray, rgb: np.ndarray, sk: dict, view: str = "front") -> 
     its own (CAPE), and what the network gave wrongly to cape or leg is sorted out by the lines of the drawing. Seen from the side
     it hangs at the back: nothing before the middle of the body or before the foremost leg is cape."""
     f = _around_legs(labels, sk)
-    if f is None or f["hem"] is None or f["hem"] - f["top"] < 0.25 * f["leg"] or f["step"] < 0.12:
+    if f is None or f["hem"] is None or f["hem"] - f["top"] < 0.25 * f["leg"] or f["step"] < (0.06 if view == "side" else 0.12):
         return labels
     other, tone = _beside(rgb, labels, f)
     if other <= 45:

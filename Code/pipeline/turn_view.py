@@ -8,6 +8,7 @@ import sys
 
 import cv2
 import numpy as np
+from scipy import ndimage
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "synth3d"), str(HERE.parent / "motion")]
@@ -78,15 +79,16 @@ def cut_out(rgb: np.ndarray, key: tuple, given: np.ndarray | None = None, soft: 
         big = stat[1:, cv2.CC_STAT_AREA].max()
         ok = np.isin(lab, [i for i in range(1, n) if stat[i, cv2.CC_STAT_AREA] > 0.004 * big])
         a = np.where(cv2.dilate(ok.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0, a, 0)
-        # Pixels of the background's colour inside the body (an eye, a button) are not holes unless they are large. On a white
-        # background, which the model was not asked for, white inside closed lines is the figure, as in a drawing on paper.
+        # A spot inside the body that is nearly of the background's colour is a hole only if it is large and exactly of that
+        # colour: grey armour has light and shade. On a white background, which the model was not asked for, white inside
+        # closed lines is the figure, as in a drawing on paper.
         hole = ((a <= 0.5) & ~_outside(a <= 0.5)).astype(np.uint8)
         m, hl, hs, _ = cv2.connectedComponentsWithStats(hole, connectivity=4)
-        small = np.isin(hl, [i for i in range(1, m) if hs[i, cv2.CC_STAT_AREA] < (0.0012 if asked else 9) * big])
-        a = np.where(small, 1.0, a)
+        tint = ndimage.median(d, hl, np.arange(m))
+        a = np.where(np.isin(hl, [i for i in range(1, m) if not asked or hs[i, cv2.CC_STAT_AREA] < 0.0012 * big or tint[i] > 10]), 1.0, a)
     if not asked and back.min() > 235 or asked and given is not None and _share(given, key, 45) > 0.002:
         import background
-        a = np.maximum(a, background.cut_out(rgb)[..., 3] / 255)
+        a = np.where((d > 10) | (not asked), np.maximum(a, background.cut_out(rgb)[..., 3] / 255), a)
     a = np.minimum(a, rim_share(d, a > 0.02))
     # Only the rim can be half background. White paint on a background that came out nearly white is not see-through.
     a = np.where(cv2.erode((a > 0.5).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=3) > 0, 1.0, a)

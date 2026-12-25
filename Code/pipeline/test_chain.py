@@ -522,6 +522,17 @@ def test_white_paint_on_a_nearly_white_background_is_not_see_through():
     assert a[70:250, 60:140].min() == 255 and a[:50].max() == 0
 
 
+def test_grey_armour_on_grey_is_no_hole_but_the_gap_between_the_legs_is():
+    import turn_view as T
+    page = np.full((300, 200, 3), 203, np.uint8)
+    cv2.rectangle(page, (50, 40), (150, 260), (30, 30, 30), -1)
+    shade = np.linspace(170, 232, 81).astype(np.uint8)
+    page[60:140, 60:141] = shade[None, :, None]
+    page[160:250, 70:130] = 203
+    a = T.cut_out(page, (200, 200, 200))[..., 3]
+    assert a[65:135, 65:135].min() == 255 and a[165:245, 75:125].max() == 0
+
+
 def test_a_second_figure_on_the_page_is_dropped():
     a, b = person(x=120)[0], person(x=420, leg=150)[0]
     m = np.zeros((600, 560), np.uint8)
