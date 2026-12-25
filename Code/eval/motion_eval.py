@@ -113,7 +113,8 @@ def make(a):
     for name, path in [x for x in pictures(a.set).items() if not a.names or x[0] in a.names][: a.n][k - 1::of]:
         d = OUT / a.set / name
         d.mkdir(parents=True, exist_ok=True)
-        info = json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
+        saved = lambda: json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
+        info = saved()
         if a.missing and all("failed" not in info.get(w, {"failed": 1}) for w in a.who):
             continue
         if "old" in a.who and "old" not in info:
@@ -143,6 +144,7 @@ def make(a):
                     info[who] |= {"confidence": round(float(np.mean(c["scores"])), 3), "redrawn_front": not c.get("front_free", False)}
             except Exception as e:
                 info[who] = {"failed": f"{type(e).__name__}: {e}"[:200]}
+        info = saved() | {w: info[w] for w in a.who if w in info}  # another program may have added other versions meanwhile
         (d / "info.json").write_text(json.dumps(info, indent=1))
         done += 1
         print(name, {k: v.get("failed", f"{v.get('seconds')} s") for k, v in info.items()}, f"{(time.time() - t0) / done:.1f} s each", flush=True)

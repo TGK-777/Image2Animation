@@ -174,6 +174,22 @@ def test_a_cape_hangs_behind_the_legs():
     assert np.abs(im2[both][:, :3].astype(int) - drawn[both][:, :3]).mean() < 7
 
 
+def test_a_thin_arm_with_a_big_hand_stays_whole():
+    """White on white, only thin pencil lines: an arm of 10 pixels before long hair, and at its end a hand of 44."""
+    rgb, labels = np.full((520, 400, 3), 255, np.uint8), np.zeros((520, 400), np.uint8)
+    labels[20:500, 90:300], labels[20:140, 90:300] = PA.TORSO, PA.HEAD
+    cv2.rectangle(rgb, (90, 20), (299, 499), (0, 0, 0), 3)
+    arm = np.zeros_like(labels)
+    cv2.line(arm, (230, 170), (190, 260), int(PA.UARM_R), 10)
+    cv2.line(arm, (190, 260), (150, 350), int(PA.FARM_R), 10)
+    cv2.circle(arm, (142, 368), 22, int(PA.FARM_R), -1)
+    labels = np.where(arm > 0, arm, labels)
+    rgb[cv2.dilate((arm > 0).astype(np.uint8), np.ones((3, 3), np.uint8)) > (arm > 0)] = 120
+    out = PA.sharpen(labels, rgb)
+    on = [out[int(y), int(x)] in (PA.UARM_R, PA.FARM_R) for x, y in np.linspace((228, 175), (150, 350), 60)]
+    assert np.mean(on) > 0.95 and PA._pieces(np.isin(out, (PA.UARM_R, PA.FARM_R))) == 1
+
+
 def test_the_old_walk_was_one_fixed_motion():
     """What the first version did: the same formula for everybody. Two different bodies, the same movement."""
     def kp(sk):

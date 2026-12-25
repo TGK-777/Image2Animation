@@ -141,6 +141,13 @@ def snap(labels: np.ndarray, rgb: np.ndarray, odds: np.ndarray | None = None) ->
     return np.where(change, to, labels).astype(labels.dtype)
 
 
+def _pieces(mask: np.ndarray) -> int:
+    """How many pieces, without the small ones. A crack of a few pixels does not count."""
+    near = cv2.dilate(mask.astype(np.uint8), np.ones((7, 7), np.uint8))
+    area = np.bincount(cv2.connectedComponents(near, connectivity=8)[1][mask])
+    return int((area > 0.1 * mask.sum()).sum())
+
+
 def sharpen(labels: np.ndarray, rgb: np.ndarray) -> np.ndarray:
     """The border between two parts moves to the nearest line or change of colour in the drawing (the hem over a leg)."""
     if not labels.any():
@@ -155,15 +162,23 @@ def sharpen(labels: np.ndarray, rgb: np.ndarray) -> np.ndarray:
             sure[labels == n] = n
     tone = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB), (0, 0), 0.8).astype(np.float32)
     edge = np.sqrt(sum(cv2.Sobel(tone[..., i], cv2.CV_32F, 1, 0) ** 2 + cv2.Sobel(tone[..., i], cv2.CV_32F, 0, 1) ** 2 for i in range(3)))
-    out = watershed(edge, sure, mask=labels > 0, compactness=12).astype(labels.dtype)
-    # Where the drawing has no line to follow, the border would run ragged: smooth it.
-    s, best = 0.35 * r, np.zeros(labels.shape, np.float32)
-    soft = out.copy()
-    for n in range(1, 13):
-        v = cv2.GaussianBlur((out == n).astype(np.float32), (0, 0), max(s, 1.0))
-        soft[v > best] = n
-        best = np.maximum(best, v)
-    return np.where(labels > 0, soft, 0).astype(labels.dtype)
+
+    def borders():
+        out = watershed(edge, sure, mask=labels > 0, compactness=12).astype(labels.dtype)
+        # Where the drawing has no line to follow, the border would run ragged: smooth it.
+        s, best = 0.35 * r, np.zeros(labels.shape, np.float32)
+        soft = out.copy()
+        for n in range(1, 13):
+            v = cv2.GaussianBlur((out == n).astype(np.float32), (0, 0), max(s, 1.0))
+            soft[v > best] = n
+            best = np.maximum(best, v)
+        return np.where(labels > 0, soft, 0).astype(labels.dtype)
+
+    new = borders()
+    broken = [arm for arm in ((UARM_L, FARM_L), (UARM_R, FARM_R)) if _pieces(np.isin(labels, arm)) == 1 and _pieces(np.isin(new, arm)) > 1]
+    for n in sum(broken, ()):  # a thin arm with a big hand fell into two pieces: its thin stretch stays as it was
+        sure[(labels == n) & (cv2.dilate((sure == n).astype(np.uint8), ball) == 0)] = n
+    return borders() if broken else new
 
 
 def loose(labels: np.ndarray, sk: dict) -> np.ndarray:

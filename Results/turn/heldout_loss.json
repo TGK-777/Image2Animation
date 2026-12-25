@@ -1,0 +1,31 @@
+{
+ "pairs": 60,
+ "steps": [
+  0,
+  500,
+  1000,
+  1500,
+  2000,
+  2500,
+  3000
+ ],
+ "held_out": [
+  0.25825,
+  0.20871,
+  0.20312,
+  0.20133,
+  0.19891,
+  0.19713,
+  0.19693
+ ],
+ "training": [
+  0.2657,
+  0.22141,
+  0.216,
+  0.21253,
+  0.20988,
+  0.20842,
+  0.20758
+ ],
+ "what": "mean squared error of the predicted flow, figure counted 4 times the background"
+}
