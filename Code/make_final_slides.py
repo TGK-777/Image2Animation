@@ -132,7 +132,7 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 7
     s = d.slide("Four sources of data, split by character", notes=(
         "Real and synthetic results are never mixed. The split is by character, not by picture: none of the 38 test characters appears in the 7,604 pairs. The 40 real test drawings were taken at random from the public test split, among those that are complete, upright and at least 300 pixels tall. "
-        "For tuning by eye we used 24 other drawings. Three exceptions, to be exact: one test drawing made the program stop and one stick figure lost its back line, and we repaired both; and we had seen test results of the untrained model before the last rules (joints on the limbs, capes and hems, background colour) were written. "
+        "For tuning by eye we used 24 other drawings. Three exceptions, to be exact: one test drawing made the program stop and one stick figure lost its back line, and we repaired both; and we had seen test results before the last rules (joints on the limbs, capes and hems, background colour, light spots in armour) were written. "
         "Eight of the 38 3D characters have the same body as characters in the training, in other clothes. We therefore also give the numbers without them."))
     d.table(s, [["Source", "Used for", "Size", "Licence"],
                 ["Amateur Drawings (Meta), real drawings", "joints; test on real drawings", "6,059 train, 566 validation, 1,176 test; 40 of them for the animation test", "labels CC BY-NC 4.0"],
@@ -311,7 +311,7 @@ def build() -> FinalDeck:
     d.table(s, [["What", "Command"], ["Animate a picture", "python Code/animate_character.py picture.png"], ["Choose the motions", "python Code/animate_character.py picture.png --motions walk run jump wave"], ["Live demo in the browser", "python Code/demo/server.py"],
                 ["Make the training pairs", "python Code/synth3d/pairs.py --split train --n 7600"], ["Train the drawing model", f"python Code/train/turn.py train --name turn1 --steps {steps}"], ["Train the body-part network", "python Code/train/part_net.py train --name parts1"],
                 ["Measure", "python Code/eval/turn_eval.py score --set real;  python Code/eval/motion_eval.py score --set real"], ["All tables", "python Code/eval/report.py"]], 0.6, 1.6, 12.13, [3, 8], 15, 0.5, first_bold=True)
-    d.text(s, "One RTX 4080 with 16 GB. Python 3.14, PyTorch 2.11. Seeds are fixed. Weights: about 160 MB for the drawing model, 100 MB for the body parts, 360 MB for the joints.", 0.6, 6.3, 12.13, 0.5, 14, MUTED)
+    d.text(s, "One RTX 4080 with 16 GB. Python 3.14, PyTorch 2.11. Seeds are fixed. Our weights: 303 MB in all (joints 172, drawing model 78, body parts 49).", 0.6, 6.3, 12.13, 0.5, 14, MUTED)
 
     s = d.slide("References", notes="")
     d.text(s, [P(t, size=14) for t in (

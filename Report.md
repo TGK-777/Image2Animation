@@ -246,7 +246,8 @@ mistake cannot come back unseen.
 | Pieces of an outline stayed on the body when the arm moved | the line between two parts was shared out to both | the whole line goes with the part in front |
 | Corners of a tunic swung with the leg | the leg took a strip of everything that touches it along | where a hem is drawn, the strip is only as wide as the leg, and the line stays on the tunic |
 | Limbs bent beside their real joints | the drawing model follows the asked pose only roughly | the joints are moved onto the drawn limbs; the parts network practises with turned skeletons |
-| A cape was carried around by the arm | it was counted as arm, leg or body | a cape is a layer of its own, behind the legs; from the side it hangs from the shoulder |
+| A cape was carried around by the arm | it was counted as arm, leg or body | a cape is a layer of its own, behind the legs; from the side it hangs from the shoulder, with all cloth of its colour around the arm |
+| Light spots in grey armour were see-through | the plain background behind the figure is grey as well | a closed-in spot is open only if its colour is even, or a dark line goes around it |
 | White paper stayed closed in between arm and body | the cut-out looked at the outer outline only | closed-in spots of exactly the background colour are removed |
 | The outline was open where an arm lifted off | the line belonged to both parts | the missing line is completed |
 | A crack opened at the hip and a line crossed the belly | leg and body were cut along one sharp edge | the leg goes on under the body, and the edge keeps the picture's own pixels |
@@ -305,8 +306,23 @@ All tables, per joint and per set: [Results/pose_eval/table.md](Results/pose_eva
 
 ## 8. Conclusion
 
-<!-- table:conclusion -->
-<!-- end -->
+**The goal is met, with limits.** One picture goes in, one command runs, and a character that walks, runs, jumps and waves
+comes out. The new system ran to the end on <!-- n:real.new.made -->?<!-- end --> real drawings. Its walk is <!-- n:real.new.walk.angle -->?<!-- end --> degrees away from the
+recorded person, the old one <!-- n:real.old.walk.angle -->?<!-- end -->, a picture that does not move <!-- n:real.still.old_way -->?<!-- end -->. One character can do different things:
+walking and running are <!-- n:real.other.run -->?<!-- end --> degrees apart. In the old system it was 0.
+
+**What brought the gain.**
+
+1. Recorded motion on the character's own bones. The front picture alone, moved that way, already comes to
+   <!-- n:real.flat.walk.angle -->?<!-- end --> degrees on real drawings.
+2. A drawn side view. It gives the shape: on 3D characters the overlap with the true frames goes from
+   <!-- n:synthetic.flat.walk.iou -->?<!-- end --> to <!-- n:synthetic.new.walk.iou -->?<!-- end -->.
+3. Our training of the drawing model. The side view overlaps the true one by <!-- n:turn.ours.side.iou -->?<!-- end --> instead of <!-- n:turn.untrained.side.iou -->?<!-- end -->, and
+   <!-- n:turn.ours.side.pck -->?<!-- end --> of the joints are in the right place instead of <!-- n:turn.untrained.side.pck -->?<!-- end -->.
+
+**What the generated data taught us.** Pictures made from a prompt were a weak teacher for joints ([section 7](#7-the-joint-finder)): nobody
+knows exactly where the elbow is in them. Pictures rendered from 3D characters were a good teacher for turning a character:
+there the answer is exact, and 11 drawing styles were enough to carry over to drawings the model had never seen.
 
 **Next, with a size and a measure.**
 
@@ -324,9 +340,9 @@ All tables, per joint and per set: [Results/pose_eval/table.md](Results/pose_eva
   character can repeat itself in the measurement.
 - The test drawings were not used for tuning, with three exceptions. One of them (number 35) made the program stop, and we
   repaired that, so "ran to the end" is not a blind number. A second one (number 07, a stick figure) lost the line of its
-  back in the side view, and we repaired that too; no other test picture changed. And we had seen test results of the
-  untrained model before the last rules (joints on the drawn limbs, capes and hems, background colour) were written; those
-  were chosen on the tuning pictures only.
+  back in the side view, and we repaired that too; of the other 77 test characters this touched one (drawing number 28).
+  And we had seen test results before the last rules (joints on the drawn limbs, capes and hems, background colour, light
+  spots in armour) were written; those were chosen on the tuning pictures only.
 
 ## References
 

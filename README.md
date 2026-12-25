@@ -226,8 +226,8 @@ asks for: [Data/SOURCES.md](Data/SOURCES.md).
 - **Tuned on other drawings.** The 40 test drawings were taken by a rule written down before any result
   (`Code/eval/real_set.py`). For looking and tuning we used 24 other drawings and some validation drawings. Three
   exceptions: one test drawing made the program stop and one stick figure lost its back line, and we repaired both; and we
-  had seen test results of the untrained model before the last rules (joints on the drawn limbs, capes and hems, background
-  colour) were written.
+  had seen test results before the last rules (joints on the drawn limbs, capes and hems, background colour, light spots in
+  armour) were written.
 
 ## Models and training
 

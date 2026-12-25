@@ -85,8 +85,8 @@ from the front, and the better one counts (the picture that does not move was tr
   character), and the recorded motions.
 - **"How do you know it did not learn the test by heart?"** No test character is in the training data. The split goes by
   character, not by picture. Tuning was done on 24 other drawings, with three exceptions: one test drawing made the program
-  stop and one stick figure lost its back line, and we repaired both; and we had seen test results of the untrained model
-  before the last rules were written.
+  stop and one stick figure lost its back line, and we repaired both; and we had seen test results before the last rules
+  were written.
   Of the 38 3D characters, 8 have the body of a training character in other clothes; the results are also given without them.
 - **"Are the synthetic numbers misleading again?"** They are always shown apart from the real ones.
 - **"What were the 2% or 4%?"** No result file holds such a score. The nearest numbers in our files are gains of the joint
