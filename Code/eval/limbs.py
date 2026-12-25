@@ -8,7 +8,7 @@
 3D: the first 12 test characters without a twin among the training characters; what is missing goes round in the order of
 KINDS. The limb shrinks into its joint at the body, so the true side view without it is known too. A first round showed that an
 only arm or leg on the far side comes apart. So the program now draws an only limb on the near side (skeleton_map.near_side), and
-the four characters that showed it (FIRST_ROUND) gave their places to the next four of the list, which nobody had looked at.
+the four characters that showed it (FIRST_ROUND) gave their places to the next four of the list, new to this test.
 Real: the drawings have no mark for missing limbs. The 1,136 test drawings that are not among the 40 of the animation test were
 sorted by the length of their marked arms and legs; the 137 with the shortest or most uneven ones were looked at, and those that
 clearly have no arms or no legs were taken, before any result was seen. None clearly has exactly one arm or one leg.
