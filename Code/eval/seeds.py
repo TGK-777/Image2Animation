@@ -45,6 +45,9 @@ def draw(a):
             cv2.imwrite(str(f), studio.turner.draw(TV.on_key(c["front"], c["key"]), [c["side_sk"]], "side", s)[0][..., ::-1])
             k += 1
         print(name, left, f"{(time.time() - t0) / k:.1f} s each", flush=True)
+        if time.time() - t0 > 60 * a.minutes:
+            print("time is up; the same command goes on where it stopped")
+            break
 
 
 def one(job) -> tuple:
@@ -86,6 +89,7 @@ if __name__ == "__main__":
     ap.add_argument("job", choices=["draw", "score"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[5, 6, 7])
     ap.add_argument("--n", type=int, default=1000)
+    ap.add_argument("--minutes", type=float, default=600, help="draw: stop after this time")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--device", default="cuda")
     a = ap.parse_args()
