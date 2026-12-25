@@ -132,7 +132,7 @@ def build() -> FinalDeck:
     # ------------------------------------------------------------------ 7
     s = d.slide("Four sources of data, split by character", notes=(
         "Real and synthetic results are never mixed. The split is by character, not by picture: none of the 38 test characters appears in the 7,604 pairs. The 40 real test drawings were taken at random from the public test split, among those that are complete, upright and at least 300 pixels tall. "
-        "For tuning by eye we used 24 other drawings. Two exceptions, to be exact: one test drawing made the program stop, and we repaired that; and we had seen test results of the untrained model before the last rules for joints and capes were written. "
+        "For tuning by eye we used 24 other drawings. Two exceptions, to be exact: one test drawing made the program stop, and we repaired that; and we had seen test results of the untrained model before the last rules (joints on the limbs, capes and hems, background colour) were written. "
         "Eight of the 38 3D characters have the same body as characters in the training, in other clothes. We therefore also give the numbers without them."))
     d.table(s, [["Source", "Used for", "Size", "Licence"],
                 ["Amateur Drawings (Meta), real drawings", "joints; test on real drawings", "6,059 train, 566 validation, 1,176 test; 40 of them for the animation test", "labels CC BY-NC 4.0"],
@@ -188,11 +188,11 @@ def build() -> FinalDeck:
     s = d.slide("The motion is closer to the recorded person", notes=(
         "The same joint finder looks at the finished frames of every system. We compare the angles of arms, legs and body with the recorded person. Lower is better. The second chart asks how well the frames cover the true frames; it exists only for 3D characters. "
         "The new system is given the recorded motion, the old one has a formula of its own. So its walk is compared from the side and from the front, and the better view counts. The first bar shows what the same measure gives for a picture that does not move."))
-    who = [("still", "Not moving", "C9CDD6"), ("old", "Old system", GREY), ("flat", "Motion on the front picture", BLUE), ("untrained", "New, not trained", YELLOW), ("new", "New", ORANGE)]
+    who = [("still", "Not moving", "C9CDD6"), ("old", "Old system", GREY), ("flat", "Motion on the front picture", BLUE), ("untrained", "New, untrained", YELLOW), ("new", "New", ORANGE)]
     who = [w for w in who if real.has(w[0]) or syn.has(w[0])]
     if who:
         d.bars(s, 0.6, 1.5, 6.2, 3.9, ["40 real drawings", "38 3D characters"], [(n, [real.mean(w, "walk", "angle_error"), syn.mean(w, "walk", "angle_error")], c) for w, n, c in who], "Walking: degrees away from the recorded person", "0.0", better="lower is better")
-        both = who + ([("perfect", "Limit: true side view", GREEN)] if syn.has("perfect") else [])
+        both = [w for w in who if w[0] != "still"] + ([("perfect", "Limit: true side view", GREEN)] if syn.has("perfect") else [])
         d.bars(s, 7.0, 1.5, 5.73, 3.9, ["walking", "running", "jumping"], [(n, [syn.mean(w, m, "iou") for m in ("walk", "run", "jump")], c) for w, n, c in both], "3D characters: overlap with the true frames", "0.00", better="higher is better")
     b = [m.better("new", "old") for m in (real, syn)]
     if all(b):
@@ -295,7 +295,7 @@ def build() -> FinalDeck:
     for M, name in ((real, "40 real drawings"), (syn, "38 3D characters")):
         s = d.slide(f"All numbers, {name}", notes=f"Results/motion/{M.which}.json")
         ww = [w for w in N.WHO if M.has(w)]
-        head = {"still": "Not moving", "old": "Old system", "flat": "Motion on the front picture", "untrained": "New, not trained", "new": "New", "perfect": "New, true side view", "true": "True frames"}
+        head = {"still": "Not moving", "old": "Old system", "flat": "Motion on the front picture", "untrained": "New, untrained", "new": "New", "perfect": "New, true side view", "true": "True frames"}
         rows = [[""] + [head[w] for w in ww], ["Ran to the end"] + [f"{M.made(w)} of {M.n}" if w not in ("still", "true") else "–" for w in ww]]
         for m, t in (("walk", "Walking"), ("run", "Running"), ("jump", "Jumping"), ("wave", "Waving")):
             rows.append([f"{t}: degrees off ↓"] + ["–" if w == "old" and m != "walk" else N.with_range(M.each(w, m, "angle_error")) for w in ww])

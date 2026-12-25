@@ -305,7 +305,8 @@ def facts(a):
     s = json.loads((run / "settings.json").read_text())
     log = [json.loads(x) for x in open(run / "log.jsonl", encoding="utf-8")]
     ends = [r for r, n in zip(log, log[1:] + [None]) if n is None or n["seconds"] < r["seconds"]]  # the clock starts again in every session
-    res = {"run": a.name, "steps": log[-1]["step"], "batch": s["batch"], "accumulate": s["accumulate"], "pairs": s["pairs"], "trained_numbers": s["parameters"],
+    whole = sum(r["step"] - b for r, b in zip(log, [0] + [r["step"] for r in log]) if r["card_gb"] > 8)  # --keep: 16 bits; otherwise 8
+    res = {"run": a.name, "steps": log[-1]["step"], "steps_with_16_bit_weights": whole, "batch": s["batch"], "accumulate": s["accumulate"], "pairs": s["pairs"], "trained_numbers": s["parameters"],
            "rank": s["rank"], "learning_rate": s["lr"], "hours": round(sum(r["seconds"] for r in ends) / 3600, 2), "sessions": len(ends),
            "card_gb": max(r["card_gb"] for r in log), "loss": [[r["step"], r["loss"]] for r in log]}
     f = ROOT / "Results" / "turn" / "training.json"

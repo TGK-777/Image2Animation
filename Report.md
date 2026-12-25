@@ -94,7 +94,8 @@ results below are therefore also given without these 8.
 | What is trained | LoRA of rank 32 on all attention and feed-forward layers, 38.8 million numbers | the whole network, 24.5 million numbers |
 | Loss | flow matching (the model predicts the direction from noise to picture), the figure counts 4 times the background | cross-entropy + 0.5 x Dice |
 | Optimiser | AdamW, learning rate 0.0001 with a cosine, 2 pairs per step | AdamW, 0.0006 one-cycle, 5 pictures per step |
-| Length | 3,000 steps, fixed before training | 3 epochs |
+| Length | 3,000 steps, fixed before training; <!-- n:training.hours -->?<!-- end --> hours on one RTX 4080 | 3 epochs |
+| Number format | LoRA in 32 bits. The frozen weights in 16 bits for <!-- n:training.16 -->?<!-- end --> steps and in 8 bits for <!-- n:training.8 -->?<!-- end -->, when other work needed the card | 32 bits, calculated in 16 |
 | Used checkpoint | the running average at the last step; **nothing was chosen on test characters** | the last epoch |
 | Against overfitting | held-out characters measured at every 500 steps with the same noise | disturbed skeletons, colours, sizes |
 
@@ -243,6 +244,7 @@ mistake cannot come back unseen.
 | The trained model drew almost like the untrained one | the training had been added into weights rounded to 8 bits; <!-- n:rounding.lost -->58%<!-- end --> of it was rounded away (`Results/turn/rounding.json`) | the training stays beside the weights |
 | Light figures came out pale, white hair vanished | the model turns a green or dark grey background white | light grey behind figures with white in them, it is kept; white on white is cut out like a given picture |
 | Pieces of an outline stayed on the body when the arm moved | the line between two parts was shared out to both | the whole line goes with the part in front |
+| Corners of a tunic swung with the leg | the leg took a strip of everything that touches it along | where a hem is drawn, the strip is only as wide as the leg, and the line stays on the tunic |
 | Limbs bent beside their real joints | the drawing model follows the asked pose only roughly | the joints are moved onto the drawn limbs; the parts network practises with turned skeletons |
 | A cape was carried around by the arm | it was counted as arm, leg or body | a cape is a layer of its own, behind the legs; from the side it hangs from the shoulder |
 | White paper stayed closed in between arm and body | the cut-out looked at the outer outline only | closed-in spots of exactly the background colour are removed |
@@ -321,7 +323,8 @@ All tables, per joint and per set: [Results/pose_eval/table.md](Results/pose_eva
   character can repeat itself in the measurement.
 - The test drawings were not used for tuning, with two exceptions. One of them (number 35) made the program stop, and we
   repaired that, so "ran to the end" is not a blind number. And we had seen test results of the untrained model before the
-  last rules (joints on the drawn limbs, capes) were written.
+  last rules (joints on the drawn limbs, capes and hems, background colour) were written; those were chosen on the tuning
+  pictures only.
 
 ## References
 

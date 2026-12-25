@@ -333,6 +333,8 @@ def values() -> dict:
     c, q = load("motion/choice.json"), load("turn/side_rule.json")
     if r := load("turn/rounding.json"):
         out["rounding.lost"], out["rounding.kept_16"] = f"{100 * (1 - r['kept_8_bit']):.0f}%", f"{100 * r['kept_16_bit']:.0f}%"
+    if t := load("turn/training.json"):
+        out["training.hours"], out["training.16"], out["training.8"] = f"{t['hours']:.1f}", f"{t['steps_with_16_bit_weights']:,}", f"{t['steps'] - t['steps_with_16_bit_weights']:,}"
     if c:
         out["choice.right"], out["choice.same"], out["choice.pictures"] = pct(c["right"]), pct(c["always_the_same_answer"]), str(c["pictures"])
     if q:

@@ -464,24 +464,30 @@ window.addEventListener('load', () => {{
         return f"{v:.{len(form.split('.')[1]) if '.' in form else 0}f}"
 
     def _html_bars(self, x, y, w, h, groups, series, title, form, top, better):
-        px, py, head, foot = w * 96, h * 96, 34, 58 if len(series) > 1 else 30
+        px, py, head = w * 96, h * 96, 34
+        rows, used = [[]], 0
+        for n, _, c in series:  # the names under the chart, in as many rows as they need
+            if used + 26 + 7.4 * len(n) > px - 8:
+                rows, used = rows + [[]], 0
+            rows[-1].append((n, c))
+            used += 26 + 7.4 * len(n)
+        foot = 36 + 22 * len(rows) if len(series) > 1 else 30
         hi = top or 1.12 * max(v for _, vs, _ in series for v in vs if v is not None)
         gw = px / len(groups)
-        bw = gw * 0.72 / len(series)
+        bw = gw / (len(series) + 0.55)  # the same widths as in PowerPoint
         o = [f'<text x="{px / 2}" y="20" text-anchor="middle" font-size="14pt" font-weight="bold" fill="#{INK}">{html.escape(title + (f"  ({better})" if better else ""))}</text>']
         for i, g in enumerate(groups):
             for j, (_, vs, c) in enumerate(series):
                 if vs[i] is None:
                     continue
                 bh = (py - head - foot - 18) * vs[i] / hi
-                bx, by = gw * i + gw * 0.14 + bw * j, py - foot - bh
+                bx, by = gw * i + bw * (j + 0.275), py - foot - bh
                 o.append(f'<rect x="{bx + 1.5:.1f}" y="{by:.1f}" width="{bw - 3:.1f}" height="{bh:.1f}" fill="#{c}"/><text x="{bx + bw / 2:.1f}" y="{by - 5:.1f}" text-anchor="middle" font-size="12pt" font-weight="bold" fill="#{INK}">{self._form(vs[i], form)}</text>')
             o.append(f'<text x="{gw * (i + .5):.1f}" y="{py - foot + 19}" text-anchor="middle" font-size="12pt" fill="#{INK}">{html.escape(g)}</text>')
-        if len(series) > 1:
-            total = sum(26 + 7.4 * len(n) for n, _, _ in series)
-            at = (px - total) / 2
-            for n, _, c in series:
-                o.append(f'<rect x="{at:.1f}" y="{py - 17}" width="11" height="11" fill="#{c}"/><text x="{at + 16:.1f}" y="{py - 6}" font-size="12pt" fill="#{INK}">{html.escape(n)}</text>')
+        for i, r in enumerate(rows if len(series) > 1 else []):
+            at, y0 = (px - sum(26 + 7.4 * len(n) for n, _ in r)) / 2, py - 6 - 22 * (len(rows) - 1 - i)
+            for n, c in r:
+                o.append(f'<rect x="{at:.1f}" y="{y0 - 11}" width="11" height="11" fill="#{c}"/><text x="{at + 16:.1f}" y="{y0}" font-size="12pt" fill="#{INK}">{html.escape(n)}</text>')
                 at += 26 + 7.4 * len(n)
         return f'<svg class="chart" style="left:{x}in;top:{y}in;font-family:{BODY_FONT}" width="{px}" height="{py}">{"".join(o)}</svg>'
 
