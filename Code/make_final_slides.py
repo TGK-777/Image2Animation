@@ -185,6 +185,12 @@ def build() -> FinalDeck:
     d.text(s, "Overlap: shared area of the two silhouettes. LPIPS: how different two pictures look to a network. Same character: a model that knows nothing of our work must find the original among all 40 (guessing: 2.5%).", 7.0, 5.5, 5.73, 1.3, 14, MUTED)
 
     # ------------------------------------------------------------------ 11
+    s = d.slide("The same four pictures, before and after", notes=(
+        "The same four pictures went into both systems. Above is our first version. It does move, look at the feet: one small step, the same for everybody. "
+        "Below is the program now. It looked at each picture and chose a way of walking for it, and the character walks with its own legs. Nobody corrected anything by hand."))
+    pic(d, s, "old_new.gif", 1.3, 1.4, 10.73, 5.5, "Four characters: above with the first version, below now")
+
+    # ------------------------------------------------------------------ 12
     s = d.slide("The motion is closer to the recorded person", notes=(
         "The same joint finder looks at the finished frames of every system. We compare the angles of arms, legs and body with the recorded person. Lower is better. The second chart asks how well the frames cover the true frames; it exists only for 3D characters. "
         "The new system is given the recorded motion, the old one has a formula of its own. So its walk is compared from the side and from the front, and the better view counts. The first bar shows what the same measure gives for a picture that does not move."))
@@ -200,7 +206,7 @@ def build() -> FinalDeck:
                    for x, name in zip(b, ("Against the old system, real drawings", "Against the old system, 3D characters", "What our training adds, real drawings"))]
                + [P(f"The true frames of the 3D characters are {N.num(syn.mean('true', 'walk', 'angle_error'))}° off by the same measure. No system can be expected to get much below that.", bullet=True)], 0.6, 5.45, 12.13, 1.5, 15)
 
-    # ------------------------------------------------------------------ 12
+    # ------------------------------------------------------------------ 13
     s = d.slide("Two motions, two results; two bodies, two skeletons", notes=(
         "This is the test for the old mistake. If the program secretly used one fixed motion, the difference between walking and running would be zero. And if it forced one skeleton on everybody, the leg lengths would be the same."))
     pic(d, s, "one_character.png", 0.6, 1.5, 6.1, 4.2, "One character walking, running and jumping")
@@ -212,7 +218,7 @@ def build() -> FinalDeck:
     d.text(s, [P(f"3D characters: {N.legs_words(syn)}" if syn.legs() else "", size=15)], 7.0, 5.45, 5.73, 0.95)
     d.text(s, "Both checks are automatic tests in the repository.", 0.6, 6.45, 12.13, 0.45, 16, MUTED)
 
-    # ------------------------------------------------------------------ 13
+    # ------------------------------------------------------------------ 14
     s = d.slide("A zombie walks like a zombie, a cat like a cat", notes=(
         "The goal was motion that suits the character. SigLIP 2, a published model, compares the picture with short descriptions of 21 kinds of character. Each kind has its own way of walking and an action that fits, both recorded from people. "
         "The twelve pictures here were made from a sentence with FLUX.2, only for showing. No measurement uses them."))
@@ -220,13 +226,13 @@ def build() -> FinalDeck:
     d.text(s, f"The program compares the picture with 21 kinds of character; each kind has its own recorded walk. Right on {pct(choice.get('right'))} of {choice.get('pictures')} pictures; always the same answer would be right on {pct(choice.get('always_the_same_answer'))}. "
               "These twelve pictures were made from a sentence, for showing only.", 0.6, 6.25, 12.13, 0.65, 15, MUTED)
 
-    # ------------------------------------------------------------------ 14
+    # ------------------------------------------------------------------ 15
     s = d.slide("Eight real drawings, not chosen by us", notes=(
         "These are numbers one to eight of the test list, so you see typical results and not our favourites. The drawings are from Meta's public dataset, made by children and adults, and no model of ours was trained on them."))
     pic(d, s, "real.gif", 0.6, 1.45, 12.13, 5.0, "The first eight drawings of the test list and their animations")
     d.text(s, "The first eight of our 40 test drawings. Above: the drawing. Below: the output of one command. Drawings: Amateur Drawings, Meta.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
 
-    # ------------------------------------------------------------------ 15
+    # ------------------------------------------------------------------ 16
     d.section("Errors and effort")
     f = N.load("motion/failures.json") or {}
     s = d.slide("Where it fails, and why", notes=(f.get("notes") or "Failures are shown as they came out."))
@@ -236,7 +242,7 @@ def build() -> FinalDeck:
         d.text(s, [P(it["what"], size=16, bold=True, color=ORANGE), P(it["why"], size=14)], 0.6 + i * 3.08, 4.6, 2.88, 1.45)
     d.text(s, f.get("count", "Counted by eye on all 40 real test drawings: not done yet."), 0.6, 6.15, 12.13, 0.7, 16, fill="F3F4F8", anchor="middle")
 
-    # ------------------------------------------------------------------ 16
+    # ------------------------------------------------------------------ 17
     s = d.slide("Build, measure, look, fix: what each round changed", notes=(
         "We went around this loop many times. Each row is something we saw in the output, its cause, and the change. The checks run as automatic tests, so an old mistake cannot come back unseen."))
     rounds = [["What we saw", "Cause", "What we changed", "Check"],
@@ -248,7 +254,7 @@ def build() -> FinalDeck:
               ["Pale pencil drawings lost their arms", "the line was as light as the paper", "faint pencil is strengthened first", "automatic test"]]
     d.table(s, rounds, 0.6, 1.6, 12.13, [3.5, 2.8, 3.4, 2.9], 15, 0.66, first_bold=True)
 
-    # ------------------------------------------------------------------ 17
+    # ------------------------------------------------------------------ 18
     d.section("Conclusion")
     s = d.slide("Conclusion: the goal is met, with limits we can name", notes="The conclusion uses only numbers from the slides before. The next steps are concrete, with a size and a measure.")
     for i, (a, c, body) in enumerate((("Achieved", GREEN, [f"Walking is {N.num(real.mean('new', 'walk', 'angle_error'))}° away from the recorded person, before {N.num(real.mean('old', 'walk', 'angle_error'))}° (real drawings)",
@@ -260,7 +266,7 @@ def build() -> FinalDeck:
         d.text(s, [P(b, size=17, bullet=True) for b in body], 0.6 + i * 4.11, 2.3, 3.8, 3.2)
     d.text(s, f.get("limits") or "Limits: one figure per picture, two legs, seen from the front. A character hidden behind its own hair or cloak can still tear.", 0.6, 5.75, 12.13, 0.95, 17, fill="F3F4F8", anchor="middle")
 
-    # ------------------------------------------------------------------ 18
+    # ------------------------------------------------------------------ 19
     s = d.slide("Now you steer it", dark=True, notes="Open play.html of any character: arrow keys walk and run, space jumps. Or start the live demo and give it a new picture.")
     d.text(s, [P("Arrow keys walk and run, space jumps", size=20), P("Every run writes a page like this. It works without internet.", size=16, color="8D94A8")], 0.6, 1.45, 11, 0.95)
     pic(d, s, "play.png", 0.6, 2.6, 7.4, 4.2, "The playable page")

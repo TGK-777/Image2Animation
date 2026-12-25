@@ -219,27 +219,24 @@ def steps(which="team", name=None):
 
 
 def old_new():
-    """The same pictures: old system above, new system below."""
-    import json as js
-    chars = recorded("team")
+    """The same pictures: our first version above, the new system below, both at their own speed."""
+    chars, w, h, left, total = recorded("team"), 290, 330, 190, 90
     old = []
     for c in chars:
         sheet = cv2.imread(str(ROOT / "Results" / "walk" / f"{c.name}_sheet.png"), cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3]]
-        h, w = sheet.shape[0] // 3, sheet.shape[1] // 8
-        old.append([sheet[(i // 8) * h:(i // 8 + 1) * h, (i % 8) * w:(i % 8 + 1) * w] for i in range(24)])
-    w, h, total = 300, 330, 90
-    order = [[c.own()[0], "jump", c.own()[1]] for c in chars]
+        sh, sw = sheet.shape[0] // 3, sheet.shape[1] // 8
+        old.append([sheet[(i // 8) * sh:(i // 8 + 1) * sh, (i % 8) * sw:(i % 8 + 1) * sw] for i in range(24)])
+    walks = [c.own()[0] for c in chars]
+    lines = [("First version", left / 2, 150, 25, True, INK), ("Now", left / 2, h + 175, 25, True, INK),
+             *((words(m), left + (k + 0.5) * w, 2 * h + 2, 20, False, MUTED) for k, m in enumerate(walks))]
 
     def make(t):
-        up, down = [], []
-        for c, fr in zip(chars, old):
-            f = fr[int(t * 2 / total * 24) % 24]
-            up.append(fit(film.over(f, WHITE), w, h - 20))
-            m = c.own()[0]
-            n = len(c.frames(m))
-            down.append(cell(c, m, (t * turns(n, total) / total) % 1.0, w, h, 272, WHITE))
-        return np.vstack([np.hstack(up), np.full((20, w * len(chars), 3), 255, np.uint8), np.hstack(down)])
-    del order, js
+        im = np.full((2 * h + 36, left + w * len(chars), 3), 255, np.uint8)
+        for k, (c, m, fr) in enumerate(zip(chars, walks, old, strict=True)):
+            x = left + k * w
+            im[:h - 20, x:x + w] = fit(film.over(fr[int(t * 2 / total * 24) % 24], WHITE), w, h - 20)
+            im[h:2 * h, x:x + w] = cell(c, m, (t * turns(len(c.frames(m)), total) / total) % 1.0, w, h, 272, WHITE)
+        return write(im, lines)
     gif(make, total, OUT / "old_new.gif")
 
 

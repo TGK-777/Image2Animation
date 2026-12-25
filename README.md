@@ -42,6 +42,10 @@ was used by millions of people (Smith et al. 2023).
 **Problem.** Our first version gave every character the same small step. A front drawing does not show the side of the
 body, so there was nothing to walk with, and the motion was one formula for everybody.
 
+![The same four pictures: first version above, now below](Visuals/final/old_new.gif)
+
+*Figure 2. The same four pictures. Above: our first version. Below: the program now, with the way of walking it chose for each.*
+
 **Goal.** Characters must differ from each other, and one character must be able to do different things. Scope: one
 two-legged figure per picture, seen from the front, in any drawing style.
 
@@ -49,7 +53,7 @@ two-legged figure per picture, seen from the front, in any drawing style.
 
 ![The six steps, on one real run](Visuals/final/pipeline.png)
 
-*Figure 2. The six steps, with the pictures of one run.*
+*Figure 3. The six steps, with the pictures of one run.*
 
 | Step | What does it | Ours or reused |
 |---|---|---|
@@ -97,7 +101,7 @@ Taken at random from the test part of the dataset, among the drawings that are c
 
 ![The first eight drawings of the test list](Visuals/final/real.gif)
 
-*Figure 3. Numbers 1 to 8 of the test list, not chosen by us. Drawings: Amateur Drawings, Meta.*
+*Figure 4. Numbers 1 to 8 of the test list, not chosen by us. Drawings: Amateur Drawings, Meta.*
 
 **Videos: the old system beside the new one, on the same picture.** Real drawings [00](Visuals/before_after/real00.mp4), [02](Visuals/before_after/real02.mp4),
 [08](Visuals/before_after/real08.mp4), [09](Visuals/before_after/real09.mp4), and one that fails: [24](Visuals/before_after/real24_failure.mp4). Other characters:
@@ -162,7 +166,7 @@ How to read the table. The new system and its versions are given the recorded mo
 
 ![Front picture, untrained model, ours, truth](Visuals/final/turn.png)
 
-*Figure 4. Five random test characters. Rows: given front picture, FLUX.2 [klein] without training, with our training, truth.*
+*Figure 5. Five random test characters. Rows: given front picture, FLUX.2 [klein] without training, with our training, truth.*
 
 On real drawings nobody knows the true side view, so two other questions are asked: is the pose the one that was asked
 for, and can a model that knows nothing about our work (SigLIP 2) still find the original among all 40?
@@ -180,11 +184,11 @@ for, and can a model that knows nothing about our work (SigLIP 2) still find the
 
 ![One character walking, running, jumping](Visuals/final/one_character.png)
 
-*Figure 5. One character, three motions.*
+*Figure 6. One character, three motions.*
 
 ![Six characters and their skeletons](Visuals/final/own_skeletons.png)
 
-*Figure 6. Each character has its own bone lengths.*
+*Figure 7. Each character has its own bone lengths.*
 
 Both facts are also automatic tests (`Code/pipeline/test_chain.py`): the same character with two motions must give two
 results, and two bodies must give two skeletons.
@@ -193,7 +197,7 @@ results, and two bodies must give two skeletons.
 
 ![Twelve characters, each with the way of walking that the program chose for it](Visuals/final/cast.gif)
 
-*Figure 7. The program chose how each one walks. We made these twelve pictures from a sentence (`Code/demo/cast.py`), for
+*Figure 8. The program chose how each one walks. We made these twelve pictures from a sentence (`Code/demo/cast.py`), for
 showing only. No measurement uses them.*
 
 SigLIP 2 compares the picture with 21 kinds of character. Each kind has its own recorded way of walking and an action that fits it.
@@ -224,7 +228,7 @@ Not measured yet.
 
 ![Failures](Visuals/final/failures.png)
 
-*Figure 8. Failures, as they came out. Causes and counts: [Report.md](Report.md#6-where-it-fails).*
+*Figure 9. Failures, as they came out. Causes and counts: [Report.md](Report.md#6-where-it-fails).*
 
 ## Data
 
@@ -241,7 +245,7 @@ asks for: [Data/SOURCES.md](Data/SOURCES.md).
 
 ![Training pairs](Visuals/training_pairs.jpg)
 
-*Figure 9. Training pairs. Given: the front picture and the skeleton. To learn: the side picture.*
+*Figure 10. Training pairs. Given: the front picture and the skeleton. To learn: the side picture.*
 
 - **How a pair is made.** There is no public set of the same drawn character from the front and from the side. A 3D
   avatar is posed twice and drawn by our own renderer in one of 11 styles (flat, ink, pencil, crayon, marker, scribble,
