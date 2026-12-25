@@ -379,7 +379,7 @@ def pages() -> str:
 def seed_words() -> str:
     """What another random start of the drawing model changes (seeds.py)."""
     d = load("motion/seeds.json")
-    if not d:
+    if not d or len(d["seeds"]) < 2:
         return "Every result here was drawn once, with one fixed seed (5). Other seeds draw other side views; we did not measure how much they differ."
     first, *others = (str(s) for s in d["seeds"])
     return (f"Every result here was drawn with one fixed seed ({first}). Drawn again with seeds {' and '.join(others)}, the walk on the same {d['drawings']} drawings is "

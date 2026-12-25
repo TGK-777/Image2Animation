@@ -3,8 +3,9 @@
   python Code/eval/seeds.py draw --seeds 6 7        the side view of every real test drawing, drawn again
   python Code/eval/seeds.py score --seeds 5 6 7     the walk made from each, measured as in motion_eval.py
 
-Results/motion/seeds.json: degrees away from the recorded person, for every seed and drawing. Seed 5 takes the side views that
-motion_eval.py measured, as a check: the same numbers must come out. Only the walk is made; it hangs on the side view alone.
+Results/motion/seeds.json: degrees away from the recorded person, for every seed and drawing; seeds that are in the file already
+stay there. Seed 5 takes the side views that motion_eval.py measured, as a check: the same numbers must come out. Only the walk is
+made; it hangs on the side view alone.
 """
 from __future__ import annotations
 
@@ -58,6 +59,7 @@ def one(job) -> tuple:
     import torch
     if not hasattr(one, "studio"):  # once in every worker
         torch.set_num_threads(threads)
+        cv2.setNumThreads(threads)
         one.studio = A.Studio(device=device)
     c = one.studio.read(path)
     c["side_drawn"] = cv2.imread(str(drawn(name, seed)))[..., ::-1]
@@ -69,17 +71,18 @@ def one(job) -> tuple:
 
 
 def score(a):
-    names = list(TE.pictures("real").items())[: a.n]
-    each, t0 = {n: {} for n, _ in names}, time.time()
+    names, f, t0 = list(TE.pictures("real").items())[: a.n], FILE if a.n >= 1000 else OUT / "first.json", time.time()
+    old = json.loads(f.read_text()) if f.exists() else {"each": {}}
+    each = {n: dict(old["each"].get(n, {})) for n, _ in names}
     with cf.ProcessPoolExecutor(a.workers) as pool:
-        for name, seed, e in pool.map(one, [(n, str(p), s, a.device, max(1, 24 // a.workers)) for n, p in names for s in a.seeds]):
+        for name, seed, e in pool.map(one, [(n, str(p), s, a.device, max(1, a.threads // a.workers)) for n, p in names for s in a.seeds]):
             each[name][str(seed)] = round(e, 3)
             print(name, seed, round(e, 2), f"{time.time() - t0:.0f} s", flush=True)
-    v = np.array([[each[n][str(s)] for s in a.seeds] for n, _ in names])
-    res = {"what": "degrees away from the recorded person, walking, real drawings", "drawings": len(names), "seeds": a.seeds,
-           "mean": {str(s): round(float(x), 3) for s, x in zip(a.seeds, v.mean(0))},
+    seeds = sorted({int(s) for e in each.values() for s in e})
+    v = np.array([[each[n][str(s)] for s in seeds] for n, _ in names])
+    res = {"what": "degrees away from the recorded person, walking, real drawings", "drawings": len(names), "seeds": seeds,
+           "mean": {str(s): round(float(x), 3) for s, x in zip(seeds, v.mean(0))},
            "between_seeds": round(float((v.max(1) - v.min(1)).mean()), 3), "each": each}
-    f = FILE if a.n >= 1000 else OUT / "first.json"
     f.write_text(json.dumps(res, indent=1))
     print({k: x for k, x in res.items() if k != "each"})
 
@@ -91,6 +94,7 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--minutes", type=float, default=600, help="draw: stop after this time")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--threads", type=int, default=24, help="score: processor threads for all workers together")
     ap.add_argument("--device", default="cuda")
     a = ap.parse_args()
     {"draw": draw, "score": score}[a.job](a)
