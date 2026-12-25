@@ -49,12 +49,14 @@ class Trouble(RuntimeError):
 
 
 def in_plain_words(job):
-    """A full graphics card is reported in one sentence, not in a page of technical lines."""
+    """A missing or full graphics card is reported in one sentence, not in a page of technical lines."""
     @functools.wraps(job)
-    def run(*a, **k):
+    def run(studio, *a, **k):
         import torch
+        if getattr(studio, "device", "cpu") == "cuda" and not torch.cuda.is_available():
+            raise Trouble(f"No NVIDIA card was found. The model that draws needs one, with {CARD_NEEDED} GB of free memory. Finished results, such as play.html, open on every computer.")
         try:
-            return job(*a, **k)
+            return job(studio, *a, **k)
         except torch.cuda.OutOfMemoryError:
             raise Trouble(f"The graphics card is too full. The program needs {CARD_NEEDED} GB of its memory: close other programs that use the card and try again.") from None
     return run

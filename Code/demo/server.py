@@ -39,6 +39,8 @@ def worker(a):
     try:
         studio.warm()
         print("the models are loaded", flush=True)
+    except A.Trouble as e:
+        print(e, flush=True)
     except Exception:  # the reason is shown again on the page with the first picture
         traceback.print_exc()
     ready.set()

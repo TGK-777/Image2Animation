@@ -33,5 +33,11 @@
    "real36": "a piece of an old arm stays at the back, beside two new arms",
    "real37": "the raised arm stays, beside two new arms"
   }
+ },
+ "close_calls_not_counted": {
+  "real30": "with both seeds the small curly tail hangs in front of the belly",
+  "real08": "with seed 7 the long ears became small ones",
+  "real06": "with seed 7 the neck does not reach the head",
+  "real25": "the back of the head is open with seed 6, two ruled lines stay in the head with seed 7"
  }
 }

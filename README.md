@@ -15,7 +15,8 @@ Team: Gilad Kogan, Ofir Buchshtab, George Azrov.
 
 ## Run it
 
-Windows, Python 3.14, an NVIDIA card (made on an RTX 4080). Time and memory: [see below](#time-and-memory).
+Windows, Python 3.14, an NVIDIA card (made on an RTX 4080). Time and memory: [see below](#time-and-memory). Without such a card
+the program cannot draw, but finished results, such as `play.html`, open on every computer.
 
 ```powershell
 .\setup.bat                       # once: packages, published models (9.6 GB), our trained weights (0.3 GB)

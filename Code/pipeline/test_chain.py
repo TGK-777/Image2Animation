@@ -815,6 +815,10 @@ def test_trouble_is_said_in_one_sentence(monkeypatch, tmp_path):
     studio.read = full
     with pytest.raises(A.Trouble, match="too full"):
         studio.run("picture.png")
+    studio.device = "cuda"
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(A.Trouble, match="No NVIDIA card"):
+        studio.run("picture.png")
 
 
 def test_draw_it_again_starts_from_another_number(monkeypatch, tmp_path):
