@@ -665,3 +665,19 @@ def test_game_page_is_complete(tmp_path):
     film.game(shows, tmp_path / "play.html", "<Test & co>", im[..., :3].copy(), "walk", False, {k: v["words"] for k, v in INFO.items()})
     t = (tmp_path / "play.html").read_text(encoding="utf-8")
     assert "__" not in t.replace("__proto__", "") and "&lt;Test &amp; co&gt;" in t and t.count("data:image/") >= 2
+
+
+def test_large_weights_are_read_one_by_one_and_unchanged(tmp_path):
+    import klein as K
+    import torch
+    from safetensors.torch import save_file
+    torch.manual_seed(0)
+    given = {"a.weight": torch.randn(3, 5, dtype=torch.bfloat16), "a.bias": torch.randn(3, dtype=torch.float16), "b": torch.randn(2, 2, 2), "one": torch.randn(())}
+    save_file(given, tmp_path / "part-1.safetensors", {"format": "pt"})
+    save_file({"c": torch.arange(6.0).reshape(2, 3)}, tmp_path / "part-2.safetensors")
+    got = K.Weights(tmp_path)
+    assert sorted(got) == ["a.bias", "a.weight", "b", "c", "one"] and got.shape("a.weight") == [3, 5]
+    for name, x in given.items():
+        y = got.read(name)
+        assert y.dtype == x.dtype and torch.equal(x, y)
+    assert torch.equal(got.read("c"), torch.arange(6.0).reshape(2, 3))

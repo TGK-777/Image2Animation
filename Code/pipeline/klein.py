@@ -279,64 +279,99 @@ def _swap(net, make, which):
             setattr(parent, name.rsplit(".", 1)[-1], make(m))
 
 
-def load_net(folder=FAST, device="cuda", small: bool = False, stream: bool = False):
+KINDS = {"BF16": torch.bfloat16, "F16": torch.float16, "F32": torch.float32}
+
+
+class Weights:
+    """The numbers of a model's .safetensors files, read one tensor at a time. The usual reader maps a file in a way that
+    Windows counts as used memory in full: 7.8 GB for this model, even when only one tensor is wanted."""
+
+    def __init__(self, folder):
+        self.at = {}
+        for f in sorted(pathlib.Path(folder).glob("*.safetensors")):
+            with open(f, "rb") as src:
+                size = int.from_bytes(src.read(8), "little")
+                head = json.loads(src.read(size))
+            raw = np.memmap(f, np.uint8, "r", offset=0)[8 + size:]
+            self.at |= {name: (raw, e) for name, e in head.items() if name != "__metadata__"}
+
+    def __iter__(self):
+        return iter(self.at)
+
+    def shape(self, name) -> list:
+        return self.at[name][1]["shape"]
+
+    def read(self, name) -> torch.Tensor:
+        raw, e = self.at[name]
+        start, end = e["data_offsets"]
+        return torch.from_numpy(np.array(raw[start:end])).view(KINDS[e["dtype"]]).reshape(e["shape"])
+
+
+def _empty_net(folder):
+    """The network without numbers: it takes no memory yet."""
     from diffusers import Flux2Transformer2DModel
-    net = Flux2Transformer2DModel.from_pretrained(folder / "transformer", torch_dtype=torch.bfloat16)
-    net.requires_grad_(False)
+    with torch.device("meta"):
+        return Flux2Transformer2DModel.from_config(Flux2Transformer2DModel.load_config(pathlib.Path(folder) / "transformer"))
+
+
+def _fill(module, weights: Weights, device, prefix: str = ""):
+    """Give the parameters that are still empty their numbers."""
+    for name, p in list(module.named_parameters()):
+        if p.is_meta:
+            path, _, last = name.rpartition(".")
+            setattr(module.get_submodule(path), last, nn.Parameter(weights.read(prefix + name).to(device, torch.bfloat16), requires_grad=False))
+
+
+def _whole(net):
+    left = [n for n, p in [*net.named_parameters(), *net.named_buffers()] if p.is_meta]
+    assert not left, left[:5]
+    return net.eval()
+
+
+def load_net(folder=FAST, device="cuda", small: bool = False, stream: bool = False):
+    net, weights = _empty_net(folder), Weights(pathlib.Path(folder) / "transformer")
     if small or stream:
-        for block in [*net.transformer_blocks, *net.single_transformer_blocks]:
-            block.to(device)
-            _swap(block, lambda m: Small(m, stream), lambda n: True)
-            torch.cuda.empty_cache() if device == "cuda" else None
-    return net.to(device).eval()
+        for group in ("transformer_blocks", "single_transformer_blocks"):
+            for i, block in enumerate(getattr(net, group)):
+                _fill(block, weights, device, f"{group}.{i}.")
+                _swap(block, lambda m: Small(m, stream), lambda n: True)
+                torch.cuda.empty_cache() if device == "cuda" else None
+    _fill(net, weights, device)
+    return _whole(net)
 
 
 def weight_file(folder) -> tuple:
     """The frozen weights of all blocks in 8 bits, in one file: written once. Returns (file, {layer: [start, shape]})."""
-    from safetensors import safe_open
     f = ROOT / ".work" / "cache" / f"{pathlib.Path(folder).name}.f8"
     table = f.with_suffix(".json")
     if table.exists():
         return f, json.loads(table.read_text())
     f.parent.mkdir(parents=True, exist_ok=True)
-    places_, at = {}, 0
+    weights, places_, at = Weights(pathlib.Path(folder) / "transformer"), {}, 0
     with open(f, "wb") as out:
-        for part in sorted((pathlib.Path(folder) / "transformer").glob("*.safetensors")):
-            with safe_open(part, "pt") as src:
-                for name in src.keys():
-                    if "transformer_blocks" not in name or not name.endswith(".weight") or len(src.get_slice(name).get_shape()) != 2:
-                        continue
-                    w8, s = in_8_bits(src.get_tensor(name))
-                    raw = w8.view(torch.uint8).numpy()
-                    places_[name[: -len(".weight")]] = [at, list(raw.shape), s.float().flatten().tolist()]
-                    out.write(raw.tobytes())
-                    at += raw.size
+        for name in weights:
+            if "transformer_blocks" not in name or not name.endswith(".weight") or len(weights.shape(name)) != 2:
+                continue
+            w8, s = in_8_bits(weights.read(name))
+            raw = w8.view(torch.uint8).numpy()
+            places_[name[: -len(".weight")]] = [at, list(raw.shape), s.float().flatten().tolist()]
+            out.write(raw.tobytes())
+            at += raw.size
     table.write_text(json.dumps(places_))
     return f, places_
 
 
 def load_net_from_file(folder=BASE, device="cuda"):
     """The network with its large weights left in a file. Needs about 1 GB of the card and no main memory of its own."""
-    from diffusers import Flux2Transformer2DModel
-    from safetensors import safe_open
     f, table = weight_file(folder)
     raw = np.memmap(f, np.uint8, "r")
-    with torch.device("meta"):
-        net = Flux2Transformer2DModel.from_config(Flux2Transformer2DModel.load_config(pathlib.Path(folder) / "transformer"))
+    net = _empty_net(folder)
     for name, (at, shape, s) in table.items():
-        parent, last = net.get_submodule(name.rsplit(".", 1)[0]), name.rsplit(".", 1)[-1]
+        path, _, last = name.rpartition(".")
         w8 = raw[at: at + shape[0] * shape[1]].reshape(shape)
-        setattr(parent, last, FromFile(w8, torch.tensor(s, dtype=torch.bfloat16, device=device)[:, None]))
-    for part in sorted((pathlib.Path(folder) / "transformer").glob("*.safetensors")):
-        with safe_open(part, "pt") as src:
-            for name in src.keys():
-                if name[: -len(".weight")] in table and name.endswith(".weight"):
-                    continue
-                m, last = net.get_submodule(name.rsplit(".", 1)[0]), name.rsplit(".", 1)[-1]
-                setattr(m, last, nn.Parameter(src.get_tensor(name).to(device, torch.bfloat16), requires_grad=False))
-    left = [n for n, p in [*net.named_parameters(), *net.named_buffers()] if p.is_meta]
-    assert not left, left[:5]
-    return net.eval()
+        setattr(net.get_submodule(path), last, FromFile(w8, torch.tensor(s, dtype=torch.bfloat16, device=device)[:, None]))
+    _fill(net, Weights(pathlib.Path(folder) / "transformer"), device)
+    return _whole(net)
 
 
 def add_lora(net, rank: int) -> list:

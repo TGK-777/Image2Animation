@@ -127,7 +127,7 @@ def build() -> FinalDeck:
         d.dot(s, i + 1, x, 4.35, c)
         d.text(s, [P(a, size=17, bold=True)], x + 0.5, 4.36, 1.4, 0.42, anchor="middle")
         d.text(s, [P(b, size=14), P(kind, size=14, color=c if c != GREY else MUTED, bold=True)], x, 4.9, 1.86, 1.0)
-    d.text(s, "Seen from the front (waving, dancing) steps 3 and 4 are skipped when the arms are free: the character's own picture moves, untouched.", 0.6, 6.15, 12.13, 0.7, 16, fill="F3F4F8", anchor="middle")
+    d.text(s, "Seen from the front (waving, dancing), steps 3 and 4 are skipped when the arms are free: the character's own picture moves.", 0.6, 6.15, 12.13, 0.7, 16, fill="F3F4F8", anchor="middle")
 
     # ------------------------------------------------------------------ 7
     s = d.slide("Four sources of data, split by character", notes=(
@@ -305,17 +305,17 @@ def build() -> FinalDeck:
             for m, t in (("walk", "Walking"), ("run", "Running"), ("jump", "Jumping"), ("wave", "Waving")):
                 rows.append([f"{t}: overlap ↑"] + ["–" if w == "old" and m != "walk" else "1.00" if w == "true" else N.num(M.mean(w, m, "iou"), 2) for w in ww])
             rows.append(["Walking: LPIPS ↓"] + ["0" if w == "true" else N.num(M.mean(w, "walk", "lpips"), 3) for w in ww])
-        for m, t in (("run", "Walking against running"), ("jump", "Walking against jumping")):
-            rows.append([f"{t}, degrees apart"] + ["0" if w in ("still", "old") else N.num(M.other(w, m)) for w in ww])
+        for m, t in (("run", "Walk–run"), ("jump", "Walk–jump")):
+            rows.append([f"{t}: degrees apart"] + ["0" if w in ("still", "old") else N.num(M.other(w, m)) for w in ww])
         if M.ok:
-            d.table(s, rows, 0.6, 1.5, 12.13, [3.3 if M is syn else 4.2] + [2] * len(ww), 13, 0.355 if M is syn else 0.46, first_bold=True)
+            d.table(s, rows, 0.6, 1.5, 12.13, [3.1 if M is syn else 3.6] + [2] * len(ww), 13, 0.35 if M is syn else 0.46, first_bold=True)
         d.text(s, "In brackets: 95% range over resampled characters. The old walk was compared from the side and from the front; for its degrees the better view counts.", 0.6, 6.5, 12.13, 0.4, 14, MUTED)
 
     s = d.slide("Run it yourself", notes="The README has every command, the seeds and the times.")
     d.table(s, [["What", "Command"], ["Set it up, once", "setup.bat"], ["Animate a picture", "animate.bat picture.png"], ["Choose the motions", "animate.bat picture.png --motions walk run jump wave"], ["Live demo in the browser", "demo.bat"],
                 ["Make the training pairs", "python Code/synth3d/pairs.py --split train --n 7600"], ["Train the drawing model", f"python Code/train/turn.py train --name turn1 --steps {steps}"], ["Train the body-part network", "python Code/train/part_net.py train --name parts1"],
                 ["Measure", "python Code/eval/turn_eval.py score --set real;  python Code/eval/motion_eval.py score --set real"], ["All tables", "python Code/eval/report.py"]], 0.6, 1.6, 12.13, [3, 8], 15, 0.46, first_bold=True)
-    d.text(s, "One RTX 4080 with 16 GB. Python 3.14, PyTorch 2.11. Seeds are fixed. Our weights: 303 MB in all (joints 172, drawing model 78, body parts 49).", 0.6, 6.3, 12.13, 0.5, 14, MUTED)
+    d.text(s, "One RTX 4080 with 16 GB. Python 3.14, PyTorch 2.11. Seeds are fixed. Our weights: 303 MB in all (joints 172, drawing model 78, body parts 49).", 0.6, 6.4, 12.13, 0.45, 14, MUTED)
 
     s = d.slide("References", notes="")
     d.text(s, [P(t, size=14) for t in (
