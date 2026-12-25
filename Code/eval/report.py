@@ -445,7 +445,7 @@ def values() -> dict:
     if f:
         v = verdicts()
         out["failures"] = verdict_words()
-        out |= {f"failures.{k}": str(v[k]) for k in ("keep", "right", "flaw", "wrong", "all", "cut", "warned", "scrap")}
+        out |= {f"failures.{k}": str(v[k]) for k in ("keep", "right", "flaw", "wrong", "all", "cut", "warned", "warned_rest", "scrap")}
     return out
 
 
